@@ -86,7 +86,7 @@ public sealed class TemplateLexer : ITokenSource {
         _delimiterStopChar = delimiterStopChar;
         TokenFactory = new TemplateTokenFactory(copyTokenText);
         _tokenFactorySourcePair = Tuple.Create((ITokenSource)this, inputStream);
-        c = (char)inputStream.La(1);
+        c = (char)inputStream.LA(1);
     }
 
     public IToken NextToken() => _tokens.Count != 0 ? _tokens.Dequeue() : NextTokenImpl();
@@ -100,7 +100,7 @@ public sealed class TemplateLexer : ITokenSource {
             _startLine = Line;
             _startCharPositionInLine = Column;
             if (c == EOF) {
-                return NewToken(TokenConstants.Eof);
+                return NewToken(TokenConstants.EOF);
             }
             var t = _scanningInsideExpr ? NextTokenInside() : NextTokenOutside();
             if (t != SkipToken) {
@@ -121,7 +121,7 @@ public sealed class TemplateLexer : ITokenSource {
 
     private void Consume() {
         InputStream.Consume();
-        c = (char)InputStream.La(1);
+        c = (char)InputStream.LA(1);
         if (c == '\n') {
             Line++;
             Column = 0;
@@ -180,7 +180,7 @@ public sealed class TemplateLexer : ITokenSource {
 
                 case '.':
                     Consume();
-                    if (InputStream.La(1) == '.' && InputStream.La(2) == '.') {
+                    if (InputStream.LA(1) == '.' && InputStream.LA(2) == '.') {
                         Consume();
                         Match('.');
                         return NewToken(ELLIPSIS);
@@ -225,7 +225,7 @@ public sealed class TemplateLexer : ITokenSource {
 
                 case '@':
                     Consume();
-                    if (c == 'e' && InputStream.La(2) == 'n' && InputStream.La(3) == 'd')
+                    if (c == 'e' && InputStream.LA(2) == 'n' && InputStream.LA(3) == 'd')
                     {
                         Consume();
                         Consume();
@@ -275,7 +275,7 @@ public sealed class TemplateLexer : ITokenSource {
 // TODO:                    new NoViableAltException(string.Empty, 0, 0, InputStream);
                     _errMgr.LexerError(InputStream.SourceName, $"invalid character '{GetCharString(c)}'", _templateToken, re);
                     if (c == EOF) {
-                        return NewToken(TokenConstants.Eof);
+                        return NewToken(TokenConstants.EOF);
                     }
                     Consume();
                     break;
@@ -419,7 +419,7 @@ public sealed class TemplateLexer : ITokenSource {
                 break;
             }
             if (c == '\\') {
-                if (InputStream.La(2) == '\\') {
+                if (InputStream.LA(2) == '\\') {
                     // convert \\ to \
                     Consume();
                     Consume();
@@ -427,7 +427,7 @@ public sealed class TemplateLexer : ITokenSource {
                     modifiedText = true;
                     continue;
                 }
-                if (InputStream.La(2) == _delimiterStartChar || InputStream.La(2) == '}') {
+                if (InputStream.LA(2) == _delimiterStartChar || InputStream.LA(2) == '}') {
                     modifiedText = true;
                     // toss out \ char
                     Consume();
@@ -512,7 +512,7 @@ public sealed class TemplateLexer : ITokenSource {
 
     private IToken MatchComment() {
         Match('!');
-        while (!(c == '!' && InputStream.La(2) == _delimiterStopChar)) {
+        while (!(c == '!' && InputStream.LA(2) == _delimiterStopChar)) {
             if (c == EOF) {
                 RecognitionException re = null;
 // TODO: new MismatchedTokenException('!', InputStream);
@@ -625,7 +625,7 @@ public sealed class TemplateLexer : ITokenSource {
             }
             var txt = Text;
             txt = txt != null ? Utils.EscapeWhitespace(txt, escapeSpaces:false) : "<no text>";
-            var tokenName = type == TokenConstants.Eof ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(type);
+            var tokenName = Type == TokenConstants.EOF ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(Type);
             var startColumn = Column + StartIndex - StopIndex - 1;
             return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>{channelStr},{Line+1}:{startColumn}]";
         }

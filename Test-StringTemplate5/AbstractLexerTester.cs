@@ -15,23 +15,23 @@ public class AbstractLexerTester {
             delimiterStopChar);
         var tokenStream = new CommonTokenStream(lexer);
         var i = 1;
-        var t = tokenStream.Lt(i);
+        var t = tokenStream.LT(i);
         var tokens = new List<IToken>();
-        if (t.Type == TokenConstants.Eof) {
+        if (t.Type == TokenConstants.EOF) {
             // special case when the stream has only a hidden channel
             var hiddenAtEof = tokenStream.GetHiddenTokensToLeft(i);
             if (hiddenAtEof != null) {
                 tokens.AddRange(hiddenAtEof);
             }
         }
-        while (t.Type != TokenConstants.Eof) {
+        while (t.Type != TokenConstants.EOF) {
             tokens.Add(t);
             var h = tokenStream.GetHiddenTokensToRight(i-1);
             if (h != null) {
                 tokens.AddRange(h);
             }
             i++;
-            t = tokenStream.Lt(i);
+            t = tokenStream.LT(i);
         }
         var result = $"[{string.Join(", ", tokens)}]";
         Assert.Equal(expected, result);
