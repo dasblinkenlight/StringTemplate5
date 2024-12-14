@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace StringTemplate5;
+
+public class AutoIndentWritingController : ITemplateWritingController {
+
+    private readonly StringBuilder _currentIndent = new ();
+    /// <summary>
+    /// Stack of indent positions inside the _currentIndent
+    /// </summary>
+    private readonly Stack<int> _indentPositions = new ();
+
+    /// <summary>
+    /// Stack of integer anchors (char positions in line)
+    /// </summary>
+    private readonly Stack<int> _anchors = new ();
+
+    /// <summary>
+    /// The newline character used for this writer
+    /// </summary>
+    private readonly string _newline;
+
+    private int _column;
+
+    private bool AtStartOfLine => _column == 0;
+
+    public AutoIndentWritingController(string? newline) {
+        _newline = newline ?? Environment.NewLine;
+    }
+
+    public int CurrentIndex { get; private set; }
+
+    public int LineWidth { get; set; } = ITemplateWritingController.NoWrapLineWidth;
+
+    public void PushIndentation(string indent) {
+        _indentPositions.Push(_currentIndent.Length);
+        _currentIndent.Append(indent);
+    }
+
+    public void PopIndentation() {
+        var posToRemove = _indentPositions.Pop();
+        _currentIndent.Remove(posToRemove, _currentIndent.Length - posToRemove);
+    }
+
+    public void PushAnchorPoint() => _anchors.Push(_column);
+
+    public void PopAnchorPoint() => _anchors.Pop();
+
+    public int Write(TextWriter writer, string str, string? wrap) {
+        var n = wrap != null ? WriteWrap(writer, wrap) : 0;
+        var valueLength = str.Length;
+        var newlineLength = _newline.Length;
+        for (var i = 0; i < valueLength; i++) {
+            var c = str[i];
+            switch (c) {
+                // found \n or \r\n newline?
+                case '\r':
+                    continue;
+                case '\n':
+                    writer.Write(_newline);
+                    _column = 0;
+                    n += newlineLength;
+                    CurrentIndex += newlineLength;
+                    continue;
+            }
+            // regular character
+            // check to see if we are at the start of a line; need indent if so
+            if (AtStartOfLine) {
+                n += AddIndent(writer);
+            }
+            n++;
+            writer.Write(c);
+            _column++;
+            CurrentIndex++;
+        }
+        return n;
+    }
+
+    public int WriteWrap(TextWriter writer, string wrap) {
+        var n = 0;
+        // if we want to wrap, but already at the start of the line (last char was \n)
+        // or we have not hit or exceeded the threshold, do not write a wrap.
+        if (LineWidth == ITemplateWritingController.NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
+            return n;
+        }
+
+        // ok to wrap
+        // Walk wrap string and look for A\nB.  Spit out A\n
+        // then spit indent or anchor, whichever is larger,
+        // then spit out B.
+        foreach (var c in wrap) {
+            switch (c) {
+                case '\r':
+                    continue;
+                case '\n':
+                    writer.Write(_newline);
+                    n += _newline.Length;
+                    _column = 0;
+                    CurrentIndex += _newline.Length;
+                    n += AddIndent(writer);
+                    // continue writing any chars out
+                    break;
+                default:
+                    // Write A or B part
+                    n++;
+                    writer.Write(c);
+                    _column++;
+                    CurrentIndex++;
+                    break;
+            }
+        }
+        return n;
+    }
+
+    public int WriteSeparator(TextWriter writer, string str) => Write(writer, str, null);
+
+    protected virtual int AddIndent(TextWriter writer) {
+        var n = _currentIndent.Length;
+        writer.Write(_currentIndent);
+        // If current anchor is beyond current indent width, indent to anchor
+        // *after* doing indents (might be tabs in there or whatever)
+        var indentWidth = n;
+        if (_anchors.Count > 0 && _anchors.Peek() > indentWidth) {
+            var remainder = _anchors.Peek() - indentWidth;
+            writer.Write(new string(' ', remainder));
+            n += remainder;
+        }
+        _column += n;
+        CurrentIndex += n;
+        return n;
+    }
+
+}
