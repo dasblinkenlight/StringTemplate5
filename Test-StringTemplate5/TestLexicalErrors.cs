@@ -42,10 +42,10 @@ public class TestLexicalErrors : AbstractLexerTester {
 
     [Fact]
     public void TestNonTerminatedComment() {
-        const string template = "<!hello";
+        const string template = "hello<!hello";
         Tokenize(template);
         Assert.Collection(ErrorListener.Errors,
-            err => Assert.Equal("<unknown> 0:-1: non-terminated comment starting at 0:2: '!>' is missing",  err)
+            err => Assert.Equal("<unknown> 0:-1: non-terminated comment starting at 0:5: '!>' is missing",  err)
         );
     }
 

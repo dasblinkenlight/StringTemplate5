@@ -65,27 +65,32 @@ internal sealed class TemplateLexer : ITokenSource {
     private readonly IToken? _templateToken;
     private readonly char _delimiterStartChar;
     private readonly char _delimiterStopChar;
+    private readonly bool _ignoreNewLine;
     private bool _scanningInsideExpr;
     private int _subtemplateDepth;
     private int _startCharIndex;
     private int _startLine;
     private int _startCharPositionInLine;
+    private int _newlineLine;
+    private int _newlineColumn;
 
     public TemplateLexer(
         ErrorManager errManager,
         ICharStream inputStream,
         bool copyTokenText = false,
+        bool ignoreNewLine = false,
         IToken? templateToken = null,
         char delimiterStartChar = '<',
         char delimiterStopChar = '>'
     ) {
         _errorManager = errManager;
         InputStream = inputStream;
+        _ignoreNewLine = ignoreNewLine;
         _templateToken = templateToken;
         _delimiterStartChar = delimiterStartChar;
         _delimiterStopChar = delimiterStopChar;
         TokenFactory = new TemplateTokenFactory(copyTokenText);
-        _tokenFactorySourcePair = Tuple.Create((ITokenSource)this, inputStream);
+        _tokenFactorySourcePair = Tuple.Create<ITokenSource,ICharStream>(this, inputStream);
         c = (char)inputStream.LA(1);
     }
 
@@ -103,7 +108,7 @@ internal sealed class TemplateLexer : ITokenSource {
                 return NewToken(TokenConstants.EOF);
             }
             var t = _scanningInsideExpr ? NextTokenInside() : NextTokenOutside();
-            if (t != SkipToken) {
+            if (!ShouldSkipToken(t)) {
                 return t;
             }
         }
@@ -125,16 +130,18 @@ internal sealed class TemplateLexer : ITokenSource {
         InputStream.Consume();
         c = (char)InputStream.LA(1);
         if (c == '\n') {
+            _newlineLine = Line;
+            _newlineColumn = Column + 1;
             Line++;
-            Column = 0;
+            Column = -1;
         } else {
             Column++;
         }
     }
 
     private IToken NextTokenOutside() {
-        if (Column == 0 && (c == ' ' || c == '\t')) {
-            while (c == ' ' || c == '\t') {
+        if (Column == 0 && c is ' ' or '\t') {
+            while (c is ' ' or '\t') {
                 Consume(); // scarf indent
             }
             return NewToken(c != EOF ? INDENT : TEXT);
@@ -151,15 +158,15 @@ internal sealed class TemplateLexer : ITokenSource {
                     return NewToken(LDELIM);
             }
         }
-
+        // Remember position of the NEWLINE
         switch (c) {
             case '\r':
                 Consume();
                 Consume();
-                return NewToken(NEWLINE); // \r\n -> \n
+                return NewTokenNewline(); // \r\n -> \n
             case '\n':
                 Consume();
-                return NewToken(NEWLINE);
+                return NewTokenNewline();
             case '}' when _subtemplateDepth > 0:
                 _scanningInsideExpr = true;
                 _subtemplateDepth--;
@@ -289,6 +296,7 @@ internal sealed class TemplateLexer : ITokenSource {
         _subtemplateDepth++;
         var m = InputStream.Mark();
         var pos = InputStream.Index;
+        var savedLine = Line;
         var savedColumn = Column;
         var curlyStartChar = _startCharIndex;
         var curlyLine = _startLine;
@@ -306,7 +314,6 @@ internal sealed class TemplateLexer : ITokenSource {
             argTokens.Add(MatchIdentifier());
             ConsumeWhitespace();
         }
-
         ConsumeWhitespace();
         if (c == '|') {
             Consume();
@@ -314,7 +321,6 @@ internal sealed class TemplateLexer : ITokenSource {
             if (IsWS(c)) {
                 Consume(); // ignore a single whitespace after |
             }
-            //System.out.println("matched args: "+argTokens);
             foreach (var t in argTokens) {
                 Emit(t);
             }
@@ -326,6 +332,7 @@ internal sealed class TemplateLexer : ITokenSource {
             return curly;
         }
         InputStream.Seek(pos);
+        Line = savedLine;
         Column = savedColumn;
         InputStream.Release(m);
         _startCharIndex = curlyStartChar; // reset state
@@ -366,7 +373,7 @@ internal sealed class TemplateLexer : ITokenSource {
                 return SkipToken;
         }
         Consume();
-        var t = NewToken(TEXT, text, Column - 2);
+        var t = NewToken(TEXT, text);
         Match(_delimiterStopChar);
         return t;
     }
@@ -374,7 +381,7 @@ internal sealed class TemplateLexer : ITokenSource {
     private IToken MatchUnicode() {
         var valid = true;
         var chars = new char[4];
-        for (int i = 0; i != 4; i++) {
+        for (var i = 0; i != 4; i++) {
             Consume();
             if (!IsUnicodeLetter(c)) {
                 _errorManager.CompileTimeError(TemplateErrorType.InvalidUnicodeCharacter,
@@ -389,7 +396,7 @@ internal sealed class TemplateLexer : ITokenSource {
         if (valid) {
             uc = (char)int.Parse(new string(chars), NumberStyles.HexNumber);
         }
-        var t = NewToken(TEXT, uc.ToString(), Column - 6);
+        var t = NewToken(TEXT, uc.ToString());
         Consume();
         Match(_delimiterStopChar);
         return t;
@@ -496,12 +503,14 @@ internal sealed class TemplateLexer : ITokenSource {
         while (c is ' ' or '\t' or '\n' or '\r') {
             Consume();
         }
+        _startLine = Line;
+        _startCharPositionInLine = Column;
     }
 
     private IToken MatchComment() {
         Match('!');
         var startLine = Line;
-        var startColumn = Column;
+        var startColumn = Column - 2; // comment mark starts 2 characters before
         while (!(c == '!' && InputStream.LA(2) == _delimiterStopChar)) {
             if (c == EOF) {
                 _errorManager.CompileTimeError(TemplateErrorType.NonTerminatedComment,
@@ -552,21 +561,25 @@ internal sealed class TemplateLexer : ITokenSource {
         return c is >= 'a' and <= 'f' or >= 'A' and <= 'F' or >= '0' and <= '9';
     }
 
+    private bool ShouldSkipToken(IToken token) =>
+        token == SkipToken || _ignoreNewLine && token.Type is NEWLINE or INDENT;
+
     private IToken NewToken(int tType, int channel = TokenConstants.DefaultChannel) =>
         TokenFactory.Create(_tokenFactorySourcePair, tType, text:null, channel,
-           _startCharIndex, InputStream.Index - 1, Line, Column);
+           _startCharIndex, InputStream.Index - 1, _startLine, _startCharPositionInLine);
 
     private IToken NewTokenFromPreviousChar(int tType) => TokenFactory.Create(
         _tokenFactorySourcePair, tType, text:null, TokenConstants.DefaultChannel,
-        InputStream.Index - 1, InputStream.Index - 1, Line, Column);
-
-    private IToken NewToken(int tType, string text, int pos) => TokenFactory.Create(
-        _tokenFactorySourcePair, tType, text, TokenConstants.DefaultChannel,
-        _startCharIndex, InputStream.Index - 1, Line, pos);
+        InputStream.Index - 1, InputStream.Index - 1, _startLine, _startCharPositionInLine);
 
     private IToken NewToken(int tType, string text) => TokenFactory.Create(
         _tokenFactorySourcePair, tType, text, TokenConstants.DefaultChannel,
-        _startCharIndex, InputStream.Index - 1, Line, Column);
+        _startCharIndex, InputStream.Index - 1, _startLine, _startCharPositionInLine);
+
+    private IToken NewTokenNewline() => TokenFactory.Create(_tokenFactorySourcePair,
+        NEWLINE, text:null, TokenConstants.DefaultChannel,
+        _startCharIndex, InputStream.Index - 1, _newlineLine, _newlineColumn);
+
 
     private static string GetCharString(char c) => c == EOF ? "<EOF>" : c.ToString();
 
@@ -579,15 +592,17 @@ internal sealed class TemplateLexer : ITokenSource {
         }
 
         public IToken Create(
-            Tuple<ITokenSource?,ICharStream?> source, int type, string? text, int channel,
+            Tuple<ITokenSource,ICharStream> source, int type, string? text, int channel,
             int start, int stop, int line, int charPositionInLine
         ) {
             var res = new TemplateToken(source, type, channel, start, stop);
             if (text != null) {
                 res.Text = text;
-            } else if (_copyTokenText && source.Item2 != null){
+            } else if (_copyTokenText) {
                 res.Text = source.Item2.GetText(Interval.Of(start, stop));
             }
+            res.Line = line;
+            res.Column = charPositionInLine;
             return res;
         }
 
@@ -596,7 +611,7 @@ internal sealed class TemplateLexer : ITokenSource {
 
     private class TemplateToken : CommonToken {
 
-        public TemplateToken(Tuple<ITokenSource?,ICharStream?> source, int type, int channel, int start, int stop)
+        public TemplateToken(Tuple<ITokenSource,ICharStream> source, int type, int channel, int start, int stop)
         : base(source, type, channel, start, stop) {
         }
 
@@ -612,8 +627,7 @@ internal sealed class TemplateLexer : ITokenSource {
             var txt = Text;
             txt = txt != null ? Utils.EscapeWhitespace(txt, escapeSpaces:false) : "<no text>";
             var tokenName = Type == TokenConstants.EOF ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(Type);
-            var startColumn = Column + StartIndex - StopIndex - 1;
-            return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>{channelStr},{Line+1}:{startColumn}]";
+            return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>{channelStr},{Line+1}:{Column}]";
         }
     }
 

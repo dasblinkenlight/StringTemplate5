@@ -8,12 +8,16 @@ public class AbstractLexerTester {
 
     protected BufferedErrorListener ErrorListener { get; } = new ();
 
-    protected List<IToken> Tokenize(string template, char delimiterStartChar = '<', char delimiterStopChar = '>') {
+    protected List<IToken> Tokenize(
+        string template,
+        char delimiterStartChar = '<', char delimiterStopChar = '>',
+        bool ignoreNewLine = false) {
         var lexer = new TemplateLexer(
             new ErrorManager(ErrorListener),
             new AntlrInputStream(template),
-            false,
-            null,
+            copyTokenText:false,
+            ignoreNewLine,
+            templateToken:null,
             delimiterStartChar,
             delimiterStopChar);
         var tokenStream = new CommonTokenStream(lexer);
@@ -39,8 +43,11 @@ public class AbstractLexerTester {
         return tokens;
     }
 
-    protected void CheckTokens(string template, string expected, char delimiterStartChar = '<', char delimiterStopChar = '>') {
-        var tokens = Tokenize(template, delimiterStartChar, delimiterStopChar);
+    protected void CheckTokens(
+        string template, string expected,
+        char delimiterStartChar = '<', char delimiterStopChar = '>',
+        bool ignoreNewLine = false) {
+        var tokens = Tokenize(template, delimiterStartChar, delimiterStopChar, ignoreNewLine);
         var result = $"[{string.Join(", ", tokens)}]";
         Assert.Equal(expected, result);
     }

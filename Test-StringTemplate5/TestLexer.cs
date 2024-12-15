@@ -229,4 +229,79 @@ public class TestLexer : AbstractLexerTester {
         CheckTokens(template, expected);
     }
 
+    [Fact]
+    public void TestNewline() {
+        const string template = "hello\nworld";
+        const string expected =
+            "[[@0,0:4='hello',<TEXT>,1:0], [@1,5:5='\\n',<NEWLINE>,1:5], [@2,6:10='world',<TEXT>,2:0]]";
+        CheckTokens(template, expected);
+        const string expectedNoNewLine =
+            "[[@0,0:4='hello',<TEXT>,1:0], [@1,6:10='world',<TEXT>,2:0]]";
+        CheckTokens(template, expectedNoNewLine, ignoreNewLine:true);
+    }
+
+    [Fact]
+    public void TestMultilineContentOutside() {
+        const string template = """
+            quick
+                brown
+                    fox
+                jumped
+                    over
+                the
+            lazy
+            dog
+            """;
+        const string expected =
+            "[[@0,0:4='quick',<TEXT>,1:0], [@1,5:5='\\n',<NEWLINE>,1:5], " +
+            "[@2,6:9='    ',<INDENT>,2:0], [@3,10:14='brown',<TEXT>,2:4], [@4,15:15='\\n',<NEWLINE>,2:9], " +
+            "[@5,16:23='        ',<INDENT>,3:0], [@6,24:26='fox',<TEXT>,3:8], [@7,27:27='\\n',<NEWLINE>,3:11], " +
+            "[@8,28:31='    ',<INDENT>,4:0], [@9,32:37='jumped',<TEXT>,4:4], [@10,38:38='\\n',<NEWLINE>,4:10], " +
+            "[@11,39:46='        ',<INDENT>,5:0], [@12,47:50='over',<TEXT>,5:8], [@13,51:51='\\n',<NEWLINE>,5:12], " +
+            "[@14,52:55='    ',<INDENT>,6:0], [@15,56:58='the',<TEXT>,6:4], [@16,59:59='\\n',<NEWLINE>,6:7], " +
+            "[@17,60:63='lazy',<TEXT>,7:0], [@18,64:64='\\n',<NEWLINE>,7:4], [@19,65:67='dog',<TEXT>,8:0]]";
+        CheckTokens(template, expected);
+        const string expectedNoNewLine =
+            "[[@0,0:4='quick',<TEXT>,1:0], [@1,10:14='brown',<TEXT>,2:4], " +
+            "[@2,24:26='fox',<TEXT>,3:8], [@3,32:37='jumped',<TEXT>,4:4], " +
+            "[@4,47:50='over',<TEXT>,5:8], [@5,56:58='the',<TEXT>,6:4], " +
+            "[@6,60:63='lazy',<TEXT>,7:0], [@7,65:67='dog',<TEXT>,8:0]]";
+        CheckTokens(template, expectedNoNewLine, ignoreNewLine:true);
+    }
+
+    [Fact]
+    public void TestMultilineContentInside() {
+        const string template = """
+            <if(quick && brown)>
+                fox
+                <elseif(jumped)>
+                    over
+                the
+            lazy<endif>
+            dog
+            """;
+        const string expected =
+            "[[@0,0:0='<',<LDELIM>,1:0], [@1,1:2='if',<IF>,1:1], [@2,3:3='(',<LPAREN>,1:3], " +
+            "[@3,4:8='quick',<ID>,1:4], [@4,10:11='&&',<AND>,1:10], [@5,13:17='brown',<ID>,1:13], " +
+            "[@6,18:18=')',<RPAREN>,1:18], [@7,19:19='>',<RDELIM>,1:19], [@8,20:20='\\n',<NEWLINE>,1:20], " +
+            "[@9,21:24='    ',<INDENT>,2:0], [@10,25:27='fox',<TEXT>,2:4], [@11,28:28='\\n',<NEWLINE>,2:7], " +
+            "[@12,29:32='    ',<INDENT>,3:0], [@13,33:33='<',<LDELIM>,3:4], [@14,34:39='elseif',<ELSEIF>,3:5], " +
+            "[@15,40:40='(',<LPAREN>,3:11], [@16,41:46='jumped',<ID>,3:12], [@17,47:47=')',<RPAREN>,3:18], " +
+            "[@18,48:48='>',<RDELIM>,3:19], [@19,49:49='\\n',<NEWLINE>,3:20], " +
+            "[@20,50:57='        ',<INDENT>,4:0], [@21,58:61='over',<TEXT>,4:8], [@22,62:62='\\n',<NEWLINE>,4:12], " +
+            "[@23,63:66='    ',<INDENT>,5:0], [@24,67:69='the',<TEXT>,5:4], [@25,70:70='\\n',<NEWLINE>,5:7], " +
+            "[@26,71:74='lazy',<TEXT>,6:0], [@27,75:75='<',<LDELIM>,6:4], [@28,76:80='endif',<ENDIF>,6:5], " +
+            "[@29,81:81='>',<RDELIM>,6:10], [@30,82:82='\\n',<NEWLINE>,6:11], [@31,83:85='dog',<TEXT>,7:0]]";
+        CheckTokens(template, expected);
+        const string expectedNoNewLine =
+            "[[@0,0:0='<',<LDELIM>,1:0], [@1,1:2='if',<IF>,1:1], [@2,3:3='(',<LPAREN>,1:3], " +
+            "[@3,4:8='quick',<ID>,1:4], [@4,10:11='&&',<AND>,1:10], [@5,13:17='brown',<ID>,1:13], " +
+            "[@6,18:18=')',<RPAREN>,1:18], [@7,19:19='>',<RDELIM>,1:19], [@8,25:27='fox',<TEXT>,2:4], " +
+            "[@9,33:33='<',<LDELIM>,3:4], [@10,34:39='elseif',<ELSEIF>,3:5], [@11,40:40='(',<LPAREN>,3:11], " +
+            "[@12,41:46='jumped',<ID>,3:12], [@13,47:47=')',<RPAREN>,3:18], [@14,48:48='>',<RDELIM>,3:19], " +
+            "[@15,58:61='over',<TEXT>,4:8], [@16,67:69='the',<TEXT>,5:4], [@17,71:74='lazy',<TEXT>,6:0], " +
+            "[@18,75:75='<',<LDELIM>,6:4], [@19,76:80='endif',<ENDIF>,6:5], " +
+            "[@20,81:81='>',<RDELIM>,6:10], [@21,83:85='dog',<TEXT>,7:0]]";
+        CheckTokens(template, expectedNoNewLine, ignoreNewLine:true);
+    }
 }
