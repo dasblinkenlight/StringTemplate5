@@ -221,4 +221,12 @@ public class TestLexer : AbstractLexerTester {
         CheckTokens(template, expected);
     }
 
+    [Fact]
+    public void TestUnicode() {
+        const string template = "hello <\\u0147> world";
+        const string expected =
+            "[[@0,0:5='hello ',<TEXT>,1:0], [@1,7:11='Ň',<TEXT>,1:7], [@2,14:19=' world',<TEXT>,1:14]]";
+        CheckTokens(template, expected);
+    }
+
 }

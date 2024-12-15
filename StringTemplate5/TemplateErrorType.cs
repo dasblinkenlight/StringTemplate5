@@ -1,51 +1,90 @@
-using System.Diagnostics;
-
 namespace StringTemplate5;
 
-[DebuggerDisplay("{Message}")]
-public sealed class TemplateErrorType {
+public enum TemplateErrorType {
+    // Run-time semantic errors
+    NoSuchTemplate,
+    NoImportedTemplate,
+    NoSuchAttribute,
+    NoSuchAttributePassThrough,
+    RefToImplicitAttributeOutOfScope,
+    MissingFormalArguments,
+    NoSuchProperty,
+    MapArgumentCountMismatch,
+    ArgumentCountMismatch,
+    ExpectingString,
+    CantImport,
+    // Compile-time syntax/semantic errors
+    SyntaxError,
+    InvalidCharacter,
+    InvalidEscapeSequence,
+    InvalidUnicodeCharacter,
+    UnexpectedCharacter,
+    NonTerminatedComment,
+    MissingNewlineAfterEscape,
+    TemplateRedefinition,
+    EmbeddedRegionRedefinition,
+    RegionRedefinition,
+    HiddenEmbeddedRegionDefinition,
+    MapRedefinition,
+    AliasTargetUndefined,
+    TemplateRedefinitionAsMap,
+    LexerError,
+    NoDefaultValue,
+    NoSuchFunction,
+    NoSuchRegion,
+    NoSuchOption,
+    InvalidTemplateName,
+    AnonArgumentMismatch,
+    RequiredParameterAfterOptional,
+    InvalidDelimiter,
+    // Internal errors
+    InternalError,
+    WriteIoError,
+    CantLoadGroupFile
+}
 
-    // RUNTIME SEMANTIC ERRORS
-    public static TemplateErrorType NO_SUCH_TEMPLATE { get; } = new("no such template: {0}");
-    public static TemplateErrorType NO_IMPORTED_TEMPLATE { get; } = new("no such template: super.{0}");
-    public static TemplateErrorType NO_SUCH_ATTRIBUTE { get; } = new("attribute {0} isn't defined");
-    public static TemplateErrorType NO_SUCH_ATTRIBUTE_PASS_THROUGH { get; } = new("could not pass through undefined attribute {0}");
-    public static TemplateErrorType REF_TO_IMPLICIT_ATTRIBUTE_OUT_OF_SCOPE { get; } = new("implicitly-defined attribute {0} not visible");
-    public static TemplateErrorType MISSING_FORMAL_ARGUMENTS { get; } = new("missing argument definitions");
-    public static TemplateErrorType NO_SUCH_PROPERTY { get; } = new("no such property or can't access: {0}");
-    public static TemplateErrorType MAP_ARGUMENT_COUNT_MISMATCH { get; } = new("iterating through {0} values in zip map but template has {1} declared arguments");
-    public static TemplateErrorType ARGUMENT_COUNT_MISMATCH { get; } = new("passed {0} arg(s) to template {1} with {2} declared arg(s)");
-    public static TemplateErrorType EXPECTING_STRING { get; } = new("function {0} expects a string not {1}");
-    public static TemplateErrorType CANT_IMPORT { get; } = new("can't find template(s) in import \"{0}\"");
+public static class TemplateErrorTypeExtensions {
 
-    // COMPILE-TIME SYNTAX/SEMANTIC ERRORS
-    public static TemplateErrorType SYNTAX_ERROR { get; } = new("{0}");
-    public static TemplateErrorType TEMPLATE_REDEFINITION { get; } = new("redefinition of template {0}");
-    public static TemplateErrorType EMBEDDED_REGION_REDEFINITION { get; } = new("region {0} is embedded and thus already implicitly defined");
-    public static TemplateErrorType REGION_REDEFINITION { get; } = new("redefinition of region {0}");
-    public static TemplateErrorType HIDDEN_EMBEDDED_REGION_DEFINITION { get; } = new("the explicit definition of region {0} hides an embedded definition in the same group");
-    public static TemplateErrorType MAP_REDEFINITION { get; } = new("redefinition of dictionary {0}");
-    public static TemplateErrorType ALIAS_TARGET_UNDEFINED { get; } = new("cannot alias {0} to undefined template: {1}");
-    public static TemplateErrorType TEMPLATE_REDEFINITION_AS_MAP { get; } = new("redefinition of template {0} as a map");
-    public static TemplateErrorType LEXER_ERROR { get; } = new("{0}");
-    public static TemplateErrorType NO_DEFAULT_VALUE { get; } = new("missing dictionary default value");
-    public static TemplateErrorType NO_SUCH_FUNCTION { get; } = new("no such function: {0}");
-    public static TemplateErrorType NO_SUCH_REGION { get; } = new("template {0} doesn't have a region called {1}");
-    public static TemplateErrorType NO_SUCH_OPTION { get; } = new("no such option: {0}");
-    public static TemplateErrorType INVALID_TEMPLATE_NAME { get; } = new("invalid template name or path: {0}");
-    public static TemplateErrorType ANON_ARGUMENT_MISMATCH { get; } = new("anonymous template has {0} arg(s) but mapped across {1} value(s)");
-    public static TemplateErrorType REQUIRED_PARAMETER_AFTER_OPTIONAL { get; } = new("Optional parameters must appear after all required parameters");
-    public static TemplateErrorType INVALID_DELIMITER { get; } = new("Invalid template delimiter: \"{0}\"");
+    public static string GetMessageFormat(this TemplateErrorType errorType) => errorType switch {
+        TemplateErrorType.NoSuchTemplate => "no such template: {0}",
+        TemplateErrorType.NoImportedTemplate => "no such template: super.{0}",
+        TemplateErrorType.NoSuchAttribute => "attribute {0} isn't defined",
+        TemplateErrorType.NoSuchAttributePassThrough => "could not pass through undefined attribute {0}",
+        TemplateErrorType.RefToImplicitAttributeOutOfScope => "implicitly-defined attribute {0} not visible",
+        TemplateErrorType.MissingFormalArguments => "missing argument definitions",
+        TemplateErrorType.NoSuchProperty => "no such property or can't access: {0}",
+        TemplateErrorType.MapArgumentCountMismatch => "iterating through {0} values in zip map but template has {1} declared arguments",
+        TemplateErrorType.ArgumentCountMismatch => "passed {0} arg(s) to template {1} with {2} declared arg(s)",
+        TemplateErrorType.ExpectingString => "function {0} expects a string not {1}",
+        TemplateErrorType.CantImport => "can't find template(s) in import \"{0}\"",
+        TemplateErrorType.SyntaxError => "{0}",
+        TemplateErrorType.InvalidCharacter => "invalid character '{0}'",
+        TemplateErrorType.InvalidEscapeSequence => "invalid escape sequence '\\{0}'",
+        TemplateErrorType.InvalidUnicodeCharacter => "invalid unicode character '{0}'",
+        TemplateErrorType.UnexpectedCharacter => "unexpected character '{0}' (was expecting '{1}')",
+        TemplateErrorType.NonTerminatedComment => "non-terminated comment starting at {0}:{1}: '!{2}' is missing",
+        TemplateErrorType.MissingNewlineAfterEscape => @"missing newline after newline escape <\\>",
+        TemplateErrorType.TemplateRedefinition => "redefinition of template {0}",
+        TemplateErrorType.EmbeddedRegionRedefinition => "region {0} is embedded and thus already implicitly defined",
+        TemplateErrorType.RegionRedefinition => "redefinition of region {0}",
+        TemplateErrorType.HiddenEmbeddedRegionDefinition =>  "the explicit definition of region {0} hides an embedded definition in the same group",
+        TemplateErrorType.MapRedefinition => "redefinition of dictionary {0}",
+        TemplateErrorType.AliasTargetUndefined => "cannot alias {0} to undefined template: {1}",
+        TemplateErrorType.TemplateRedefinitionAsMap => "redefinition of template {0} as a map",
+        TemplateErrorType.LexerError => "{0}",
+        TemplateErrorType.NoDefaultValue => "missing dictionary default value",
+        TemplateErrorType.NoSuchFunction => "no such function: {0}",
+        TemplateErrorType.NoSuchRegion => "template {0} doesn't have a region called {1}",
+        TemplateErrorType.NoSuchOption => "no such option: {0}",
+        TemplateErrorType.InvalidTemplateName => "invalid template name or path: {0}",
+        TemplateErrorType.AnonArgumentMismatch => "anonymous template has {0} arg(s) but mapped across {1} value(s)",
+        TemplateErrorType.RequiredParameterAfterOptional => "Optional parameters must appear after all required parameters",
+        TemplateErrorType.InvalidDelimiter => "Invalid template delimiter: \"{0}\"",
+        TemplateErrorType.InternalError => "{0}",
+        TemplateErrorType.WriteIoError => "error writing output caused by",
+        TemplateErrorType.CantLoadGroupFile => "can't Load group file {0}",
+        _ => "{0}"
+    };
 
-    // INTERNAL ERRORS
-    public static TemplateErrorType INTERNAL_ERROR { get; } = new("{0}");
-    public static TemplateErrorType WRITE_IO_ERROR { get; } = new("error writing output caused by");
-    public static TemplateErrorType CANT_LOAD_GROUP_FILE { get; } = new("can't Load group file {0}");
-
-    public string Message { get; }
-
-    private TemplateErrorType(string message) {
-        Message = message;
-    }
 
 }

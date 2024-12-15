@@ -7,7 +7,7 @@ using Antlr4.Runtime.Misc;
 
 namespace StringTemplate5.Compiler.Parser;
 
-public sealed class TemplateLexer : ITokenSource {
+internal sealed class TemplateLexer : ITokenSource {
 
     private const char EOF = char.MaxValue; // EOF char
 
@@ -61,7 +61,7 @@ public sealed class TemplateLexer : ITokenSource {
     private char c; // current character
     private readonly Queue<IToken> _tokens = new();
     private readonly Tuple<ITokenSource,ICharStream> _tokenFactorySourcePair;
-    private readonly IErrorManager _errMgr;
+    private readonly ErrorManager _errorManager;
     private readonly IToken? _templateToken;
     private readonly char _delimiterStartChar;
     private readonly char _delimiterStopChar;
@@ -72,14 +72,14 @@ public sealed class TemplateLexer : ITokenSource {
     private int _startCharPositionInLine;
 
     public TemplateLexer(
-        IErrorManager errMgr,
+        ErrorManager errManager,
         ICharStream inputStream,
         bool copyTokenText = false,
         IToken? templateToken = null,
         char delimiterStartChar = '<',
         char delimiterStopChar = '>'
     ) {
-        _errMgr = errMgr;
+        _errorManager = errManager;
         InputStream = inputStream;
         _templateToken = templateToken;
         _delimiterStartChar = delimiterStartChar;
@@ -112,11 +112,13 @@ public sealed class TemplateLexer : ITokenSource {
     /** Ensure x is next character on the InputStream stream */
     private void Match(char x) {
         if (c != x) {
-            // IRecognizer recognizer, ITokenStream input, IToken startToken, IToken offendingToken, ATNConfigSet deadEndConfigs, ParserRuleContext ctx
-// TODO:            var e = new NoViableAltException(recognizer:null, this, null, null, Line, Column);
-// TODO:            _errMgr.LexerError(InputStream.SourceName, $"expecting '{x}', found '{GetCharString(c)}'", _templateToken, e);
+            _errorManager.CompileTimeError(TemplateErrorType.UnexpectedCharacter,
+                InputStream.SourceName, _templateToken,
+                cause:null, GetCharString(c), GetCharString(x));
         }
-        Consume();
+        if (c != EOF) {
+            Consume();
+        }
     }
 
     private void Consume() {
@@ -270,10 +272,9 @@ public sealed class TemplateLexer : ITokenSource {
                             _ => id
                         };
                     }
-
-                    RecognitionException re = null;
-// TODO:                    new NoViableAltException(string.Empty, 0, 0, InputStream);
-                    _errMgr.LexerError(InputStream.SourceName, $"invalid character '{GetCharString(c)}'", _templateToken, re);
+                    _errorManager.CompileTimeError(TemplateErrorType.InvalidCharacter,
+                        InputStream.SourceName, _templateToken,
+                        cause:null, GetCharString(c));
                     if (c == EOF) {
                         return NewToken(TokenConstants.EOF);
                     }
@@ -357,9 +358,9 @@ public sealed class TemplateLexer : ITokenSource {
                 text = " ";
                 break;
             default:
-                RecognitionException e = null;
-// TODO:                var e = new NoViableAltException(string.Empty, 0, 0, InputStream);
-                _errMgr.LexerError(InputStream.SourceName, $"invalid escaped char: '{GetCharString(c)}'", _templateToken, e);
+                _errorManager.CompileTimeError(TemplateErrorType.InvalidEscapeSequence,
+                    InputStream.SourceName, _templateToken,
+                    cause:null, GetCharString(c));
                 Consume();
                 Match(_delimiterStopChar);
                 return SkipToken;
@@ -371,37 +372,23 @@ public sealed class TemplateLexer : ITokenSource {
     }
 
     private IToken MatchUnicode() {
-        Consume();
+        var valid = true;
         var chars = new char[4];
-        if (!IsUnicodeLetter(c)) {
-            RecognitionException e = null;
-// TODO: new NoViableAltException(string.Empty, 0, 0, InputStream);
-            _errMgr.LexerError(InputStream.SourceName, $"invalid unicode char: '{GetCharString(c)}'", _templateToken, e);
+        for (int i = 0; i != 4; i++) {
+            Consume();
+            if (!IsUnicodeLetter(c)) {
+                _errorManager.CompileTimeError(TemplateErrorType.InvalidUnicodeCharacter,
+                    InputStream.SourceName, _templateToken,
+                    cause:null, GetCharString(c));
+                valid = false;
+            }
+            chars[i] = c;
         }
-        chars[0] = c;
-        Consume();
-        if (!IsUnicodeLetter(c)) {
-            RecognitionException e = null;
-// TODO: new NoViableAltException(string.Empty, 0, 0, InputStream);
-            _errMgr.LexerError(InputStream.SourceName, $"invalid unicode char: '{GetCharString(c)}'", _templateToken, e);
-        }
-        chars[1] = c;
-        Consume();
-        if (!IsUnicodeLetter(c)) {
-            RecognitionException e = null;
-// TODO: new NoViableAltException(string.Empty, 0, 0, InputStream);
-            _errMgr.LexerError(InputStream.SourceName, $"invalid unicode char: '{GetCharString(c)}'", _templateToken, e);
-        }
-        chars[2] = c;
-        Consume();
-        if (!IsUnicodeLetter(c)) {
-            RecognitionException e = null;
-// TODO: = new NoViableAltException(string.Empty, 0, 0, InputStream);
-            _errMgr.LexerError(InputStream.SourceName, $"invalid unicode char: '{GetCharString(c)}'", _templateToken, e);
-        }
-        chars[3] = c;
         // ESCAPE kills >
-        var uc = (char)int.Parse(new string(chars), NumberStyles.HexNumber);
+        var uc = '?';
+        if (valid) {
+            uc = (char)int.Parse(new string(chars), NumberStyles.HexNumber);
+        }
         var t = NewToken(TEXT, uc.ToString(), Column - 6);
         Consume();
         Match(_delimiterStopChar);
@@ -492,12 +479,13 @@ public sealed class TemplateLexer : ITokenSource {
             }
             buf.Append(c);
             Consume();
-            if (c == EOF) {
-                RecognitionException re = null;
-// TODO: new MismatchedTokenException('"', InputStream);
-                _errMgr.LexerError(InputStream.SourceName, "EOF in string", _templateToken, re);
-                break;
+            if (c != EOF) {
+                continue;
             }
+            _errorManager.CompileTimeError(TemplateErrorType.InvalidCharacter,
+                InputStream.SourceName, _templateToken,
+                cause:null, GetCharString(EOF));
+            break;
         }
         buf.Append(c);
         Consume();
@@ -512,14 +500,14 @@ public sealed class TemplateLexer : ITokenSource {
 
     private IToken MatchComment() {
         Match('!');
+        var startLine = Line;
+        var startColumn = Column;
         while (!(c == '!' && InputStream.LA(2) == _delimiterStopChar)) {
             if (c == EOF) {
-                RecognitionException re = null;
-// TODO: new MismatchedTokenException('!', InputStream);
-                var message =
-                    $"Non-terminated comment starting at {_startLine}:{_startCharPositionInLine}: '!{_delimiterStopChar}' missing";
-                _errMgr.LexerError(InputStream.SourceName, message, _templateToken, re);
-                break;
+                _errorManager.CompileTimeError(TemplateErrorType.NonTerminatedComment,
+                    InputStream.SourceName, _templateToken,
+                    cause:null, startLine, startColumn, _delimiterStopChar);
+                return NewToken(COMMENT, TokenConstants.HiddenChannel);
             }
             Consume();
         }
@@ -535,10 +523,8 @@ public sealed class TemplateLexer : ITokenSource {
             Consume(); // scarf WS after <\\>
         }
         if (c == EOF) {
-            RecognitionException re = null;
-// TODO: = new RecognitionException(InputStream);
-            _errMgr.LexerError(InputStream.SourceName, "Missing newline after newline escape <\\\\>",
-                _templateToken, re);
+            _errorManager.CompileTimeError(TemplateErrorType.MissingNewlineAfterEscape,
+                InputStream.SourceName, _templateToken, cause:null);
             return;
         }
         if (c == '\r') {

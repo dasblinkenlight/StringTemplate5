@@ -19,6 +19,10 @@
         <Copy SourceFiles="Compiler\Parser\TemplateLexer.tokens" DestinationFolder="$(IntermediateOutputPath)"/>
     </Target>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="Test-StringTemplate5" />
+    </ItemGroup>
+
     <PropertyGroup>
         <NoWarn>3021</NoWarn>
     </PropertyGroup>

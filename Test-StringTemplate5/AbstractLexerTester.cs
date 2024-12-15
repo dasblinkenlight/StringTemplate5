@@ -1,13 +1,16 @@
 using Antlr4.Runtime;
+using StringTemplate5.Compiler;
 using StringTemplate5.Compiler.Parser;
 
 namespace Test_StringTemplate5;
 
 public class AbstractLexerTester {
 
-    protected void CheckTokens(string template, string expected, char delimiterStartChar = '<', char delimiterStopChar = '>') {
+    protected BufferedErrorListener ErrorListener { get; } = new ();
+
+    protected List<IToken> Tokenize(string template, char delimiterStartChar = '<', char delimiterStopChar = '>') {
         var lexer = new TemplateLexer(
-            null,
+            new ErrorManager(ErrorListener),
             new AntlrInputStream(template),
             false,
             null,
@@ -17,7 +20,7 @@ public class AbstractLexerTester {
         var i = 1;
         var t = tokenStream.LT(i);
         var tokens = new List<IToken>();
-        if (t.Type == TokenConstants.EOF) {
+        if (t.Type == TokenConstants.EOF && tokenStream.Size > tokenStream.GetNumberOfOnChannelTokens()) {
             // special case when the stream has only a hidden channel
             var hiddenAtEof = tokenStream.GetHiddenTokensToLeft(i);
             if (hiddenAtEof != null) {
@@ -33,6 +36,11 @@ public class AbstractLexerTester {
             i++;
             t = tokenStream.LT(i);
         }
+        return tokens;
+    }
+
+    protected void CheckTokens(string template, string expected, char delimiterStartChar = '<', char delimiterStopChar = '>') {
+        var tokens = Tokenize(template, delimiterStartChar, delimiterStopChar);
         var result = $"[{string.Join(", ", tokens)}]";
         Assert.Equal(expected, result);
     }
