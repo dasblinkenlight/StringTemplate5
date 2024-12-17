@@ -268,7 +268,7 @@ internal sealed class TemplateLexer : ITokenSource {
 
                     if (IsIDStartLetter(c)) {
                         var id = MatchIdentifier();
-                        return (id.Text ?? string.Empty) switch {
+                        return id.Text switch {
                             "if" => NewToken(IF),
                             "endif" => NewToken(ENDIF),
                             "else" => NewToken(ELSE),
@@ -494,8 +494,10 @@ internal sealed class TemplateLexer : ITokenSource {
                 cause:null, GetCharString(EOF));
             break;
         }
-        buf.Append(c);
-        Consume();
+        if (c != EOF) {
+            buf.Append(c);
+            Consume();
+        }
         return sawEscape ? NewToken(STRING, buf.ToString()) : NewToken(STRING);
     }
 

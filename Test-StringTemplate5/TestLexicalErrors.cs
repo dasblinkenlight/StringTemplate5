@@ -58,4 +58,14 @@ public class TestLexicalErrors : AbstractLexerTester {
             err => Assert.Equal(@"<unknown> 0:-1: missing newline after newline escape <\\>",  err)
         );
     }
+
+    [Fact]
+    public void TestUnclosedString() {
+        const string template = "<call(a=\"unclosed";;
+        Tokenize(template);
+        Assert.Collection(ErrorListener.Errors,
+            err => Assert.Equal("<unknown> 0:-1: invalid character '<EOF>'",  err)
+        );
+    }
+
 }

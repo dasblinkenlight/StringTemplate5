@@ -11,11 +11,12 @@ public class AbstractLexerTester {
     protected List<IToken> Tokenize(
         string template,
         char delimiterStartChar = '<', char delimiterStopChar = '>',
-        bool ignoreNewLine = false) {
+        bool ignoreNewLine = false,
+        bool copyTokenText = false) {
         var lexer = new TemplateLexer(
             new ErrorManager(ErrorListener),
             new AntlrInputStream(template),
-            copyTokenText:false,
+            copyTokenText,
             ignoreNewLine,
             templateToken:null,
             delimiterStartChar,
@@ -46,8 +47,9 @@ public class AbstractLexerTester {
     protected void CheckTokens(
         string template, string expected,
         char delimiterStartChar = '<', char delimiterStopChar = '>',
-        bool ignoreNewLine = false) {
-        var tokens = Tokenize(template, delimiterStartChar, delimiterStopChar, ignoreNewLine);
+        bool ignoreNewLine = false,
+        bool copyTokenText = false) {
+        var tokens = Tokenize(template, delimiterStartChar, delimiterStopChar, ignoreNewLine, copyTokenText);
         var result = $"[{string.Join(", ", tokens)}]";
         Assert.Equal(expected, result);
     }

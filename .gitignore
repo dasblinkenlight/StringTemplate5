@@ -6,3 +6,4 @@ riderModule.iml
 .idea
 *.nupkg
 .DS_Store
+*.sln.DotSettings.user
