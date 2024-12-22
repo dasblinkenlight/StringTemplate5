@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
-using Antlr4.Runtime.Tree;
 using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
@@ -16,11 +16,15 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     protected override Expression[] DefaultResult { get; } = [];
 
     private bool isAfterIndent;
+    private Dictionary<string,FormalArgument> _symbolTable = new();
 
-    public static CompiledTemplateDelegate Compile(TemplateParser.TemplateContext template) {
+    internal static CompiledTemplate Compile(TemplateParser.TemplateContext template, string name) {
         var visitor = new CodeGenerator();
         var expression = visitor.VisitTemplate(template).Single();
-        return Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
+        var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
+        var arguments = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
+        Debug.Assert(arguments.Length == visitor._symbolTable.Count);
+        return new CompiledTemplate(name, arguments, impl);
     }
 
     private static readonly MethodInfo writeMethodInfo = typeof(ITemplateWritingController).
@@ -33,6 +37,9 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         GetMethod(nameof(TemplateRuntimeContext.CheckTrue), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo getAttrMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetAttribute),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo getFrameAttrMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetFrameAttribute),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo writeObjectMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectCtx),
@@ -102,9 +109,10 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             zeroExpr
         );
 
+    private Expression ExpressionGetFrameAttribute(int index) =>
+        Expression.Call(contextParam, getFrameAttrMethodInfo, Expression.Constant(index));
     private Expression ExpressionGetAttribute(string attributeName) =>
         Expression.Call(contextParam, getAttrMethodInfo, Expression.Constant(attributeName));
-
     private Expression ExpressionGetAttributeIndirect(Expression attributeIndirect) =>
         Expression.Call(contextParam, getAttrMethodInfo, attributeIndirect);
 
@@ -266,7 +274,13 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             return [Expression.Constant(false)];
         }
         if (primary.ID() != null) {
-            return [ExpressionGetAttribute(primary.ID().GetText())];
+            var attrName = primary.ID().GetText();
+            if (!_symbolTable.TryGetValue(attrName, out var formalArgument)) {
+                var nextIndex = _symbolTable.Count;
+                formalArgument =  new FormalArgument(attrName, nextIndex, null /*TODO:*/);
+                _symbolTable.Add(attrName, formalArgument);
+            }
+            return [ExpressionGetFrameAttribute(formalArgument.Index)];
         }
         if (primary.conditional() != null) {
             return VisitConditional(primary.conditional());

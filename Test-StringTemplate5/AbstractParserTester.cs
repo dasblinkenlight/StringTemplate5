@@ -23,7 +23,7 @@ public class AbstractParserTester {
     protected string Render(string template, TemplateRuntimeContext context) {
         var errorListener = new BufferedErrorListener();
         var group = new TemplateGroup(errorListener);
-        var compiled = TemplateCompiler.Compile(template, group);
+        var compiled = TemplateCompiler.Compile(template, group, "<anonymous>");
 
         var res = compiled.Execute(context);
         _output.WriteLine("--- begin ---");

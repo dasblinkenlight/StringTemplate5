@@ -21,13 +21,15 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
 
     private TypeRegistry<IAttributeRenderer>? _renderers;
 
+    private TemplateFrame? _topFrame;
+
     private readonly CultureInfo _culture;
 
     public string NewLine { get; }
 
     private static object EmptyAttribute { get; } = new ();
 
-    private readonly IDictionary<string,object?> _locals = new Dictionary<string,object?>();
+    private readonly IDictionary<string,object?> _ctxVars = new Dictionary<string,object?>();
 
     private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
@@ -61,21 +63,26 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
         Writer.Close();
     }
 
+    internal void PushFrame(CompiledTemplate forTemplate, object?[] locals) =>
+        _topFrame = new TemplateFrame(forTemplate, locals, _topFrame);
+
+    internal void PopFrame() => _topFrame = (_topFrame ?? throw new InvalidOperationException("no top frame")).Parent;
+
     internal int WriteObjectCtx(object? o, string?[]? options = null) => WriteObject(Writer, Controller, o, options);
 
     internal int WriteObjectWithOptionsCtx(object o, object?[]? options) =>  WriteObjectWithOptions(Writer, Controller, o, options);
 
     public TemplateRuntimeContext Add(string name, object? value) {
         ArgumentNullException.ThrowIfNull(name);
-        if (!_locals.TryGetValue(name, out var current)) {
-            _locals[name] = value;
+        if (!_ctxVars.TryGetValue(name, out var current)) {
+            _ctxVars[name] = value;
             return this;
         }
         // If we get here, the attribute will be multivalued
         // convert current attribute to list if it has not been converted yet
         // copy a list inserted by user to Add new value (copy-on-Write semantics)
         var multi = ConvertToAttributeList(current);
-        _locals[name] = multi; // replace with list
+        _ctxVars[name] = multi; // replace with list
         // now, Add incoming value to multivalued attribute
         if (value is IList list) {
             // flatten incoming list into existing list
@@ -258,6 +265,10 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
         _renderers.TryGetValue(attributeType, out var renderer);
         return renderer;
     }
+    internal object? GetContextVariable(string name) => _ctxVars.TryGetValue(name, out var local) ? local : null;
+
+    internal object? GetFrameAttribute(int index) =>
+        (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
     internal object? GetAttribute(string name) {
         /*
@@ -277,7 +288,7 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
             return self.impl.NativeGroup.RawGetDictionary(name);
         }
         */
-        return _locals.TryGetValue(name, out var value) ? value : null;
+        return _ctxVars.TryGetValue(name, out var value) ? value : null;
     }
 
     internal object? GetObjectProperty(object? o, object property) {

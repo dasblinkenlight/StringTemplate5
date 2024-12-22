@@ -1,17 +1,23 @@
+using System.Diagnostics;
+using StringTemplate5.Compiler;
+
 namespace StringTemplate5.Runtime;
 
-public sealed class TemplateFrame {
+internal sealed class TemplateFrame {
 
-    public TemplateFrame(TemplateFrame? parent = null) {
+    public TemplateFrame? Parent { get; }
+    public int StackDepth { get; }
+    private readonly CompiledTemplate _template;
+    private readonly object?[] _locals;
+
+    public TemplateFrame(CompiledTemplate template, object?[] locals, TemplateFrame? parent) {
+        _template = template;
+        _locals = locals;
         Parent = parent;
         StackDepth = (parent?.StackDepth ?? 0) + 1;
     }
 
-    public TemplateFrame? Parent { get; }
-
-    public int StackDepth { get; }
-
-    public int InstructionPointer { get; set; }
+    public object? this[int index] => _locals[index];
 
     /** If an instance of x is enclosed in a y which is in a z, return
      *  a String of these instance names in order from topmost to lowest;
@@ -22,10 +28,10 @@ public sealed class TemplateFrame {
         var p = this;
         var i = StackDepth-1;
         while (p != null) {
-            names[i--] = "<unknown>"; // TODO: p.Template.impl.Name;
+            names[i--] = p._template.Name;
             p = p.Parent;
         }
-        System.Diagnostics.Debug.Assert(i == -1);
+        Debug.Assert(i == -1);
         return string.Join(" ", names);
     }
 
