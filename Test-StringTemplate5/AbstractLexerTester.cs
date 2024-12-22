@@ -25,19 +25,8 @@ public class AbstractLexerTester {
         var i = 1;
         var t = tokenStream.LT(i);
         var tokens = new List<IToken>();
-        if (t.Type == TokenConstants.EOF && tokenStream.Size > tokenStream.GetNumberOfOnChannelTokens()) {
-            // special case when the stream has only a hidden channel
-            var hiddenAtEof = tokenStream.GetHiddenTokensToLeft(i);
-            if (hiddenAtEof != null) {
-                tokens.AddRange(hiddenAtEof);
-            }
-        }
         while (t.Type != TokenConstants.EOF) {
             tokens.Add(t);
-            var h = tokenStream.GetHiddenTokensToRight(i-1);
-            if (h != null) {
-                tokens.AddRange(h);
-            }
             i++;
             t = tokenStream.LT(i);
         }

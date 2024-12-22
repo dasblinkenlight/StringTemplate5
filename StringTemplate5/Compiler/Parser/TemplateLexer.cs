@@ -518,13 +518,13 @@ internal sealed class TemplateLexer : ITokenSource {
                 _errorManager.CompileTimeError(TemplateErrorType.NonTerminatedComment,
                     InputStream.SourceName, _templateToken,
                     cause:null, startLine, startColumn, _delimiterStopChar);
-                return NewToken(COMMENT, TokenConstants.HiddenChannel);
+                return NewToken(COMMENT);
             }
             Consume();
         }
         Consume();
         Consume(); // grab !>
-        return NewToken(COMMENT, TokenConstants.HiddenChannel);
+        return NewToken(COMMENT);
     }
 
     private void ConsumeLineBreak() {
@@ -566,8 +566,8 @@ internal sealed class TemplateLexer : ITokenSource {
     private bool ShouldSkipToken(IToken token) =>
         token == SkipToken || _ignoreNewLine && token.Type is NEWLINE or INDENT;
 
-    private IToken NewToken(int tType, int channel = TokenConstants.DefaultChannel) =>
-        TokenFactory.Create(_tokenFactorySourcePair, tType, text:null, channel,
+    private IToken NewToken(int tType) =>
+        TokenFactory.Create(_tokenFactorySourcePair, tType, text:null, TokenConstants.DefaultChannel,
            _startCharIndex, InputStream.Index - 1, _startLine, _startCharPositionInLine);
 
     private IToken NewTokenFromPreviousChar(int tType) => TokenFactory.Create(
@@ -622,14 +622,10 @@ internal sealed class TemplateLexer : ITokenSource {
         }
 
         public override string ToString() {
-            var channelStr = string.Empty;
-            if (Channel > 0) {
-                channelStr = ",channel=" + Channel;
-            }
             var txt = Text;
             txt = txt != null ? Utils.EscapeWhitespace(txt, escapeSpaces:false) : "<no text>";
             var tokenName = Type == TokenConstants.EOF ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(Type);
-            return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>{channelStr},{Line+1}:{Column}]";
+            return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>,{Line+1}:{Column}]";
         }
     }
 

@@ -1,8 +1,13 @@
 using System.Collections.Generic;
+using System.IO;
+using Antlr4.Runtime;
+using StringTemplate5.Compiler.Parser;
+using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
 
-public class TemplateCompiler {
+internal static class TemplateCompiler {
+
     private static readonly Dictionary<string, object?> BuildInFunctions = new() {
         {"first", null},
         {"last", null},
@@ -15,16 +20,28 @@ public class TemplateCompiler {
         {"reverse", null},
     };
 
-    private static readonly Dictionary<string,object?> SupportedOptions = new() {
-        {"anchor", null},
-        {"format", null},
-        {"null", null},
-        {"separator", null},
-        {"wrap", null},
+    private static readonly Dictionary<string,RenderOption> SupportedOptions = new() {
+        { "anchor", RenderOption.Anchor },
+        { "format", RenderOption.Format },
+        { "null", RenderOption.Null },
+        { "separator", RenderOption.Separator },
+        { "wrap", RenderOption.Separator }
     };
 
     public static bool IsBuiltinFunction(string name) => BuildInFunctions.ContainsKey(name);
 
     public static bool IsSupportedOption(string name) => SupportedOptions.ContainsKey(name);
+
+    internal static CompiledTemplate Compile(string template, TemplateGroup group) =>
+        Compile(new StringReader(template), group);
+
+    internal static CompiledTemplate Compile(TextReader templateStr, TemplateGroup group) {
+        var stream = new AntlrInputStream(templateStr);
+        var lexer = new TemplateLexer(group.ErrorManager, stream);
+        var tokens = new CommonTokenStream(lexer);
+        var parser = new TemplateParser(tokens);
+        var body = CodeGenerator.Compile(parser.template());
+        return new CompiledTemplate(body);
+    }
 
 }

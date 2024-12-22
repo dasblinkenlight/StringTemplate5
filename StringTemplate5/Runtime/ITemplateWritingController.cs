@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace StringTemplate5;
+namespace StringTemplate5.Runtime;
 
 public interface ITemplateWritingController {
 

@@ -13,22 +13,33 @@ fullTemplate : template EOF;
 template : element* ;
 
 element
-    :   INDENT? COMMENT NEWLINE
+    :   { TokenStream.LT(1).Column == 0 }? INDENT? COMMENT NEWLINE?
+    |   elemIndent=INDENT? singleElement
+    |   ifstatOptIndent
+    |   regionOptIndent
+    ;
+
+singleElement
+    :   LDELIM expr exprOptions? RDELIM
     |   TEXT
     |   NEWLINE
     |   COMMENT
-    |   LDELIM expr exprOptions? RDELIM
-    |   ifstat
-    |   INDENT? region
+    ;
+
+regionOptIndent
+    :   indentBefore=INDENT? region
+        // consume \n for <@end> on line by itself if multi-line embedded region
+        ({ _localctx.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
     ;
 
 region
-    :   LDELIM AT ID RDELIM
+    :    LDELIM AT ID indentedIfNull=RDELIM
+        { if (TokenStream.LT(1).Type != NEWLINE) { _localctx.indentedIfNull = null; } }
         template
-        INDENT? LDELIM REGION_END RDELIM
+        indentAfter=INDENT? LDELIM REGION_END RDELIM
     ;
 
-subtemplate // ignore final INDENT before } as it's not part of outer indent
+subtemplate // ignore final INDENT before } as it's not part of the outer indent
     :   LCURLY subtemplateargs? template INDENT? RCURLY
     ;
 
@@ -36,8 +47,15 @@ subtemplateargs
     :   ( ID COMMA )* ID PIPE
     ;
 
+ifstatOptIndent
+    :   INDENT? ifstat
+        // consume \n for <endif> on line by itself if multi-line IF
+        ({ _localctx.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
+    ;
+
 ifstat
-    :   INDENT? LDELIM IF LPAREN conditional RPAREN RDELIM
+    :   INDENT? LDELIM IF LPAREN conditional RPAREN indentedIfNull=RDELIM
+            { if (TokenStream.LT(1).Type != NEWLINE) { _localctx.indentedIfNull = null; } }
             template
             elseifstat *
             elsestat ?
@@ -55,9 +73,9 @@ elsestat
 
 conditional
     :   memberExpr
-    |   BANG conditional
-    |   conditional AND conditional
-    |   conditional OR conditional
+    |   BANG op=conditional
+    |   lhs=conditional AND rhs=conditional
+    |   lhs=conditional OR rhs=conditional
     ;
 
 exprOptions
@@ -86,17 +104,22 @@ mapTemplateRef
     ;
 
 memberExpr
-    :   primary ( DOT ( ID | LPAREN expr RPAREN ) )*
+    :   primary ( DOT memberRef )*
+    ;
+
+memberRef
+    :   ID
+    |   LPAREN expr RPAREN
     ;
 
 primary
-    :   id=ID
-    |   str=STRING
-    |   TRUE
+    :   TRUE
     |   FALSE
+    |   STRING
     |   AT SUPER DOT includeSuper=ID LPAREN RPAREN
     |   AT includeRegion=ID LPAREN RPAREN
-    |   (superInvoke=SUPER DOT)? invoke
+    |   (SUPER DOT)? invoke
+    |   id=ID
     |   subtemplate
     |   list
     |   LPAREN conditional RPAREN

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace StringTemplate5;
+namespace StringTemplate5.Runtime;
 
 public class AutoIndentWritingController : ITemplateWritingController {
 
@@ -69,7 +69,7 @@ public class AutoIndentWritingController : ITemplateWritingController {
             // regular character
             // check to see if we are at the start of a line; need indent if so
             if (AtStartOfLine) {
-                n += AddIndent(writer);
+                n += Indent(writer);
             }
             n++;
             writer.Write(c);
@@ -100,7 +100,7 @@ public class AutoIndentWritingController : ITemplateWritingController {
                     n += _newline.Length;
                     _column = 0;
                     CurrentIndex += _newline.Length;
-                    n += AddIndent(writer);
+                    n += Indent(writer);
                     // continue writing any chars out
                     break;
                 default:
@@ -117,7 +117,7 @@ public class AutoIndentWritingController : ITemplateWritingController {
 
     public int WriteSeparator(TextWriter writer, string str) => Write(writer, str, null);
 
-    protected virtual int AddIndent(TextWriter writer) {
+    protected virtual int Indent(TextWriter writer) {
         var n = _currentIndent.Length;
         writer.Write(_currentIndent);
         // If current anchor is beyond current indent width, indent to anchor

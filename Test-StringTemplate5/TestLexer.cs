@@ -6,7 +6,7 @@ public class TestLexer : AbstractLexerTester {
     public void TestOneComment() {
         const string template = "<!comment!>";
         const string expected =
-            "[[@0,0:10='<!comment!>',<COMMENT>,channel=1,1:0]]";
+            "[[@0,0:10='<!comment!>',<COMMENT>,1:0]]";
         CheckTokens(template, expected);
     }
 

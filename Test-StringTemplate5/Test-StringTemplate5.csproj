@@ -29,4 +29,8 @@
       <ProjectReference Include="..\StringTemplate5\StringTemplate5.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="Test-StringTemplate5" />
+    </ItemGroup>
+
 </Project>

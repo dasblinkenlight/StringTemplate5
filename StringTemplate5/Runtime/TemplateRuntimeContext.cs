@@ -1,0 +1,510 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Threading.Tasks;
+using StringTemplate5.Compiler;
+
+namespace StringTemplate5.Runtime;
+
+public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
+
+    public TextWriter Writer { get; }
+
+    public ITemplateWritingController Controller { get; }
+
+    private readonly ErrorManager _errorManager;
+
+    private TypeRegistry<IAttributeRenderer>? _renderers;
+
+    private readonly CultureInfo _culture;
+
+    public string NewLine { get; }
+
+    private static object EmptyAttribute { get; } = new ();
+
+    private readonly IDictionary<string,object?> _locals = new Dictionary<string,object?>();
+
+    private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
+        {typeof(object), ObjectModelAdaptorDelegate },
+        {typeof(IDictionary), MapModelAdaptorDelegate },
+//        {typeof(Template), TemplateModelAdaptorDelegate },
+//        {typeof(Aggregate), AggregateModelAdaptorDelegate },
+    };
+    private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
+
+    /** When we use key as a value in a dictionary, this is how we signify it. */
+    private const string DictionaryKey = "key";
+    private const string DefaultKey = "default";
+    private const string DictionaryKeys = "keys";
+    private const string DictionaryValues = "values";
+
+    public TemplateRuntimeContext(
+        TextWriter writer,
+        ITemplateWritingController controller,
+        ITemplateErrorListener errorListener,
+        CultureInfo? culture = null,
+        string? newLine = null
+    ) {
+        Writer = writer;
+        Controller = controller;
+        _errorManager = new ErrorManager(errorListener);
+        _culture = culture ?? CultureInfo.CurrentCulture;
+        NewLine = newLine ?? Environment.NewLine;
+    }
+
+    public void Close() {
+        Writer.Close();
+    }
+
+    internal int WriteObjectCtx(object? o, string?[]? options = null) => WriteObject(Writer, Controller, o, options);
+
+    internal int WriteObjectWithOptionsCtx(object o, object?[]? options) =>  WriteObjectWithOptions(Writer, Controller, o, options);
+
+    public TemplateRuntimeContext Add(string name, object? value) {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!_locals.TryGetValue(name, out var current)) {
+            _locals[name] = value;
+            return this;
+        }
+        // If we get here, the attribute will be multivalued
+        // convert current attribute to list if it has not been converted yet
+        // copy a list inserted by user to Add new value (copy-on-Write semantics)
+        var multi = ConvertToAttributeList(current);
+        _locals[name] = multi; // replace with list
+        // now, Add incoming value to multivalued attribute
+        if (value is IList list) {
+            // flatten incoming list into existing list
+            multi.AddRange(list.Cast<object>());
+        } else {
+            multi.Add(value);
+        }
+        return this;
+    }
+
+    private static AttributeList ConvertToAttributeList(object? value) {
+        AttributeList multi;
+        switch (value) {
+            case AttributeList list:
+                // already a list made by Template
+                multi = list;
+                break;
+            case IList listAttr:
+                // existing attribute is non-Template List
+                // must copy to a Template-managed list before adding new attribute
+                // (can't alter incoming attributes)
+                multi = new AttributeList(listAttr.Count);
+                multi.AddRange(listAttr.Cast<object>());
+                break;
+            default:
+                // value is a non-list, and we want to Add an attribute
+                // must convert value existing to list
+                multi = [
+                    value // Add previous single-valued attribute
+                ]; // make list to hold multiple values
+                break;
+        }
+        return multi;
+    }
+
+    /** Write out an expression result that uses expression options.
+     *  E.g., &lt;names; separator=", "&gt;
+     */
+    internal int WriteObjectWithOptions(
+        TextWriter writer, ITemplateWritingController controller, object o, object?[]? options) {
+        // precompute all option values (Render all the way to strings)
+        string?[]? optionStrings = null;
+        if (options != null) {
+            optionStrings = new string[(int)RenderOption.NumOptions];
+            for (var i = 0 ; i != (int)RenderOption.NumOptions ; i++) {
+// TODO:                optionStrings[i] = ToString(frame, options[i]);
+            }
+        }
+        if (options?[(int)RenderOption.Anchor] != null) {
+            controller.PushAnchorPoint();
+        }
+        var n = WriteObject(writer, controller, o, optionStrings);
+        if (options?[(int)RenderOption.Anchor] != null) {
+            controller.PopAnchorPoint();
+        }
+        return n;
+    }
+
+    /** Generic method to emit text for an object. It differentiates
+     *  between templates, iterable objects, and plain old Java objects (POJOs)
+     */
+    internal int WriteObject(
+        TextWriter writer, ITemplateWritingController controller, object? o, string?[]? options) {
+        var n = 0;
+        if (o == null) {
+            if (options?[(int)RenderOption.Null] != null) {
+                o = options[(int)RenderOption.Null];
+            } else {
+                return 0;
+            }
+        }
+/* TODO:
+        var proxyFactory = frame.Template.Group?.GetTypeProxyFactory(o.GetType());
+        if (proxyFactory != null) {
+            o = proxyFactory.CreateProxy(frame, o);
+        }
+        if (o is Template template) {
+            frame = new TemplateFrame(template, frame);
+            var wrap = options?[(int)RenderOption.Wrap];
+            if (wrap != null) {
+                // if we have a wrap string, then inform writer it
+                // might need to wrap
+                try {
+                    Controller.WriteWrap(Writer, wrap);
+                } catch (IOException ioe) {
+                    _errorManager.IOError(TemplateErrorType.WriteIoError, ioe);
+                }
+            }
+            n = Execute(tw, frame);
+        } else {
+*/
+            o = ConvertAnythingIterableToIterator(o); // normalize
+            try {
+                n = o is IEnumerator ?
+                    WriteIterator(writer, controller, o, options) :
+                    WritePlainObject(writer, controller, o, options);
+            } catch (IOException ioe) {
+                _errorManager.IOError(TemplateErrorType.WriteIoError, ioe, o);
+            }
+//        }
+        return n;
+    }
+
+    private int WriteIterator(
+        TextWriter writer, ITemplateWritingController controller, object? o, string?[]? options) {
+        if (o == null) {
+            return 0;
+        }
+        var n = 0;
+        var it = (IEnumerator)o;
+        string? separator = null;
+        if (options != null) {
+            separator = options[(int)RenderOption.Separator];
+        }
+        var seenAValue = false;
+        while (it.MoveNext()) {
+            var iterValue = it.Current;
+            // Write separator after the first value
+            var needSeparator = seenAValue &&
+                (iterValue != null // either we have a value
+            ||  options?[(int)RenderOption.Null] != null); // or no value but null option
+            if (needSeparator && separator != null) {
+                n += controller.WriteSeparator(writer, separator);
+            }
+            var nw = WriteObject(writer, controller, iterValue, options);
+            if (nw > 0) {
+                seenAValue = true;
+            }
+            n += nw;
+        }
+        return n;
+    }
+
+    private int WritePlainObject(
+        TextWriter writer, ITemplateWritingController controller, object o, string?[]? options) {
+        string? formatString = null;
+        if (options != null) {
+            formatString = options[(int)RenderOption.Format];
+        }
+        var r = GetAttributeRenderer(o.GetType());
+
+        string? v;
+        if (r != null) {
+            v = r.Render(o, formatString, _culture);
+        } else {
+            if (o is bool b) {
+                v = b ? "true" : "false";
+            } else {
+                v = o.ToString();
+            }
+        }
+        int n;
+        if (options != null && options[(int)RenderOption.Wrap] != null) {
+            n = controller.Write(writer, v ?? "", options[(int)RenderOption.Wrap]);
+        } else {
+            n = controller.Write(writer, v ?? "");
+        }
+        return n;
+    }
+
+    private static object? ConvertAnythingIterableToIterator(object? obj, bool iterateAcrossValues = false) => obj switch {
+        null => null,
+        string str => str,
+        IDictionary dictionary when iterateAcrossValues => dictionary.Values.GetEnumerator(),
+        IDictionary dictionary => dictionary.Keys.GetEnumerator(),
+        ICollection collection => collection.GetEnumerator(),
+        IEnumerable enumerable => enumerable.GetEnumerator(),
+        _ => obj
+    };
+
+    public void RegisterRenderer(Type attributeType, IAttributeRenderer renderer) {
+        _renderers = _renderers ?? new TypeRegistry<IAttributeRenderer>();
+        _renderers[attributeType] = renderer;
+    }
+
+    private IAttributeRenderer? GetAttributeRenderer(Type attributeType) {
+        if (_renderers == null) {
+            return null;
+        }
+        _renderers.TryGetValue(attributeType, out var renderer);
+        return renderer;
+    }
+
+    internal object? GetAttribute(string name) {
+        /*
+        var scope = frame;
+        while (scope != null) {
+            var template = scope.Template;
+            var arg = template.impl.TryGetFormalArgument(name);
+            if (arg != null) {
+                var o = template.locals[arg.Index];
+                return o;
+            }
+            scope = scope.Parent;
+        }
+        // got to root template and no definition, try dictionaries in group
+        var self = frame.Template;
+        if (self.impl.NativeGroup.IsDictionary(name)) {
+            return self.impl.NativeGroup.RawGetDictionary(name);
+        }
+        */
+        return _locals.TryGetValue(name, out var value) ? value : null;
+    }
+
+    internal object? GetObjectProperty(object? o, object property) {
+        if (o == null) {
+            _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
+            return null;
+        }
+        if (!_adaptors.TryGetValue(o.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
+            return null;
+        }
+        try {
+//            var proxyFactory = self.Group!.GetTypeProxyFactory(o.GetType());
+//            if (proxyFactory != null) {
+//                o = proxyFactory.CreateProxy(frame, o);
+//            }
+            var propName = ToString(property);
+            return propName != null ? adaptorDelegate(o, property, propName) : null;
+        } catch (TemplateNoSuchPropertyException e) {
+            _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty,
+                e, $"{o.GetType().Name}.{property}");
+        }
+        return null;
+    }
+
+    internal static bool CheckTrue(object? a) => a switch {
+        null => false,
+        bool b => b,
+        string => true,
+        ICollection collection => collection.Count > 0,
+        IEnumerable enumerable => enumerable.Cast<object>().Any(),
+        _ => true
+    };
+
+    private string? ToString(object value) {
+        switch (value) {
+            case null:
+                return null;
+            case string s:
+                return s;
+        }
+        var sw = new StringWriter();
+        WriteObject(sw, new NoIndentWritingController(), value, options: null);
+        return sw.ToString();
+    }
+
+    private static object? MapModelAdaptorDelegate(object o, object? property, string propertyName) {
+        var map = (IDictionary)o;
+        object? value;
+        if (property == null) {
+            value = map[DefaultKey];
+        } else if (map.Contains(property)) {
+            value = map[property];
+        } else if (map.Contains(propertyName)) {
+            value = map[propertyName]; // if we can't find the key, try ToString version
+        } else if (property.Equals(DictionaryKeys)) {
+            value = map.Keys;
+        } else if (property.Equals(DictionaryValues)) {
+            value = map.Values;
+        } else {
+            value = map[DefaultKey]; // not found, use default
+        }
+        if (ReferenceEquals(value, DictionaryKey)) {
+            value = property;
+        }
+        return value;
+    }
+
+//    public static object AggregateModelAdaptorDelegate(object o, object property, string propertyName) =>
+//        MapModelAdaptorDelegate(((Aggregate)o).Properties, property, propertyName);
+
+//    public static object TemplateModelAdaptorDelegate(object o, object _, string propertyName) =>
+//        ((Template)o).GetAttribute(propertyName);
+
+    private static object? ObjectModelAdaptorDelegate(object o, object? property, string propertyName) {
+        ArgumentNullException.ThrowIfNull(o);
+        var c = o.GetType();
+        if (property == null) {
+            throw new TemplateNoSuchPropertyException(o, $"{c.FullName}.{propertyName}");
+        }
+        var accessor = FindMember(c, propertyName);
+        return accessor?.Invoke(o);
+    }
+
+    private static Func<object,object>? FindMember(Type type, string name) {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(name);
+        lock (_memberAccessors) {
+            Func<object,object>? accessor = null;
+            if (_memberAccessors.TryGetValue(type, out var members)) {
+                if (members.TryGetValue(name, out accessor)) {
+                    return accessor;
+                }
+            } else {
+                members = new Dictionary<string,Func<object,object>?>();
+                _memberAccessors[type] = members;
+            }
+            // must look up using reflection
+            var methodSuffix = char.ToUpperInvariant(name[0]) + name.Substring(1);
+            var checkOriginalName = !string.Equals(methodSuffix, name);
+            MethodInfo? method = null;
+            if (method == null) {
+                var p = type.GetProperty(methodSuffix);
+                if (p == null && checkOriginalName) {
+                    p = type.GetProperty(name);
+                }
+                if (p != null) {
+                    method = p.GetGetMethod();
+                }
+            }
+            if (method == null) {
+                method = type.GetMethod("Get" + methodSuffix, Type.EmptyTypes);
+                if (method == null && checkOriginalName) {
+                    method = type.GetMethod("Get" + name, Type.EmptyTypes);
+                }
+            }
+            if (method == null) {
+                method = type.GetMethod("get_" + methodSuffix, Type.EmptyTypes);
+                if (method == null && checkOriginalName) {
+                    method = type.GetMethod("get_" + name, Type.EmptyTypes);
+                }
+            }
+            if (method == null) {
+                method = type.GetMethod(name, Type.EmptyTypes);
+            }
+            if (method != null) {
+                accessor = BuildAccessor(method);
+            } else {
+                // try getting an indexer
+                method = type.GetMethod("get_Item", [typeof(string)]);
+                if (method == null) {
+                    var property = type.GetProperties().FirstOrDefault(IsIndexer);
+                    if (property != null) {
+                        method = property.GetGetMethod();
+                    }
+                }
+                if (method != null) {
+                    accessor = BuildAccessor(method, name);
+                } else {
+                    // try for a visible field
+                    var field = type.GetField(name);
+                    // also check .NET naming convention for fields
+                    if (field == null) {
+                        field = type.GetField("_" + name);
+                    }
+                    if (field != null) {
+                        accessor = BuildAccessor(field);
+                    }
+                }
+            }
+
+            members[name] = accessor;
+
+            return accessor;
+        }
+    }
+
+    private static bool IsIndexer(PropertyInfo propertyInfo) {
+        if (propertyInfo == null) {
+            throw new ArgumentNullException(nameof(propertyInfo));
+        }
+        var indexParameters = propertyInfo.GetIndexParameters();
+        return indexParameters.Length > 0 && indexParameters[0].ParameterType == typeof(string);
+    }
+
+    private static Func<object,object> BuildAccessor(MethodInfo method) {
+        var obj = Expression.Parameter(typeof(object), "obj");
+        var instance = !method.IsStatic ? Expression.Convert(obj, method.DeclaringType!) : null;
+        var expr = Expression.Lambda<Func<object,object>>(
+            Expression.Convert(
+                Expression.Call(instance, method),
+                typeof(object)),
+            obj);
+
+        return expr.Compile();
+    }
+
+    /// <summary>
+    /// Builds an accessor for an indexer property that returns a takes a string argument.
+    /// </summary>
+    private static Func<object,object> BuildAccessor(MethodInfo method, string argument) {
+        var obj = Expression.Parameter(typeof(object), "obj");
+        var instance = !method.IsStatic ? Expression.Convert(obj, method.DeclaringType!) : null;
+        var expr = Expression.Lambda<Func<object,object>>(
+            Expression.Convert(
+                Expression.Call(instance, method, Expression.Constant(argument)),
+                typeof(object)),
+            obj);
+
+        return expr.Compile();
+    }
+
+    private static Func<object,object> BuildAccessor(FieldInfo field) {
+        var obj = Expression.Parameter(typeof(object), "obj");
+        var instance = !field.IsStatic ? Expression.Convert(obj, field.DeclaringType!) : null;
+        var expr = Expression.Lambda<Func<object,object>>(
+            Expression.Convert(
+                Expression.Field(instance, field),
+                typeof(object)),
+            obj);
+
+        return expr.Compile();
+    }
+
+    public void Dispose() {
+        Writer.Dispose();
+    }
+
+    public async ValueTask DisposeAsync() {
+        await Writer.DisposeAsync();
+    }
+
+    /** Just an alias for ArrayList, but this way I can track whether a
+     *  list is something Template created or it's an incoming list.
+     */
+    private sealed class AttributeList : List<object?> {
+        public AttributeList(int capacity) : base(capacity) {
+        }
+        public AttributeList() {
+        }
+    }
+
+    private sealed class NoIndentWritingController : AutoIndentWritingController {
+        public NoIndentWritingController() : base(Environment.NewLine) {
+        }
+        protected override int Indent(TextWriter _) {
+            return 0;
+        }
+    }
+
+}

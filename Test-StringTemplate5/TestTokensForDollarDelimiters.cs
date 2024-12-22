@@ -5,7 +5,7 @@ public class TestTokensForDollarDelimiters : AbstractLexerTester {
     [Fact]
     public void TestOneComment() {
         const string template =  "$!comment!$";
-        const string expected = "[[@0,0:10='$!comment!$',<COMMENT>,channel=1,1:0]]";
+        const string expected = "[[@0,0:10='$!comment!$',<COMMENT>,1:0]]";
         CheckTokens(template, expected, '$', '$');
     }
 
@@ -13,7 +13,7 @@ public class TestTokensForDollarDelimiters : AbstractLexerTester {
     public void TestCommentInTheMiddle() {
         const string template =  "hello $!comment!$ world";
         const string expected = "[[@0,0:5='hello ',<TEXT>,1:0], " +
-            "[@1,6:16='$!comment!$',<COMMENT>,channel=1,1:6], " +
+            "[@1,6:16='$!comment!$',<COMMENT>,1:6], " +
             "[@2,17:22=' world',<TEXT>,1:17]]";
         CheckTokens(template, expected, '$', '$');
     }
