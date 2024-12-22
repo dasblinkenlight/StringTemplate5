@@ -8,15 +8,16 @@ namespace Test_StringTemplate5;
 public class AbstractParserTester {
 
     private readonly ITestOutputHelper _output;
+
     protected BufferedErrorListener ErrorListener { get; } = new ();
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
     }
 
-    protected TemplateRuntimeContext MakeRuntimeContext() {
+    protected TemplateRuntimeContext MakeRuntimeContext(string? newLine = null) {
         var writer = new StringWriter();
-        var ctrl = new AutoIndentWritingController(Environment.NewLine);
+        var ctrl = new AutoIndentWritingController(newLine ?? Environment.NewLine);
         return new TemplateRuntimeContext(writer, ctrl, ErrorListener);
     }
 
@@ -24,7 +25,6 @@ public class AbstractParserTester {
         var errorListener = new BufferedErrorListener();
         var group = new TemplateGroup(errorListener);
         var compiled = TemplateCompiler.Compile(template, group, "<anonymous>");
-
         var res = compiled.Execute(context);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(context.Writer.ToString());

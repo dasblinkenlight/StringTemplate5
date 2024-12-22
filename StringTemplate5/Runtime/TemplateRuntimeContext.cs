@@ -291,9 +291,13 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
         return _ctxVars.TryGetValue(name, out var value) ? value : null;
     }
 
-    internal object? GetObjectProperty(object? o, object property) {
+    internal object? GetObjectProperty(object? o, object? property) {
         if (o == null) {
             _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
+            return null;
+        }
+        if (property == null) {
+            _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"{o.GetType().Name}.null");
             return null;
         }
         if (!_adaptors.TryGetValue(o.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
@@ -369,7 +373,10 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
             throw new TemplateNoSuchPropertyException(o, $"{c.FullName}.{propertyName}");
         }
         var accessor = FindMember(c, propertyName);
-        return accessor?.Invoke(o);
+        if (accessor == null) {
+            throw new TemplateNoSuchPropertyException(o, $"{c.FullName}.{propertyName}");
+        }
+        return accessor.Invoke(o);
     }
 
     private static Func<object,object>? FindMember(Type type, string name) {
@@ -438,9 +445,7 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
                     }
                 }
             }
-
             members[name] = accessor;
-
             return accessor;
         }
     }

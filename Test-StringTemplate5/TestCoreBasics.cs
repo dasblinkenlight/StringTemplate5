@@ -198,51 +198,43 @@ public class TestCoreBasics : AbstractParserTester {
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
-#if false
+
     [Fact]
     public void TestNoSuchProp() {
-        var errors = new ErrorBufferAllErrors();
+        var ctx = MakeRuntimeContext();
         const string template = "<u.qqq>";
-        var group = _templateFactory.CreateTemplateGroup().WithErrorListener(errors).Build();
-        var st = _templateFactory.CreateTemplateImplicit(template, group);
         ctx.Add("u", new User(1, "parrt"));
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
-        var msg = (TemplateRuntimeMessage)errors.Errors[0];
-        var e = (TemplateNoSuchPropertyException)msg.Cause;
-        Assert.Equal("Antlr4.Test.StringTemplate.BaseTest+User.qqq", e.PropertyName);
+        var msg = ErrorListener.Errors.First();
+        Assert.Equal("no such property or can't access: User.qqq", msg);
     }
 
     [Fact]
     public void TestNullIndirectProp() {
-        var errors = new ErrorBufferAllErrors();
-        var group = _templateFactory.CreateTemplateGroup().WithErrorListener(errors).Build();
+        var ctx = MakeRuntimeContext();
         const string template = "<u.(qqq)>";
-        var st = _templateFactory.CreateTemplateImplicit(template, group);
         ctx.Add("u", new User(1, "parrt"));
         ctx.Add("qqq", null);
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
-        var msg = (TemplateRuntimeMessage)errors.Errors[0];
-        var e = (TemplateNoSuchPropertyException)msg.Cause;
-        Assert.Equal("Antlr4.Test.StringTemplate.BaseTest+User.null", e.PropertyName);
+        var msg = ErrorListener.Errors.First();
+        Assert.Equal("no such property or can't access: User.null", msg);
     }
 
     [Fact]
     public void TestPropConvertsToString() {
-        var errors = new ErrorBufferAllErrors();
-        var group = _templateFactory.CreateTemplateGroup().WithErrorListener(errors).Build();
+        var ctx = MakeRuntimeContext();
         const string template = "<u.(name)>";
-        var st = _templateFactory.CreateTemplateImplicit(template, group);
         ctx.Add("u", new User(1, "parrt"));
         ctx.Add("name", 100);
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
-        var msg = (TemplateRuntimeMessage)errors.Errors[0];
-        var e = (TemplateNoSuchPropertyException)msg.Cause;
-        Assert.Equal("Antlr4.Test.StringTemplate.BaseTest+User.100", e.PropertyName);
+        var msg = ErrorListener.Errors.First();
+        Assert.Equal("no such property or can't access: User.100", msg);
     }
 
+#if false
     [Fact]
     public void TestInclude() {
         const string template = "Load <box()>;";
@@ -809,7 +801,7 @@ public class TestCoreBasics : AbstractParserTester {
 
     [Fact]
     public void TestMapConditionAndEscapeInside() {
-        var template = @"<if(m.name)>works \\<endif>";
+        const string template = @"<if(m.name)>works \\<endif>";
         var ctx = MakeRuntimeContext();
         IDictionary<string, string> m = new Dictionary<string, string>();
         m["name"] = "Ter";
@@ -821,7 +813,7 @@ public class TestCoreBasics : AbstractParserTester {
 
     [Fact]
     public void TestAnd() {
-        var template = "<if(name&&notThere)>fail<else>works<endif>";
+        const string template = "<if(name&&notThere)>fail<else>works<endif>";
         var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         const string expected= "works";
@@ -831,7 +823,7 @@ public class TestCoreBasics : AbstractParserTester {
 
     [Fact]
     public void TestAndNot() {
-        var template = "<if(name&&!notThere)>works<else>fail<endif>";
+        const string template = "<if(name&&!notThere)>works<else>fail<endif>";
         var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         const string expected= "works";
@@ -839,58 +831,44 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-#if false
     [Fact]
     public void TestCharLiterals() {
-        var st = _templateFactory.CreateTemplate(
-            "Foo <\\n><\\n><\\t> bar\n"
-        );
-        var sw = new StringWriter();
-        st.Write(new AutoIndentWriter(sw, "\n")); // force \n as newline
-        var result = sw.ToString();
-        const string expected1 = "Foo \n\n\t bar\n";     // expect \n in output
+        var ctx = MakeRuntimeContext("\n"); // force \n as newline
+        var result = Render("Foo <\\n><\\n><\\t> bar\n", ctx);
+        const string expected1 = "Foo \n\n\t bar\n";  // expect \n in output
         Assert.Equal(expected1, result);
-
-        st = _templateFactory.CreateTemplate($"Foo <\\n><\\t> bar{newline}");
-        sw = new StringWriter();
-        st.Write(new AutoIndentWriter(sw, "\n")); // force \n as newline
-        const string expected2 = "Foo \n\t bar\n";     // expect \n in output
-        result = sw.ToString();
+        ctx = MakeRuntimeContext("\n");
+        result = Render($@"Foo <\n><\t> bar{Environment.NewLine}", ctx);
+        const string expected2 = "Foo \n\t bar\n";    // expect \n in output
         Assert.Equal(expected2, result);
-
-        st = _templateFactory.CreateTemplate(@"Foo<\ >bar<\n>");
-        sw = new StringWriter();
-        st.Write(new AutoIndentWriter(sw, "\n")); // force \n as newline
-        result = sw.ToString();
+        ctx = MakeRuntimeContext("\n");
+        result = Render(@"Foo<\ >bar<\n>", ctx);
         const string expected3 = "Foo bar\n"; // forced \n
         Assert.Equal(expected3, result);
     }
 
     [Fact]
     public void TestUnicodeLiterals() {
-        var st = _templateFactory.CreateTemplate(
-            "Foo <\\uFEA5><\\n><\\u00C2> bar\n"
-        );
-        var expected1 = $"Foo \ufea5{newline}\u00C2 bar{newline}";
-        var result = Render(template, ctx);
+        var ctx = MakeRuntimeContext();
+        var result = Render("Foo <\\uFEA5><\\n><\\u00C2> bar\n", ctx);
+        var expected1 = $"Foo \ufea5{Environment.NewLine}\u00C2 bar{Environment.NewLine}";
         Assert.Equal(expected1, result);
-
-        st = _templateFactory.CreateTemplate($"Foo <\\uFEA5><\\n><\\u00C2> bar{newline}");
-        var expected2 = $"Foo \ufea5{newline}\u00C2 bar{newline}";
-        result = Render(template, ctx);
+        ctx = MakeRuntimeContext();
+        result = Render($@"Foo <\uFEA5><\n><\u00C2> bar{Environment.NewLine}", ctx);
+        var expected2 = $"Foo \ufea5{Environment.NewLine}\u00C2 bar{Environment.NewLine}";
         Assert.Equal(expected2, result);
-
-        st = _templateFactory.CreateTemplate("Foo<\\ >bar<\\n>");
-        var expected3 = $"Foo bar{newline}";
-        result = Render(template, ctx);
+        ctx = MakeRuntimeContext();
+        result = Render("Foo<\\ >bar<\\n>", ctx);
+        var expected3 = $"Foo bar{Environment.NewLine}";
         Assert.Equal(expected3, result);
     }
 
+#if false
     [Fact]
     public void TestSubtemplateExpr() {
         const string template = "<{name\n}>";
         var ctx = MakeRuntimeContext();
-        var expected = $"name{newline}";
+        var expected = $"name{Environment.NewLine}";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
