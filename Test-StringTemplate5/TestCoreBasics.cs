@@ -239,22 +239,21 @@ public class TestCoreBasics : AbstractParserTester {
         const string template = "Load <box()>;";
         var ctx = MakeRuntimeContext();
         var expected = $"Load kewl{Environment.NewLine}daddy;";
-        var result = Render(template, ctx, ("box", "kewl\ndaddy"));
+        var result = Render(template, ctx, ("box", "kewl\ndaddy", []));
         Assert.Equal(expected, result);
     }
 
-#if false
     [Fact]
     public void TestIncludeWithArg() {
         const string template = "Load <box(\"arg\")>;";
         var ctx = MakeRuntimeContext();
-        st.GetNativeGroup().DefineTemplate("box", "kewl <x> daddy", ["x"]);
-        TestContext.WriteLine(st.GetNativeRepresentation());
         ctx.Add("name", "Ter");
         const string expected = "Load kewl arg daddy;";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("box", "kewl <x> daddy", ["x"]));
         Assert.Equal(expected, result);
     }
+
+#if false
 
     [Fact]
     public void TestIncludeWithArg2() {
@@ -306,7 +305,7 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+kyky    [Fact]
     public void TestPassThruWithDefaultValue() {
         const string templates =
             "a(x,y) ::= \"<b(...)>\"\n" + // should not set y when it sees "no value" from above

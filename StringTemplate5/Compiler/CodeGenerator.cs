@@ -24,14 +24,23 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private const string ImplicitArgumentName = "it";
     private readonly List<CompiledTemplate> _subTemplates = new();
 
-    internal static CompiledTemplate Compile(TemplateParser.TemplateContext template, string name) {
-        var visitor = new CodeGenerator();
+    internal static CompiledTemplate Compile(
+        TemplateParser.TemplateContext template,
+        string name,
+        string[]? parameterNames = null
+    ) {
+        var visitor = new CodeGenerator(parameterNames ?? []);
         var expression = visitor.VisitTemplate(template).Single();
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         var parameters = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
-        return new CompiledTemplate(name, parameters, 0, impl, visitor._subTemplates);
+        return new CompiledTemplate(name, parameters, parameterNames?.Length ?? 0, impl, visitor._subTemplates);
     }
 
+    private CodeGenerator(string[] parameterNames) {
+        foreach (var name in parameterNames) {
+            AddFrameVariable(name);
+        }
+    }
     private static readonly MethodInfo writeMethodInfo = typeof(ITemplateWritingController).
         GetMethod(nameof(ITemplateWritingController.Write), [typeof(TextWriter), typeof(string), typeof(string)])!;
     private static readonly MethodInfo pushIndentMethodInfo = typeof(ITemplateWritingController).
@@ -332,7 +341,9 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     public override Expression[] VisitPrimary(TemplateParser.PrimaryContext primary) {
         if (primary.STRING() != null) {
-            return [Expression.Constant(primary.STRING().GetText())];
+            var textInQuotes = primary.STRING().GetText();
+            Debug.Assert(textInQuotes.Length >= 2);
+            return [Expression.Constant(textInQuotes.Substring(1, textInQuotes.Length - 2))];
         }
         if (primary.TRUE() != null) {
             return [Expression.Constant(true)];
@@ -361,8 +372,10 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (TemplateCompiler.IsBuiltinFunction(name)) {
             return []; // TODO: do something
         }
+        var argExprs = VisitArgs(invoke.args());
+        var argArray = Expression.NewArrayInit(typeof(object), argExprs);
         return [Expression.Call(contextParam, runTemplateMethodInfo,
-            Expression.Constant(name), writerParam, iterationCountParam)];
+            Expression.Constant(name), writerParam, argArray, iterationCountParam)];
     }
 
     public override Expression[] VisitArgs(TemplateParser.ArgsContext context) {

@@ -22,7 +22,7 @@ public class AbstractParserTester {
     protected string Render(
         string template,
         TemplateRuntimeContext context,
-        params (string name,string template)[] other
+        params (string name, string template, string[] paramNames)[] other
     ) {
         var errorListener = new BufferedErrorListener();
         var group = new TemplateGroup(errorListener);
@@ -30,7 +30,7 @@ public class AbstractParserTester {
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
-            t => TemplateCompiler.Compile(t.template, group, t.name));;
+            t => TemplateCompiler.Compile(t.template, group, t.name, t.paramNames));
         using var writer = new StringWriter();
         var res = compiled.Execute(writer, context, []);
         context.TemplateLookup = oldOtherTemplates;

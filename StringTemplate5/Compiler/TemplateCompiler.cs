@@ -32,15 +32,24 @@ internal static class TemplateCompiler {
 
     public static bool IsSupportedOption(string name) => SupportedOptions.ContainsKey(name);
 
-    internal static CompiledTemplate Compile(string template, TemplateGroup group, string name) =>
-        Compile(new StringReader(template), group, name);
+    internal static CompiledTemplate Compile(
+        string template,
+        TemplateGroup group,
+        string name,
+        string[]? parameterNames = null
+     ) => Compile(new StringReader(template), group, name, parameterNames);
 
-    private static CompiledTemplate Compile(TextReader templateStr, TemplateGroup group, string name) {
+    private static CompiledTemplate Compile(
+        TextReader templateStr,
+        TemplateGroup group,
+        string name,
+        string[]? parameterNames = null
+    ) {
         var stream = new AntlrInputStream(templateStr);
         var lexer = new TemplateLexer(group.ErrorManager, stream);
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateParser(tokens);
-        return CodeGenerator.Compile(parser.template(), name);
+        return CodeGenerator.Compile(parser.template(), name, parameterNames);
     }
 
 }

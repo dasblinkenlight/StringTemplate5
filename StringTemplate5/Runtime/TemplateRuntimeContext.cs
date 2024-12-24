@@ -353,9 +353,9 @@ public sealed class TemplateRuntimeContext {
 
     internal CompiledTemplate? GetTemplate(string name) => TemplateLookup.GetValueOrDefault(name);
 
-    internal int RunTemplate(string name, TextWriter writer, int iterationNumber) =>
+    internal int RunTemplate(string name, TextWriter writer, object[] arguments, int iterationNumber) =>
         TemplateLookup.TryGetValue(name, out var template) ?
-            template.Execute(writer, this, [ /*TODO:*/], iterationNumber) : 0;
+            template.Execute(writer, this, arguments, iterationNumber) : 0;
 
     internal static bool CheckTrue(object? a) => a switch {
         null => false,
