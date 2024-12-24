@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
-using System.Threading.Tasks;
 using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
@@ -18,6 +17,8 @@ public sealed class TemplateRuntimeContext {
     private readonly ErrorManager _errorManager;
 
     private TypeRegistry<IAttributeRenderer>? _renderers;
+
+    internal Dictionary<string, CompiledTemplate> TemplateLookup { get; set; } = new ();
 
     private TemplateFrame? _topFrame;
 
@@ -60,9 +61,11 @@ public sealed class TemplateRuntimeContext {
 
     internal void PopFrame() => _topFrame = (_topFrame ?? throw new InvalidOperationException("no top frame")).Parent;
 
-    internal int WriteObjectCtx(TextWriter writer, object? o, string?[]? options = null) => WriteObject(writer, Controller, o, options);
+    internal int WriteObjectCtx(TextWriter writer, object? obj, string?[]? options = null) =>
+        WriteObject(writer, Controller, obj, options);
 
-    internal int WriteObjectWithOptionsCtx(TextWriter writer, object o, object?[]? options) =>  WriteObjectWithOptions(writer, Controller, o, options);
+    internal int WriteObjectWithOptionsCtx(TextWriter writer, object obj, object?[]? options) =>
+        WriteObjectWithOptions(writer, Controller, obj, options);
 
     public TemplateRuntimeContext Add(string name, object? value) {
         ArgumentNullException.ThrowIfNull(name);
@@ -114,7 +117,7 @@ public sealed class TemplateRuntimeContext {
      *  E.g., &lt;names; separator=", "&gt;
      */
     internal int WriteObjectWithOptions(
-        TextWriter writer, ITemplateWritingController controller, object o, object?[]? options) {
+        TextWriter writer, ITemplateWritingController controller, object obj, object?[]? options) {
         // precompute all option values (Render all the way to strings)
         string?[]? optionStrings = null;
         if (options != null) {
@@ -126,7 +129,7 @@ public sealed class TemplateRuntimeContext {
         if (options?[(int)RenderOption.Anchor] != null) {
             controller.PushAnchorPoint();
         }
-        var n = WriteObject(writer, controller, o, optionStrings);
+        var n = WriteObject(writer, controller, obj, optionStrings);
         if (options?[(int)RenderOption.Anchor] != null) {
             controller.PopAnchorPoint();
         }
@@ -137,21 +140,25 @@ public sealed class TemplateRuntimeContext {
      *  between templates, iterable objects, and plain old Java objects (POJOs)
      */
     internal int WriteObject(
-        TextWriter writer, ITemplateWritingController controller, object? o, string?[]? options) {
+        TextWriter writer,
+        ITemplateWritingController controller,
+        object? obj,
+        string?[]? options
+    ) {
         var n = 0;
-        if (o == null) {
+        if (obj == null) {
             if (options?[(int)RenderOption.Null] != null) {
-                o = options[(int)RenderOption.Null];
+                obj = options[(int)RenderOption.Null];
             } else {
                 return 0;
             }
         }
 /* TODO:
-        var proxyFactory = frame.Template.Group?.GetTypeProxyFactory(o.GetType());
+        var proxyFactory = frame.Template.Group?.GetTypeProxyFactory(obj.GetType());
         if (proxyFactory != null) {
-            o = proxyFactory.CreateProxy(frame, o);
+            obj = proxyFactory.CreateProxy(frame, obj);
         }
-        if (o is Template template) {
+        if (obj is Template template) {
             frame = new TemplateFrame(template, frame);
             var wrap = options?[(int)RenderOption.Wrap];
             if (wrap != null) {
@@ -166,25 +173,29 @@ public sealed class TemplateRuntimeContext {
             n = Execute(tw, frame);
         } else {
 */
-            o = GetEnumeratorFromEnumerable(o); // normalize
+            obj = GetEnumeratorFromEnumerable(obj); // normalize
             try {
-                n = o is IEnumerator ?
-                    WriteIterator(writer, controller, o, options) :
-                    WritePlainObject(writer, controller, o, options);
+                n = obj is IEnumerator ?
+                    WriteIterator(writer, controller, obj, options) :
+                    WritePlainObject(writer, controller, obj, options);
             } catch (IOException ioe) {
-                _errorManager.IOError(TemplateErrorType.WriteIoError, ioe, o);
+                _errorManager.IOError(TemplateErrorType.WriteIoError, ioe, obj);
             }
 //        }
         return n;
     }
 
     private int WriteIterator(
-        TextWriter writer, ITemplateWritingController controller, object? o, string?[]? options) {
-        if (o == null) {
+        TextWriter writer,
+        ITemplateWritingController controller,
+        object? obj,
+        string?[]? options
+    ) {
+        if (obj == null) {
             return 0;
         }
         var n = 0;
-        var it = (IEnumerator)o;
+        var it = (IEnumerator)obj;
         string? separator = null;
         if (options != null) {
             separator = options[(int)RenderOption.Separator];
@@ -209,21 +220,25 @@ public sealed class TemplateRuntimeContext {
     }
 
     private int WritePlainObject(
-        TextWriter writer, ITemplateWritingController controller, object o, string?[]? options) {
+        TextWriter writer,
+        ITemplateWritingController controller,
+        object obj,
+        string?[]? options
+    ) {
         string? formatString = null;
         if (options != null) {
             formatString = options[(int)RenderOption.Format];
         }
-        var r = GetAttributeRenderer(o.GetType());
+        var r = GetAttributeRenderer(obj.GetType());
 
         string? v;
         if (r != null) {
-            v = r.Render(o, formatString, _culture);
+            v = r.Render(obj, formatString, _culture);
         } else {
-            if (o is bool b) {
+            if (obj is bool b) {
                 v = b ? "true" : "false";
             } else {
-                v = o.ToString();
+                v = obj.ToString();
             }
         }
         int n;
@@ -244,12 +259,12 @@ public sealed class TemplateRuntimeContext {
         _ => obj
     };
 
-    private static IEnumerator GetEnumeratorOrSingleton(object o) {
-        if (GetEnumeratorFromEnumerable(o) is IEnumerator iter) {
+    private static IEnumerator GetEnumeratorOrSingleton(object obj) {
+        if (GetEnumeratorFromEnumerable(obj) is IEnumerator iter) {
             return iter;
         }
         // the object is not enumerable, make a singleton
-        return new [] { o }.GetEnumerator();
+        return new [] { obj }.GetEnumerator();
     }
 
     public void RegisterRenderer(Type attributeType, IAttributeRenderer renderer) {
@@ -264,12 +279,16 @@ public sealed class TemplateRuntimeContext {
         _renderers.TryGetValue(attributeType, out var renderer);
         return renderer;
     }
+
     internal object? GetContextVariable(string name) => _ctxVars.TryGetValue(name, out var local) ? local : null;
 
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
-    internal IList<string> ApplyTemplate(object[] inputs, CompiledTemplate template) {
+    internal IList<string> ApplyTemplate(object[] inputs, CompiledTemplate? template) {
+        if (template == null) {
+            return Array.Empty<string>();
+        }
         var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
         if (template.NumExplicitParameters != enumerators.Length) {
             _errorManager.RuntimeError(TemplateErrorType.FormalParametersMismatch,
@@ -306,31 +325,37 @@ public sealed class TemplateRuntimeContext {
         return _ctxVars.TryGetValue(name, out var value) ? value : null;
     }
 
-    internal object? GetObjectProperty(object? o, object? property) {
-        if (o == null) {
+    internal object? GetObjectProperty(object? obj, object? property) {
+        if (obj == null) {
             _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
         }
         if (property == null) {
-            _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"{o.GetType().Name}.null");
+            _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"{obj.GetType().Name}.null");
             return null;
         }
-        if (!_adaptors.TryGetValue(o.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
+        if (!_adaptors.TryGetValue(obj.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
             return null;
         }
         try {
-//            var proxyFactory = self.Group!.GetTypeProxyFactory(o.GetType());
+//            var proxyFactory = self.Group!.GetTypeProxyFactory(obj.GetType());
 //            if (proxyFactory != null) {
-//                o = proxyFactory.CreateProxy(frame, o);
+//                obj = proxyFactory.CreateProxy(frame, obj);
 //            }
             var propName = ToString(property);
-            return propName != null ? adaptorDelegate(o, property, propName) : null;
+            return propName != null ? adaptorDelegate(obj, property, propName) : null;
         } catch (TemplateNoSuchPropertyException e) {
             _errorManager.RuntimeError(TemplateErrorType.NoSuchProperty,
-                e, $"{o.GetType().Name}.{property}");
+                e, $"{obj.GetType().Name}.{property}");
         }
         return null;
     }
+
+    internal CompiledTemplate? GetTemplate(string name) => TemplateLookup.GetValueOrDefault(name);
+
+    internal int RunTemplate(string name, TextWriter writer, int iterationNumber) =>
+        TemplateLookup.TryGetValue(name, out var template) ?
+            template.Execute(writer, this, [ /*TODO:*/], iterationNumber) : 0;
 
     internal static bool CheckTrue(object? a) => a switch {
         null => false,
@@ -353,8 +378,8 @@ public sealed class TemplateRuntimeContext {
         return sw.ToString();
     }
 
-    private static object? MapModelAdaptorDelegate(object o, object? property, string propertyName) {
-        var map = (IDictionary)o;
+    private static object? MapModelAdaptorDelegate(object obj, object? property, string propertyName) {
+        var map = (IDictionary)obj;
         object? value;
         if (property == null) {
             value = map[DefaultKey];
@@ -375,23 +400,23 @@ public sealed class TemplateRuntimeContext {
         return value;
     }
 
-//    public static object AggregateModelAdaptorDelegate(object o, object property, string propertyName) =>
-//        MapModelAdaptorDelegate(((Aggregate)o).Properties, property, propertyName);
+//    public static object AggregateModelAdaptorDelegate(object obj, object property, string propertyName) =>
+//        MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
 
-//    public static object TemplateModelAdaptorDelegate(object o, object _, string propertyName) =>
-//        ((Template)o).GetAttribute(propertyName);
+//    public static object TemplateModelAdaptorDelegate(object obj, object _, string propertyName) =>
+//        ((Template)obj).GetAttribute(propertyName);
 
-    private static object? ObjectModelAdaptorDelegate(object o, object? property, string propertyName) {
-        ArgumentNullException.ThrowIfNull(o);
-        var c = o.GetType();
+    private static object? ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
+        ArgumentNullException.ThrowIfNull(obj);
+        var c = obj.GetType();
         if (property == null) {
-            throw new TemplateNoSuchPropertyException(o, $"{c.FullName}.{propertyName}");
+            throw new TemplateNoSuchPropertyException(obj, $"{c.FullName}.{propertyName}");
         }
         var accessor = FindMember(c, propertyName);
         if (accessor == null) {
-            throw new TemplateNoSuchPropertyException(o, $"{c.FullName}.{propertyName}");
+            throw new TemplateNoSuchPropertyException(obj, $"{c.FullName}.{propertyName}");
         }
-        return accessor.Invoke(o);
+        return accessor.Invoke(obj);
     }
 
     private static Func<object,object>? FindMember(Type type, string name) {

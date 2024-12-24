@@ -118,10 +118,10 @@ public class TestCoreBasics : AbstractParserTester {
 
     [Fact]
     public void TestMapAcrossDictionaryUsesKeys() {
-        const string template = "<foo:{f | <f>:<foo.(f)>}>"; // checks field and method getter
+        const string template = "<foo:{f | <i0>=<f>:<foo.(f)>@<i>;}>"; // checks field and method getter
         var ctx = MakeRuntimeContext();
         ctx.Add("foo", new SortedDictionary<string,string> { { "a", "b" }, { "c", "d" } });
-        const string expected = "a:bc:d";
+        const string expected = "0=a:b@1;1=c:d@2;";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -234,17 +234,16 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal("no such property or can't access: User.100", msg);
     }
 
-#if false
     [Fact]
     public void TestInclude() {
         const string template = "Load <box()>;";
         var ctx = MakeRuntimeContext();
-        st.GetNativeGroup().DefineTemplate("box", "kewl\ndaddy");
-        var expected = $"Load kewl{newline}daddy;";
-        var result = Render(template, ctx);
+        var expected = $"Load kewl{Environment.NewLine}daddy;";
+        var result = Render(template, ctx, ("box", "kewl\ndaddy"));
         Assert.Equal(expected, result);
     }
 
+#if false
     [Fact]
     public void TestIncludeWithArg() {
         const string template = "Load <box(\"arg\")>;";

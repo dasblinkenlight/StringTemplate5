@@ -58,11 +58,19 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static readonly MethodInfo applyTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ApplyTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo getTemplateMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetTemplate),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo runTemplateMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
 
     private static readonly ParameterExpression writerParam = Expression.Parameter(typeof(TextWriter), "writer");
     private static readonly ParameterExpression contextParam = Expression.Parameter(typeof(TemplateRuntimeContext), "context");
     private static readonly ParameterExpression iterationCountParam = Expression.Parameter(typeof(int), "iterationCount");
-    private static readonly Expression iterationCountPlusOneExpr = Expression.Add(iterationCountParam, Expression.Constant(1));
+    private static readonly Expression iterationCountExpr = Expression.Convert(iterationCountParam, typeof(object));
+    private static readonly Expression iterationCountPlusOneExpr = Expression.Convert(
+        Expression.Add(iterationCountParam, Expression.Constant(1)), typeof(object));
     private static readonly ParameterExpression[] lambdaParams = [writerParam, contextParam, iterationCountParam];
     private static readonly ConstantExpression nullStrExpr = Expression.Constant(null, typeof(string));
     private static readonly ConstantExpression zeroExpr = Expression.Constant(0);
@@ -169,7 +177,9 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             if (element.exprOptions() != null) {
                 // TODO
             } else {
-                res.Add(ExpressionWriteObject(expression, null));
+                res.Add(expression.Type != typeof(int) ?
+                    ExpressionWriteObject(expression, null) : // expression that returns a value to be written
+                    expression); // expression that returns the number of characters that have been written
             }
         }
         return res.ToArray();
@@ -334,7 +344,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             var attrName = primary.ID().GetText();
             return [attrName switch  {
                 _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
-                SubtemplateArgI0 => iterationCountParam,
+                SubtemplateArgI0 => iterationCountExpr,
                 SubtemplateArgI => iterationCountPlusOneExpr,
                 _ =>  ExpressionGetFrameAttribute(AddFrameVariable(attrName))
             }];
@@ -346,8 +356,13 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return base.VisitPrimary(primary);
     }
 
-    public override Expression[] VisitInvoke(TemplateParser.InvokeContext context) {
-        return base.VisitInvoke(context);
+    public override Expression[] VisitInvoke(TemplateParser.InvokeContext invoke) {
+        var name = invoke.ID().GetText();
+        if (TemplateCompiler.IsBuiltinFunction(name)) {
+            return []; // TODO: do something
+        }
+        return [Expression.Call(contextParam, runTemplateMethodInfo,
+            Expression.Constant(name), writerParam, iterationCountParam)];
     }
 
     public override Expression[] VisitArgs(TemplateParser.ArgsContext context) {

@@ -117,7 +117,7 @@ primary
     |   STRING
     |   AT SUPER DOT includeSuper=ID LPAREN RPAREN
     |   AT includeRegion=ID LPAREN RPAREN
-    |   (SUPER DOT)? invoke
+    |   (invokeSuper=SUPER DOT)? invoke
     |   id=ID
     |   subtemplate
     |   list
