@@ -1,4 +1,3 @@
-using StringTemplate5;
 using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
 using Xunit.Abstractions;
@@ -16,21 +15,21 @@ public class AbstractParserTester {
     }
 
     protected TemplateRuntimeContext MakeRuntimeContext(string? newLine = null) {
-        var writer = new StringWriter();
         var ctrl = new AutoIndentWritingController(newLine ?? Environment.NewLine);
-        return new TemplateRuntimeContext(writer, ctrl, ErrorListener);
+        return new TemplateRuntimeContext(ctrl, ErrorListener);
     }
 
     protected string Render(string template, TemplateRuntimeContext context) {
         var errorListener = new BufferedErrorListener();
         var group = new TemplateGroup(errorListener);
         var compiled = TemplateCompiler.Compile(template, group, "<anonymous>");
-        var res = compiled.Execute(context);
+        using var writer = new StringWriter();
+        var res = compiled.Execute(writer, context, []);
         _output.WriteLine("--- begin ---");
-        _output.WriteLine(context.Writer.ToString());
+        _output.WriteLine(writer.ToString());
         _output.WriteLine("--- end ---");
         _output.WriteLine($"Returned: {res}");
-        return context.Writer.ToString() ?? "";
+        return writer.ToString() ?? "";
     }
 
     protected class User {

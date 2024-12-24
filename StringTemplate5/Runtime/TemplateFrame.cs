@@ -19,6 +19,21 @@ internal sealed class TemplateFrame {
 
     public object? this[int index] => _locals[index];
 
+    private bool TryGetLocal(string name, out object? value) =>
+        _template.TryGetLocalFromFrame(this, name, out value);
+
+    public bool TryGetValue(string name, out object? value) {
+        var scope = this;
+        do {
+            if (scope.TryGetLocal(name, out value)) {
+                return true;
+            }
+            scope = scope.Parent;
+        } while (scope != null);
+        value = null;
+        return false;
+    }
+
     /** If an instance of x is enclosed in a y which is in a z, return
      *  a String of these instance names in order from topmost to lowest;
      *  here that would be "[z y x]".

@@ -11,9 +11,7 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
-
-    public TextWriter Writer { get; }
+public sealed class TemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; }
 
@@ -46,21 +44,15 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
     private const string DictionaryValues = "values";
 
     public TemplateRuntimeContext(
-        TextWriter writer,
         ITemplateWritingController controller,
         ITemplateErrorListener errorListener,
         CultureInfo? culture = null,
         string? newLine = null
     ) {
-        Writer = writer;
         Controller = controller;
         _errorManager = new ErrorManager(errorListener);
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
-    }
-
-    public void Close() {
-        Writer.Close();
     }
 
     internal void PushFrame(CompiledTemplate forTemplate, object?[] locals) =>
@@ -68,9 +60,9 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
 
     internal void PopFrame() => _topFrame = (_topFrame ?? throw new InvalidOperationException("no top frame")).Parent;
 
-    internal int WriteObjectCtx(object? o, string?[]? options = null) => WriteObject(Writer, Controller, o, options);
+    internal int WriteObjectCtx(TextWriter writer, object? o, string?[]? options = null) => WriteObject(writer, Controller, o, options);
 
-    internal int WriteObjectWithOptionsCtx(object o, object?[]? options) =>  WriteObjectWithOptions(Writer, Controller, o, options);
+    internal int WriteObjectWithOptionsCtx(TextWriter writer, object o, object?[]? options) =>  WriteObjectWithOptions(writer, Controller, o, options);
 
     public TemplateRuntimeContext Add(string name, object? value) {
         ArgumentNullException.ThrowIfNull(name);
@@ -174,7 +166,7 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
             n = Execute(tw, frame);
         } else {
 */
-            o = ConvertAnythingIterableToIterator(o); // normalize
+            o = GetEnumeratorFromEnumerable(o); // normalize
             try {
                 n = o is IEnumerator ?
                     WriteIterator(writer, controller, o, options) :
@@ -243,15 +235,22 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
         return n;
     }
 
-    private static object? ConvertAnythingIterableToIterator(object? obj, bool iterateAcrossValues = false) => obj switch {
+    private static object? GetEnumeratorFromEnumerable(object? obj) => obj switch {
         null => null,
         string str => str,
-        IDictionary dictionary when iterateAcrossValues => dictionary.Values.GetEnumerator(),
         IDictionary dictionary => dictionary.Keys.GetEnumerator(),
         ICollection collection => collection.GetEnumerator(),
         IEnumerable enumerable => enumerable.GetEnumerator(),
         _ => obj
     };
+
+    private static IEnumerator GetEnumeratorOrSingleton(object o) {
+        if (GetEnumeratorFromEnumerable(o) is IEnumerator iter) {
+            return iter;
+        }
+        // the object is not enumerable, make a singleton
+        return new [] { o }.GetEnumerator();
+    }
 
     public void RegisterRenderer(Type attributeType, IAttributeRenderer renderer) {
         _renderers = _renderers ?? new TypeRegistry<IAttributeRenderer>();
@@ -270,24 +269,40 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
-    internal object? GetAttribute(string name) {
-        /*
-        var scope = frame;
-        while (scope != null) {
-            var template = scope.Template;
-            var arg = template.impl.TryGetFormalArgument(name);
-            if (arg != null) {
-                var o = template.locals[arg.Index];
-                return o;
+    internal IList<string> ApplyTemplate(object[] inputs, CompiledTemplate template) {
+        var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
+        if (template.NumExplicitParameters != enumerators.Length) {
+            _errorManager.RuntimeError(TemplateErrorType.FormalParametersMismatch,
+                null,template.NumExplicitParameters, enumerators.Length);
+            return [];
+        }
+        // iterate until none of the iterators can produce a value
+        var iterationCount = 0;
+        var res = new List<string>();
+        var arguments = new object?[enumerators.Length];
+        while (true) {
+            var allEmpty = true;
+            for (var argIndex = 0; argIndex < enumerators.Length; argIndex++) {
+                var it = enumerators[argIndex];
+                if (it.MoveNext()) {
+                    arguments[argIndex] = it.Current;
+                    allEmpty = false;
+                }
             }
-            scope = scope.Parent;
+            if (allEmpty) {
+                break;
+            }
+            using var writer = new StringWriter();
+            template.Execute(writer, this, arguments, iterationCount++);
+            res.Add(writer.ToString());
         }
-        // got to root template and no definition, try dictionaries in group
-        var self = frame.Template;
-        if (self.impl.NativeGroup.IsDictionary(name)) {
-            return self.impl.NativeGroup.RawGetDictionary(name);
+        return res;
+    }
+
+    internal object? GetAttribute(string name) {
+        if (_topFrame?.TryGetValue(name, out var res) == true) {
+            return res;
         }
-        */
         return _ctxVars.TryGetValue(name, out var value) ? value : null;
     }
 
@@ -393,7 +408,7 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
                 _memberAccessors[type] = members;
             }
             // must look up using reflection
-            var methodSuffix = char.ToUpperInvariant(name[0]) + name.Substring(1);
+            var methodSuffix = char.ToUpperInvariant(name[0]) + name[1..];
             var checkOriginalName = !string.Equals(methodSuffix, name);
             MethodInfo? method = null;
             if (method == null) {
@@ -495,14 +510,6 @@ public sealed class TemplateRuntimeContext : IDisposable, IAsyncDisposable {
             obj);
 
         return expr.Compile();
-    }
-
-    public void Dispose() {
-        Writer.Dispose();
-    }
-
-    public async ValueTask DisposeAsync() {
-        await Writer.DisposeAsync();
     }
 
     /** Just an alias for ArrayList, but this way I can track whether a

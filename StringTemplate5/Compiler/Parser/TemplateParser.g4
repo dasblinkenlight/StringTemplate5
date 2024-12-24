@@ -40,11 +40,7 @@ region
     ;
 
 subtemplate // ignore final INDENT before } as it's not part of the outer indent
-    :   LCURLY subtemplateargs? template INDENT? RCURLY
-    ;
-
-subtemplateargs
-    :   ( ID COMMA )* ID PIPE
+    :   LCURLY (( ID COMMA )* ID PIPE)? template INDENT? RCURLY
     ;
 
 ifstatOptIndent
@@ -82,10 +78,10 @@ exprOptions
     :   SEMI option ( COMMA option )* ;
 
 option
-    :   { TemplateCompiler.IsSupportedOption(TokenStream.LT(1).Text) }? ID (EQUALS exprNoComma )?
+    :   { TemplateCompiler.IsSupportedOption(TokenStream.LT(1).Text) }? ID (EQUALS mapExpr )?
     ;
 
-exprNoComma
+mapExpr
     :   memberExpr (COLON mapTemplateRef)?
     ;
 
@@ -93,8 +89,11 @@ exprNoComma
 // error handling
 expr
     :   memberExpr
-        (COMMA zip=memberExpr (COMMA memberExpr)* COLON mapTemplateRef)?
-        (COLON map=mapTemplateRef (COMMA mapTemplateRef)* )*
+        (COMMA memberExpr (COMMA memberExpr)* COLON mapTemplateRefList)? (COLON mapTemplateRefList)*
+    ;
+
+mapTemplateRefList
+    :   mapTemplateRef (COMMA mapTemplateRef)*
     ;
 
 mapTemplateRef
@@ -139,10 +138,10 @@ args
 
 argExprList : arg (COMMA arg)*;
 
-arg : exprNoComma ;
+arg : mapExpr ;
 
 namedArg : ID EQUALS arg;
 
 list
-    :   LBRACK ( exprNoComma ( COMMA exprNoComma) * ) ? RBRACK
+    :   LBRACK ( mapExpr ( COMMA mapExpr) * ) ? RBRACK
     ;

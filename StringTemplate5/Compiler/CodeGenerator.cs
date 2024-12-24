@@ -9,7 +9,8 @@ using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
 
-using CompiledTemplateDelegate = Func<TemplateRuntimeContext,int,int>;
+// Text writer, Runtime context, iteration number -> number of chars written
+using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
 public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
@@ -17,14 +18,18 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     private bool isAfterIndent;
     private Dictionary<string,FormalArgument> _symbolTable = new();
+    private const string SubtemplatePrefix = "_sub";
+    private const string SubtemplateArgI = "i";
+    private const string SubtemplateArgI0 = "i0";
+    private const string ImplicitArgumentName = "it";
+    private readonly List<CompiledTemplate> _subTemplates = new();
 
     internal static CompiledTemplate Compile(TemplateParser.TemplateContext template, string name) {
         var visitor = new CodeGenerator();
         var expression = visitor.VisitTemplate(template).Single();
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
-        var arguments = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
-        Debug.Assert(arguments.Length == visitor._symbolTable.Count);
-        return new CompiledTemplate(name, arguments, impl);
+        var parameters = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
+        return new CompiledTemplate(name, parameters, 0, impl, visitor._subTemplates);
     }
 
     private static readonly MethodInfo writeMethodInfo = typeof(ITemplateWritingController).
@@ -50,17 +55,21 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static readonly MethodInfo getObjectPropertyMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetObjectProperty),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo applyTemplateMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ApplyTemplate),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
 
+    private static readonly ParameterExpression writerParam = Expression.Parameter(typeof(TextWriter), "writer");
     private static readonly ParameterExpression contextParam = Expression.Parameter(typeof(TemplateRuntimeContext), "context");
-    private static readonly ParameterExpression depthParam = Expression.Parameter(typeof(int), "invocationDepth");
-    private static readonly ParameterExpression[] lambdaParams = [contextParam, depthParam];
+    private static readonly ParameterExpression iterationCountParam = Expression.Parameter(typeof(int), "iterationCount");
+    private static readonly Expression iterationCountPlusOneExpr = Expression.Add(iterationCountParam, Expression.Constant(1));
+    private static readonly ParameterExpression[] lambdaParams = [writerParam, contextParam, iterationCountParam];
     private static readonly ConstantExpression nullStrExpr = Expression.Constant(null, typeof(string));
     private static readonly ConstantExpression zeroExpr = Expression.Constant(0);
     private static readonly ParameterExpression totalCharsVar = Expression.Variable(typeof(int), "totalChars");
     private static readonly ParameterExpression charsCurrentLineVar = Expression.Variable(typeof(int), "charsCurrentLine");
     private static readonly ParameterExpression tmpVar = Expression.Variable(typeof(int), "tmp");
     private static readonly ParameterExpression[] blockLocals = [totalCharsVar, charsCurrentLineVar, tmpVar];
-    private static readonly MemberExpression writerExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.Writer));
     private static readonly MemberExpression controllerExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.Controller));
     private static readonly MemberExpression newLineExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.NewLine));
     private static readonly MemberExpression newLineLengthExpr = Expression.Property(newLineExpr, nameof(string.Length));
@@ -68,7 +77,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         Expression.Call(controllerExpr, popIndentMethodInfo), zeroExpr);
 
     private static readonly BlockExpression writeNewlineExpr = Expression.Block(
-        Expression.Call(controllerExpr, writeMethodInfo, writerExpr, newLineExpr, nullStrExpr),
+        Expression.Call(controllerExpr, writeMethodInfo, writerParam, newLineExpr, nullStrExpr),
         Expression.Assign(charsCurrentLineVar, Expression.Negate(newLineLengthExpr)),
         newLineLengthExpr
     );
@@ -87,7 +96,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static Expression ExpressionWriteString(string text) => Expression.Call(
         controllerExpr,
         writeMethodInfo,
-        writerExpr,
+        writerParam,
         Expression.Constant(text),
         nullStrExpr);
 
@@ -119,8 +128,8 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private Expression ExpressionCheckTrue(Expression expression) =>
         expression.Type == typeof(bool) ? expression : Expression.Call(null, checkTrueMethodInfo, expression);
 
-    private Expression ExpressionWriteObject(Expression getObject, string?[]? options) =>
-        Expression.Call(contextParam, writeObjectMethodInfo, getObject, Expression.Constant(options, typeof(string[])));
+    private Expression ExpressionWriteObject(Expression objExpr, string?[]? options) =>
+        Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, Expression.Constant(options, typeof(string[])));
 
     public override Expression[] VisitTemplate(TemplateParser.TemplateContext template) {
         var blockExpressions = new List<Expression> {
@@ -170,17 +179,40 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return base.VisitRegion(context);
     }
 
-    public override Expression[] VisitSubtemplate(TemplateParser.SubtemplateContext context) {
-        return base.VisitSubtemplate(context);
-    }
-
-    public override Expression[] VisitSubtemplateargs(TemplateParser.SubtemplateargsContext context) {
-        return base.VisitSubtemplateargs(context);
+    public override Expression[] VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
+        // preserve outer state
+        var currentSymTable = _symbolTable;
+        _symbolTable = new ();
+        var formalArgNames = subTemplate.ID();
+        if (formalArgNames?.Length > 0) {
+            foreach (var argName in formalArgNames.Select(id => id.GetText())) {
+                var nextIndex = _symbolTable.Count;
+                var formalArgument =  new FormalArgument(argName, nextIndex, null /*TODO:*/);
+                _symbolTable.Add(argName, formalArgument);
+            }
+        } else {
+            var nextIndex = _symbolTable.Count;
+            _symbolTable.Add(ImplicitArgumentName, new FormalArgument(ImplicitArgumentName, nextIndex, null));
+        }
+        var numExplicitParameters = _symbolTable.Count;
+        var expression = VisitTemplate(subTemplate.template()).Single();
+        var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
+        var arguments = _symbolTable.Values.OrderBy(a => a.Index).ToArray();
+        // store new subtemplate
+        var subtemplate = new CompiledTemplate(
+            $"{SubtemplatePrefix}{_subTemplates.Count}",
+            arguments,
+            numExplicitParameters,
+            impl);
+        _subTemplates.Add(subtemplate);
+        // restore outer state
+        _symbolTable = currentSymTable;
+        return [Expression.Constant(subtemplate)];
     }
 
     public override Expression[] VisitIfstat(TemplateParser.IfstatContext ifStat) {
         // build if-then-else chain starting from the back
-        Expression elseExpr = Expression.Constant(1);
+        Expression elseExpr = zeroExpr;
         if (ifStat.elsestat() != null) {
             elseExpr = VisitElsestat(ifStat.elsestat()).Single();
         }
@@ -232,13 +264,32 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return base.VisitOption(context);
     }
 
-    public override Expression[] VisitExprNoComma(TemplateParser.ExprNoCommaContext context) {
-        return base.VisitExprNoComma(context);
+    public override Expression[] VisitMapExpr(TemplateParser.MapExprContext mapExpr) {
+        var memberExprs = VisitMemberExpr(mapExpr.memberExpr());
+        if (mapExpr.COLON() == null) {
+            return memberExprs;
+        }
+        var memberExpr = memberExprs.Single();
+        var templateRef = VisitMapTemplateRef(mapExpr.mapTemplateRef());
+
+        // TODO: apply
+        return base.VisitMapExpr(mapExpr);
     }
 
-    public override Expression[] VisitExpr(TemplateParser.ExprContext context) {
-        return base.VisitExpr(context);
+    public override Expression[] VisitExpr(TemplateParser.ExprContext expr) {
+        var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
+        if (expr.COLON().Length == 0) {
+            Debug.Assert(memberExprs.Count == 1);
+            return memberExprs.Single();
+        }
+        var templateRefs = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToList();
+        var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Single()));
+        // TODO: Implement Rotate
+        return [Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs[0][0])];
     }
+
+    public override Expression[] VisitMapTemplateRefList(TemplateParser.MapTemplateRefListContext templateRefList) =>
+        templateRefList.mapTemplateRef().SelectMany(Visit).ToArray();
 
     public override Expression[] VisitMapTemplateRef(TemplateParser.MapTemplateRefContext context) {
         return base.VisitMapTemplateRef(context);
@@ -263,6 +314,12 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return base.VisitMemberRef(memberRef);
     }
 
+    private int AddFrameVariable(string name, string? defaultValueString = null) {
+        var nextIndex = _symbolTable.Count;
+        _symbolTable.Add(name, new FormalArgument(name, nextIndex, defaultValueString));
+        return nextIndex;
+    }
+
     public override Expression[] VisitPrimary(TemplateParser.PrimaryContext primary) {
         if (primary.STRING() != null) {
             return [Expression.Constant(primary.STRING().GetText())];
@@ -275,16 +332,17 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         }
         if (primary.ID() != null) {
             var attrName = primary.ID().GetText();
-            if (!_symbolTable.TryGetValue(attrName, out var formalArgument)) {
-                var nextIndex = _symbolTable.Count;
-                formalArgument =  new FormalArgument(attrName, nextIndex, null /*TODO:*/);
-                _symbolTable.Add(attrName, formalArgument);
-            }
-            return [ExpressionGetFrameAttribute(formalArgument.Index)];
+            return [attrName switch  {
+                _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
+                SubtemplateArgI0 => iterationCountParam,
+                SubtemplateArgI => iterationCountPlusOneExpr,
+                _ =>  ExpressionGetFrameAttribute(AddFrameVariable(attrName))
+            }];
         }
         if (primary.conditional() != null) {
             return VisitConditional(primary.conditional());
         }
+        // TODO: any additional cases?
         return base.VisitPrimary(primary);
     }
 

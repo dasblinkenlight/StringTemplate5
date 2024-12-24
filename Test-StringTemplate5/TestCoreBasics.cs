@@ -116,17 +116,17 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-#if false
     [Fact]
     public void TestMapAcrossDictionaryUsesKeys() {
-        const string template = "<foo:{f | <f>}>"; // checks field and method getter
+        const string template = "<foo:{f | <f>:<foo.(f)>}>"; // checks field and method getter
         var ctx = MakeRuntimeContext();
         ctx.Add("foo", new SortedDictionary<string,string> { { "a", "b" }, { "c", "d" } });
-        const string expected = "ac";
+        const string expected = "a:bc:d";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
 
+#if false
     [Fact]
     public void TestSTProp() {
         const string template = "<t.x>"; // get x attr of template t
