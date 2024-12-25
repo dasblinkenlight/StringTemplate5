@@ -25,12 +25,15 @@ internal static class TemplateCompiler {
         { "format", RenderOption.Format },
         { "null", RenderOption.Null },
         { "separator", RenderOption.Separator },
-        { "wrap", RenderOption.Separator }
+        { "wrap", RenderOption.Wrap }
     };
 
     public static bool IsBuiltinFunction(string name) => BuildInFunctions.ContainsKey(name);
 
     public static bool IsSupportedOption(string name) => SupportedOptions.ContainsKey(name);
+
+    public static bool TryGetOptionByName(string name, out RenderOption option) =>
+        SupportedOptions.TryGetValue(name, out option);
 
     internal static CompiledTemplate Compile(
         string template,
@@ -49,7 +52,7 @@ internal static class TemplateCompiler {
         var lexer = new TemplateLexer(group.ErrorManager, stream);
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateParser(tokens);
-        return CodeGenerator.Compile(parser.template(), name, parameterNames);
+        return CodeGenerator.Compile(parser.fullTemplate(), name, parameterNames);
     }
 
 }

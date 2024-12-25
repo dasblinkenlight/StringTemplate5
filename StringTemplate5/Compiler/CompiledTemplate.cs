@@ -36,10 +36,18 @@ internal class CompiledTemplate {
     }
 
     internal int Execute(TextWriter writer, TemplateRuntimeContext ctx, object?[] arguments, int? iterationCount = null) {
-        Debug.Assert(arguments.Length == NumExplicitParameters);
+        if (arguments.Length > NumExplicitParameters) {
+            throw new InvalidOperationException(
+                $"Passing {arguments.Length} arguments to a template with {NumExplicitParameters} parameters");
+        }
         // prepare locals
         var locals = new object?[_parameters.Length];
+        // copy arguments into parameter positions
         arguments.CopyTo(locals, 0);
+        // provide values for the omitted parameters
+        for (var i = arguments.Length ; i != NumExplicitParameters ; i++) {
+            locals[i] = null; // TODO: use the defaults
+        }
         for (var i = NumExplicitParameters; i != locals.Length; ++i) {
             locals[i] = ctx.GetContextVariable(_parameters[i].Name);
         }

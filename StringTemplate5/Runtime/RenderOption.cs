@@ -5,6 +5,5 @@ public enum RenderOption {
     Format,
     Null,
     Separator,
-    Wrap,
-    NumOptions
+    Wrap
 }

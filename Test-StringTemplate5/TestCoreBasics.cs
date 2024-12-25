@@ -253,17 +253,15 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-#if false
-
     [Fact]
     public void TestIncludeWithArg2() {
         const string template = "Load <box(\"arg\", foo())>;";
         var ctx = MakeRuntimeContext();
-        st.GetNativeGroup().DefineTemplate("box", "kewl <x> <y> daddy", ["x", "y"]);
-        st.GetNativeGroup().DefineTemplate("foo", "blech");
         ctx.Add("name", "Ter");
-        const string expected = "Load kewl arg blech daddy;";
-        var result = Render(template, ctx);
+        const string expected = "Load kewl arg bleach daddy;";
+        var result = Render(template, ctx,
+            ("box", "kewl <x> <y> daddy", ["x", "y"]),
+            ("foo", "bleach", []));
         Assert.Equal(expected, result);
     }
 
@@ -271,11 +269,12 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestIncludeWithEmptySubtemplateArg() {
         const string template = "load <box({})>;";
         var ctx = MakeRuntimeContext();
-        st.GetNativeGroup().DefineTemplate("box", "kewl <x> daddy", ["x"]);
-        TestContext.WriteLine(st.GetNativeRepresentation());
+        //st.GetNativeGroup().DefineTemplate();
+        //TestContext.WriteLine(st.GetNativeRepresentation());
         ctx.Add("name", "Ter");
         const string expected = "load kewl  daddy;";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx,
+            ("box", "kewl <x> daddy", ["x"]));
         Assert.Equal(expected, result);
     }
 
@@ -283,14 +282,15 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestIncludeWithNestedArgs() {
         const string template = "Load <box(foo(\"arg\"))>;";
         var ctx = MakeRuntimeContext();
-        st.GetNativeGroup().DefineTemplate("box", "kewl <y> daddy", ["y"]);
-        st.GetNativeGroup().DefineTemplate("foo", "blech <x>", ["x"]);
         ctx.Add("name", "Ter");
-        const string expected = "Load kewl blech arg daddy;";
-        var result = Render(template, ctx);
+        const string expected = "Load kewl bleach arg daddy;";
+        var result = Render(template, ctx,
+            ("box", "kewl <y> daddy", ["y"]),
+            ("foo", "bleach <x>", ["x"]));
         Assert.Equal(expected, result);
     }
 
+#if false
     [Fact]
     public void TestPassThru() {
         const string templates =
@@ -305,7 +305,7 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-kyky    [Fact]
+    [Fact]
     public void TestPassThruWithDefaultValue() {
         const string templates =
             "a(x,y) ::= \"<b(...)>\"\n" + // should not set y when it sees "no value" from above
@@ -358,50 +358,46 @@ kyky    [Fact]
         var result = a.Render();
         Assert.Equal(expected, result);
     }
+#endif
 
     [Fact]
     public void TestDefineTemplate() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("inc", "<x>+1", ["x"]);
-        group.DefineTemplate("test", "hi <name>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", "Sumana");
         const string expected = "hi TerTomSumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("inc", "<x>+1", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("inc", "[<x>]", ["x"]);
-        group.DefineTemplate("test", "hi <name:inc()>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:inc()>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", "Sumana");
         const string expected = "hi [Ter][Tom][Sumana]!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("inc", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestIndirectMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("inc", "[<x>]", ["x"]);
-        group.DefineTemplate("test", "<name:(t)()>!", ["t", "name"]);
-        var st = group.FindTemplate("test");
+        const string template = "<name:(t)()>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("t", "inc");
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", "Sumana");
         const string expected = "[Ter][Tom][Sumana]!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("inc", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
     }
 
+#if false
     [Fact]
     public void TestMapWithExprAsTemplateName() {
         const string templates =
@@ -419,11 +415,12 @@ kyky    [Fact]
         Assert.Equal(expected, result);
     }
 
+#endif
+
     [Fact]
     public void TestParallelMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "hi <names,phones:{n,p | <n>:<p>;}>", ["names", "phones"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <names,phones:{n,p | <n>:<p>;}>";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", "Tom");
         ctx.Add("names", "Sumana");
@@ -437,9 +434,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestParallelMapWith3Versus2Elements() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "hi <names,phones:{n,p | <n>:<p>;}>", ["names", "phones"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <names,phones:{n,p | <n>:<p>;}>";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", "Tom");
         ctx.Add("names", "Sumana");
@@ -452,56 +448,49 @@ kyky    [Fact]
 
     [Fact]
     public void TestParallelMapThenMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("bold", "[<x>]", ["x"]);
-        group.DefineTemplate("test", "hi <names,phones:{n,p | <n>:<p>;}:bold()>", ["names", "phones"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <names,phones:{n,p | <n>:<p>;}:bold()>";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", "Tom");
         ctx.Add("names", "Sumana");
         ctx.Add("phones", "x5001");
         ctx.Add("phones", "x5002");
         const string expected = "hi [Ter:x5001;][Tom:x5002;][Sumana:;]";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("bold", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMapThenParallelMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("bold", "[<x>]", ["x"]);
-        group.DefineTemplate("test", "hi <[names:bold()],phones:{n,p | <n>:<p>;}>", ["names", "phones"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <[names:bold()],phones:{n,p | <n>:<p>;}>";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", "Tom");
         ctx.Add("names", "Sumana");
         ctx.Add("phones", "x5001");
         ctx.Add("phones", "x5002");
         const string expected = "hi [Ter]:x5001;[Tom]:x5002;[Sumana]:;";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("bold", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMapIndexes() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("inc", "<i>:<x>", ["x", "i"]);
-        group.DefineTemplate("test", "<name:{n|<inc(n,i)>}; separator=\", \">", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "<name:{n|<inc(n,i)>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", null); // don't count this one
         ctx.Add("name", "Sumana");
         const string expected = "1:Ter, 2:Tom, 3:Sumana";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("inc", "<i>:<x>", ["x", "i"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMapIndexes2() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<name:{n | <i>:<n>}; separator=\", \">", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "<name:{n | <i>:<n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", null); // don't count this one. still can't apply subtemplate to null value
@@ -513,32 +502,27 @@ kyky    [Fact]
 
     [Fact]
     public void TestMapSingleValue() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("a", "[<x>]", ["x"]);
-        group.DefineTemplate("test", "hi <name:a()>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:a()>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         const string expected = "hi [Ter]!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("a", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMapNullValue() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("a", "[<x>]", ["x"]);
-        group.DefineTemplate("test", "hi <name:a()>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:a()>!";
+        var ctx = MakeRuntimeContext();
         const string expected = "hi !";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, ("a", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMapNullValueInList() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<name; separator=\", \">", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "<name; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", null); // don't print this one
@@ -550,64 +534,59 @@ kyky    [Fact]
 
     [Fact]
     public void TestRepeatedMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("a", "[<x>]", ["x"]);
-        group.DefineTemplate("b", "(<x>)", ["x"]);
-        group.DefineTemplate("test", "hi <name:a():b()>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:a():b()>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", "Sumana");
         const string expected = "hi ([Ter])([Tom])([Sumana])!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx,
+            ("a", "[<x>]", ["x"]),
+            ("b", "(<x>)", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestRepeatedMapWithNullValue() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("a", "[<x>]", ["x"]);
-        group.DefineTemplate("b", "(<x>)", ["x"]);
-        group.DefineTemplate("test", "hi <name:a():b()>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:a():b()>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", null);
         ctx.Add("name", "Sumana");
         const string expected = "hi ([Ter])([Sumana])!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx,
+            ("a", "[<x>]", ["x"]),
+            ("b", "(<x>)", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestRepeatedMapWithNullValueAndNullOption() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("a", "[<x>]", ["x"]);
-        group.DefineTemplate("b", "(<x>)", ["x"]);
-        group.DefineTemplate("test", "hi <name:a():b(); null={x}>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:a():b(); null={x}>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", null);
         ctx.Add("name", "Sumana");
         const string expected = "hi ([Ter])x([Sumana])!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx,
+            ("a", "[<x>]", ["x"]),
+            ("b", "(<x>)", ["x"]));
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestRoundRobinMap() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("a", "[<x>]", ["x"]);
-        group.DefineTemplate("b", "(<x>)", ["x"]);
-        group.DefineTemplate("test", "hi <name:a(),b()>!", ["name"]);
-        var st = group.FindTemplate("test");
+        const string template = "hi <name:a(),b()>!";
+        var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", "Sumana");
         const string expected = "hi [Ter](Tom)[Sumana]!";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx,
+            ("a", "[<x>]", ["x"]),
+            ("b", "(<x>)", ["x"]));
         Assert.Equal(expected, result);
     }
-#endif
 
     [Fact]
     public void TestTrueCond() {
@@ -861,7 +840,6 @@ kyky    [Fact]
         Assert.Equal(expected3, result);
     }
 
-#if false
     [Fact]
     public void TestSubtemplateExpr() {
         const string template = "<{name\n}>";
@@ -873,9 +851,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparator() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", "Tom");
         const string expected = "case Ter, case Tom";
@@ -885,9 +862,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparatorInList() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", new List<string>() { "Ter", "Tom" });
         const string expected = "case Ter, case Tom";
         var result = Render(template, ctx);
@@ -896,9 +872,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparatorInList2() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", new List<string>(["Tom", "Sriram"]));
         const string expected = "case Ter, case Tom, case Sriram";
@@ -908,9 +883,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparatorInArray() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", new[] { "Ter", "Tom" });
         const string expected = "case Ter, case Tom";
         var result = Render(template, ctx);
@@ -919,9 +893,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparatorInArray2() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", "Ter");
         ctx.Add("names", new[] { "Tom", "Sriram" });
         const string expected = "case Ter, case Tom, case Sriram";
@@ -931,9 +904,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparatorInPrimitiveArray() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", new[] { 0, 1 });
         const string expected = "case 0, case 1";
         var result = Render(template, ctx);
@@ -942,15 +914,16 @@ kyky    [Fact]
 
     [Fact]
     public void TestSeparatorInPrimitiveArray2() {
-        var group = _templateFactory.CreateTemplateGroup().Build();
-        group.DefineTemplate("test", "<names:{n | case <n>}; separator=\", \">", ["names"]);
-        var st = group.FindTemplate("test");
+        const string template = "<names:{n | case <n>}; separator=\", \">";
+        var ctx = MakeRuntimeContext();
         ctx.Add("names", 0);
         ctx.Add("names", new[] { 1, 2 });
         const string expected = "case 0, case 1, case 2";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
+
+#if false
 
     /** (...) forces early eval to string.
      * We need an STWriter so I must pick one.  toString(...) is used to
@@ -1010,6 +983,7 @@ kyky    [Fact]
         Assert.Equal(expected, result);
     }
 
+kyky
     [Fact]
     public void TestArrayOfTemplates() {
         const string template = "<foo>!";
@@ -1073,6 +1047,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestPrototype() {
+        const string template = ;
+        var ctx = MakeRuntimeContext();
         var prototype = _templateFactory.CreateTemplate("simple template");
 
         var st = _templateFactory.CopyTemplate(prototype);
@@ -1086,6 +1062,8 @@ kyky    [Fact]
 
     [Fact]
     public void TestFormatPositionalArguments() {
+        const string template = ;
+        var ctx = MakeRuntimeContext();
         const string n = "n";
         const string p = "p";
         const string expected = "n:p";

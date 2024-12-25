@@ -97,9 +97,9 @@ mapTemplateRefList
     ;
 
 mapTemplateRef
-    :   invoke
-    |   subtemplate
-    |   LPAREN expr RPAREN LPAREN argExprList? RPAREN // include_ind
+    :   invoke // direct named
+    |   subtemplate // anonymous
+    |   LPAREN expr RPAREN LPAREN argExprList? RPAREN // indirect named
     ;
 
 memberExpr
@@ -131,16 +131,22 @@ invoke
 
 args
     :   argExprList
-    |   namedArg (COMMA namedArg)* (COMMA ELLIPSIS)?
+    |   namedArgList (COMMA ELLIPSIS)?
     |   ELLIPSIS
     |
     ;
 
-argExprList : arg (COMMA arg)*;
+argExprList
+    :   mapExpr (COMMA mapExpr)*
+    ;
 
-arg : mapExpr ;
+namedArgList
+    :   namedArg (COMMA namedArg)*
+    ;
 
-namedArg : ID EQUALS arg;
+namedArg
+    : ID EQUALS mapExpr
+    ;
 
 list
     :   LBRACK ( mapExpr ( COMMA mapExpr) * ) ? RBRACK

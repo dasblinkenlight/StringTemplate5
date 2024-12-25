@@ -25,12 +25,12 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private readonly List<CompiledTemplate> _subTemplates = new();
 
     internal static CompiledTemplate Compile(
-        TemplateParser.TemplateContext template,
+        TemplateParser.FullTemplateContext template,
         string name,
         string[]? parameterNames = null
     ) {
         var visitor = new CodeGenerator(parameterNames ?? []);
-        var expression = visitor.VisitTemplate(template).Single();
+        var expression = visitor.VisitFullTemplate(template).Single();
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         var parameters = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
         return new CompiledTemplate(name, parameters, parameterNames?.Length ?? 0, impl, visitor._subTemplates);
@@ -58,9 +58,6 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static readonly MethodInfo writeObjectMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectCtx),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static readonly MethodInfo writeObjectWithOptsMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectWithOptionsCtx),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo getObjectPropertyMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetObjectProperty),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -70,9 +67,17 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static readonly MethodInfo getTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo runTemplateByNameMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplateByName),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo runTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo addToListMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.AddToList),
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly ConstructorInfo objListConstructorInfo =
+        typeof(List<object>).GetConstructor(Type.EmptyTypes)!;
 
     private static readonly ParameterExpression writerParam = Expression.Parameter(typeof(TextWriter), "writer");
     private static readonly ParameterExpression contextParam = Expression.Parameter(typeof(TemplateRuntimeContext), "context");
@@ -82,6 +87,8 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         Expression.Add(iterationCountParam, Expression.Constant(1)), typeof(object));
     private static readonly ParameterExpression[] lambdaParams = [writerParam, contextParam, iterationCountParam];
     private static readonly ConstantExpression nullStrExpr = Expression.Constant(null, typeof(string));
+    private static readonly ConstantExpression nullStrArrayExpr = Expression.Constant(null, typeof(string[]));
+    private static readonly ConstantExpression emptyObjArrayExpr = Expression.Constant(Array.Empty<object>());
     private static readonly ConstantExpression zeroExpr = Expression.Constant(0);
     private static readonly ParameterExpression totalCharsVar = Expression.Variable(typeof(int), "totalChars");
     private static readonly ParameterExpression charsCurrentLineVar = Expression.Variable(typeof(int), "charsCurrentLine");
@@ -137,16 +144,22 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     private Expression ExpressionGetFrameAttribute(int index) =>
         Expression.Call(contextParam, getFrameAttrMethodInfo, Expression.Constant(index));
+
     private Expression ExpressionGetAttribute(string attributeName) =>
         Expression.Call(contextParam, getAttrMethodInfo, Expression.Constant(attributeName));
+
     private Expression ExpressionGetAttributeIndirect(Expression attributeIndirect) =>
         Expression.Call(contextParam, getAttrMethodInfo, attributeIndirect);
 
     private Expression ExpressionCheckTrue(Expression expression) =>
         expression.Type == typeof(bool) ? expression : Expression.Call(null, checkTrueMethodInfo, expression);
 
-    private Expression ExpressionWriteObject(Expression objExpr, string?[]? options) =>
-        Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, Expression.Constant(options, typeof(string[])));
+    private Expression ExpressionWriteObject(Expression objExpr, Expression options) =>
+        Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, options);
+
+    public override Expression[] VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) {
+        return VisitTemplate(templateAndEof.template());
+    }
 
     public override Expression[] VisitTemplate(TemplateParser.TemplateContext template) {
         var blockExpressions = new List<Expression> {
@@ -183,16 +196,17 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             res.Add(ExpressionWriteNewline());
         } else if (element.expr() != null) {
             var expression = Visit(element.expr()).Single();
+            Expression options = nullStrArrayExpr;
             if (element.exprOptions() != null) {
-                // TODO
-            } else {
-                res.Add(expression.Type != typeof(int) ?
-                    ExpressionWriteObject(expression, null) : // expression that returns a value to be written
-                    expression); // expression that returns the number of characters that have been written
+                options = VisitExprOptions(element.exprOptions()).Single();
             }
+            res.Add(ExpressionWriteObject(expression, options));
         }
         return res.ToArray();
     }
+
+    public override Expression[] VisitRegionOptIndent(TemplateParser.RegionOptIndentContext indentedRegion) =>
+        VisitRegion(indentedRegion.region());
 
     public override Expression[] VisitRegion(TemplateParser.RegionContext context) {
         return base.VisitRegion(context);
@@ -206,7 +220,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (formalArgNames?.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
                 var nextIndex = _symbolTable.Count;
-                var formalArgument =  new FormalArgument(argName, nextIndex, null /*TODO:*/);
+                var formalArgument =  new FormalArgument(argName, nextIndex, null /*TODO: deal with defaults */);
                 _symbolTable.Add(argName, formalArgument);
             }
         } else {
@@ -228,6 +242,9 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         _symbolTable = currentSymTable;
         return [Expression.Constant(subtemplate)];
     }
+
+    public override Expression[] VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
+        VisitIfstat(indentedIfStat.ifstat());
 
     public override Expression[] VisitIfstat(TemplateParser.IfstatContext ifStat) {
         // build if-then-else chain starting from the back
@@ -257,6 +274,9 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         ];
     }
 
+    public override Expression[] VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
+        VisitTemplate(elseStat.template());
+
     public override Expression[] VisitConditional(TemplateParser.ConditionalContext cond) {
         if (cond.memberExpr() != null) {
             var condExpr = VisitMemberExpr(cond.memberExpr()).Single();
@@ -275,12 +295,29 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return [res];
     }
 
-    public override Expression[] VisitExprOptions(TemplateParser.ExprOptionsContext context) {
-        return base.VisitExprOptions(context);
+    public override Expression[] VisitExprOptions(TemplateParser.ExprOptionsContext opts) {
+        var optionExps = opts.option().Select(VisitOption).ToArray();
+        var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
+        foreach (var optExpr in optionExps) {
+            Debug.Assert(optExpr.Length == 2);
+            if (optExpr[0] is ConstantExpression indexExpr && indexExpr.Type == typeof(int)) {
+                initializers[(int)indexExpr.Value!] = optExpr[1];
+            } else {
+                Debug.Fail("First expression returned from opt must be an int constant");
+            }
+        }
+        return [Expression.NewArrayInit(typeof(string), initializers)];
     }
 
-    public override Expression[] VisitOption(TemplateParser.OptionContext context) {
-        return base.VisitOption(context);
+    public override Expression[] VisitOption(TemplateParser.OptionContext optCtx) {
+        var optName = optCtx.ID().GetText();
+        var optLookupSuccess = TemplateCompiler.TryGetOptionByName(optName, out var opt);
+        Debug.Assert(optLookupSuccess);
+        Expression optValue = nullStrExpr;
+        if (optCtx.mapExpr() != null) {
+            optValue = VisitMapExpr(optCtx.mapExpr()).Single();
+        }
+        return [Expression.Constant((int)opt, typeof(int)), optValue];
     }
 
     public override Expression[] VisitMapExpr(TemplateParser.MapExprContext mapExpr) {
@@ -288,11 +325,11 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (mapExpr.COLON() == null) {
             return memberExprs;
         }
-        var memberExpr = memberExprs.Single();
-        var templateRef = VisitMapTemplateRef(mapExpr.mapTemplateRef());
-
-        // TODO: apply
-        return base.VisitMapExpr(mapExpr);
+        var templateRefs = Expression.NewArrayInit(
+            typeof(CompiledTemplate),
+            VisitMapTemplateRef(mapExpr.mapTemplateRef()));
+        var templateArgs = Expression.NewArrayInit(typeof(object), memberExprs);
+        return [Expression.Call(contextParam, applyTemplateMethodInfo, templateArgs, templateRefs)];
     }
 
     public override Expression[] VisitExpr(TemplateParser.ExprContext expr) {
@@ -301,21 +338,37 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             Debug.Assert(memberExprs.Count == 1);
             return memberExprs.Single();
         }
-        var templateRefs = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToList();
-        var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Single()));
-        // TODO: Implement Rotate
-        return [Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs[0][0])];
+        var templateRefGroup = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
+        var argArray = Expression.NewArrayInit(typeof(object), memberExprs.SelectMany(a => a));
+        Expression res;
+        var i = 0;
+        do {
+            var templateRefs = Expression.NewArrayInit(typeof(CompiledTemplate), templateRefGroup[i++]);
+            res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs);
+            argArray = Expression.NewArrayInit(typeof(object), res);
+        } while (i != templateRefGroup.Length);
+        return [res];
     }
 
     public override Expression[] VisitMapTemplateRefList(TemplateParser.MapTemplateRefListContext templateRefList) =>
-        templateRefList.mapTemplateRef().SelectMany(Visit).ToArray();
+        templateRefList.mapTemplateRef().SelectMany(VisitMapTemplateRef).ToArray();
 
-    public override Expression[] VisitMapTemplateRef(TemplateParser.MapTemplateRefContext context) {
-        return base.VisitMapTemplateRef(context);
+    public override Expression[] VisitMapTemplateRef(TemplateParser.MapTemplateRefContext templateRef) {
+        if (templateRef.invoke() != null) {
+            var inv = VisitInvoke(templateRef.invoke());
+            Debug.Assert(inv.Length == 2);
+            return [Expression.Call(contextParam, getTemplateMethodInfo, inv[0])];
+        }
+        if (templateRef.expr() != null) {
+            var templateNameExpr = VisitExpr(templateRef.expr()).Single();
+            return [Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr)];
+        }
+        return base.VisitMapTemplateRef(templateRef);
     }
 
     public override Expression[] VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
-        var baseExpr = VisitPrimary(memberExpr.primary()).Single();
+        var tmp = VisitPrimary(memberExpr.primary()).ToArray();
+        var baseExpr = tmp.Single();
         foreach (var memberRef in memberExpr.memberRef()) {
             var refExpr = VisitMemberRef(memberRef).Single();
             baseExpr = Expression.Call(contextParam, getObjectPropertyMethodInfo, baseExpr, refExpr);
@@ -363,6 +416,15 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (primary.conditional() != null) {
             return VisitConditional(primary.conditional());
         }
+        if (primary.invoke() != null) {
+            var inv = VisitInvoke(primary.invoke());
+            Debug.Assert(inv.Length == 2);
+            return [Expression.Call(contextParam, runTemplateByNameMethodInfo, inv[0], inv[1], iterationCountParam)];
+        }
+        if (primary.subtemplate() != null) {
+            var sub = VisitSubtemplate(primary.subtemplate()).Single();
+            return [Expression.Call(contextParam, runTemplateMethodInfo, sub, emptyObjArrayExpr, iterationCountParam)];
+        }
         // TODO: any additional cases?
         return base.VisitPrimary(primary);
     }
@@ -374,28 +436,37 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         }
         var argExprs = VisitArgs(invoke.args());
         var argArray = Expression.NewArrayInit(typeof(object), argExprs);
-        return [Expression.Call(contextParam, runTemplateMethodInfo,
-            Expression.Constant(name), writerParam, argArray, iterationCountParam)];
+        return [Expression.Constant(name), argArray];
     }
 
     public override Expression[] VisitArgs(TemplateParser.ArgsContext context) {
         return base.VisitArgs(context);
     }
 
-    public override Expression[] VisitArgExprList(TemplateParser.ArgExprListContext context) {
-        return base.VisitArgExprList(context);
-    }
+    public override Expression[] VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
+        argList.mapExpr().SelectMany(VisitMapExpr).ToArray();
 
-    public override Expression[] VisitArg(TemplateParser.ArgContext context) {
-        return base.VisitArg(context);
+    public override Expression[] VisitNamedArgList(TemplateParser.NamedArgListContext context) {
+        return base.VisitNamedArgList(context);
     }
 
     public override Expression[] VisitNamedArg(TemplateParser.NamedArgContext context) {
         return base.VisitNamedArg(context);
     }
 
-    public override Expression[] VisitList(TemplateParser.ListContext context) {
-        return base.VisitList(context);
+    public override Expression[] VisitList(TemplateParser.ListContext listCtx) {
+        var exprs = listCtx.mapExpr().SelectMany(VisitMapExpr).ToArray();
+        if (exprs.Length == 0) {
+            return [emptyObjArrayExpr];
+        }
+        var retVar = Expression.Variable(typeof(List<object>), "ret");
+        var blockExprs = new List<Expression>() {
+            retVar,
+            Expression.Assign(retVar, Expression.New(objListConstructorInfo))
+        };
+        blockExprs.AddRange(exprs.Select(e => Expression.Call(addToListMethodInfo, retVar, e)));
+        blockExprs.Add(retVar);
+        return [Expression.Block([retVar], blockExprs)];
     }
 
 }

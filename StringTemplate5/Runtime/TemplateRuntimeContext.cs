@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -64,9 +65,6 @@ public sealed class TemplateRuntimeContext {
     internal int WriteObjectCtx(TextWriter writer, object? obj, string?[]? options = null) =>
         WriteObject(writer, Controller, obj, options);
 
-    internal int WriteObjectWithOptionsCtx(TextWriter writer, object obj, object?[]? options) =>
-        WriteObjectWithOptions(writer, Controller, obj, options);
-
     public TemplateRuntimeContext Add(string name, object? value) {
         ArgumentNullException.ThrowIfNull(name);
         if (!_ctxVars.TryGetValue(name, out var current)) {
@@ -113,29 +111,6 @@ public sealed class TemplateRuntimeContext {
         return multi;
     }
 
-    /** Write out an expression result that uses expression options.
-     *  E.g., &lt;names; separator=", "&gt;
-     */
-    internal int WriteObjectWithOptions(
-        TextWriter writer, ITemplateWritingController controller, object obj, object?[]? options) {
-        // precompute all option values (Render all the way to strings)
-        string?[]? optionStrings = null;
-        if (options != null) {
-            optionStrings = new string[(int)RenderOption.NumOptions];
-            for (var i = 0 ; i != (int)RenderOption.NumOptions ; i++) {
-// TODO:                optionStrings[i] = ToString(frame, options[i]);
-            }
-        }
-        if (options?[(int)RenderOption.Anchor] != null) {
-            controller.PushAnchorPoint();
-        }
-        var n = WriteObject(writer, controller, obj, optionStrings);
-        if (options?[(int)RenderOption.Anchor] != null) {
-            controller.PopAnchorPoint();
-        }
-        return n;
-    }
-
     /** Generic method to emit text for an object. It differentiates
      *  between templates, iterable objects, and plain old Java objects (POJOs)
      */
@@ -148,7 +123,7 @@ public sealed class TemplateRuntimeContext {
         var n = 0;
         if (obj == null) {
             if (options?[(int)RenderOption.Null] != null) {
-                obj = options[(int)RenderOption.Null];
+                obj = options[(int)RenderOption.Null] ?? string.Empty;
             } else {
                 return 0;
             }
@@ -173,13 +148,14 @@ public sealed class TemplateRuntimeContext {
             n = Execute(tw, frame);
         } else {
 */
+            Debug.Assert(obj != null);
             obj = GetEnumeratorFromEnumerable(obj); // normalize
             try {
                 n = obj is IEnumerator ?
                     WriteIterator(writer, controller, obj, options) :
-                    WritePlainObject(writer, controller, obj, options);
+                    WritePlainObject(writer, controller, obj!, options);
             } catch (IOException ioe) {
-                _errorManager.IOError(TemplateErrorType.WriteIoError, ioe, obj);
+                _errorManager.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
             }
 //        }
         return n;
@@ -285,31 +261,51 @@ public sealed class TemplateRuntimeContext {
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
-    internal IList<string> ApplyTemplate(object[] inputs, CompiledTemplate? template) {
-        if (template == null) {
+    internal IList<string?> ApplyTemplate(object[] inputs, CompiledTemplate?[]? templates) {
+        if (templates == null || templates.Length == 0) {
             return Array.Empty<string>();
         }
+        // all templates in a rotation group must have the same number of explicit parameters
+        var numParams = templates.Where(t => t != null).Select(t => t!.NumExplicitParameters).Distinct().ToArray();
+        if (numParams.Length != 1) {
+            _errorManager.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
+            return [];
+        }
+        var commonNumArguments = numParams.Single();
         var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
-        if (template.NumExplicitParameters != enumerators.Length) {
+        if (commonNumArguments != enumerators.Length) {
             _errorManager.RuntimeError(TemplateErrorType.FormalParametersMismatch,
-                null,template.NumExplicitParameters, enumerators.Length);
+                null, commonNumArguments, enumerators.Length);
             return [];
         }
         // iterate until none of the iterators can produce a value
         var iterationCount = 0;
-        var res = new List<string>();
+        var res = new List<string?>();
         var arguments = new object?[enumerators.Length];
         while (true) {
             var allEmpty = true;
+            var allNull = true;
             for (var argIndex = 0; argIndex < enumerators.Length; argIndex++) {
                 var it = enumerators[argIndex];
                 if (it.MoveNext()) {
                     arguments[argIndex] = it.Current;
                     allEmpty = false;
+                    allNull &= arguments[argIndex] == null;
+                } else {
+                    arguments[argIndex] = null;
                 }
             }
             if (allEmpty) {
                 break;
+            }
+            if (allNull) {
+                res.Add(null);
+                continue;
+            }
+            var template = templates[iterationCount % templates.Length];
+            if (template == null) {
+                res.Add(null);
+                continue;
             }
             using var writer = new StringWriter();
             template.Execute(writer, this, arguments, iterationCount++);
@@ -351,11 +347,34 @@ public sealed class TemplateRuntimeContext {
         return null;
     }
 
-    internal CompiledTemplate? GetTemplate(string name) => TemplateLookup.GetValueOrDefault(name);
+    internal CompiledTemplate? GetTemplate(object name) => TemplateLookup.GetValueOrDefault(name.ToString()!);
 
-    internal int RunTemplate(string name, TextWriter writer, object[] arguments, int iterationNumber) =>
-        TemplateLookup.TryGetValue(name, out var template) ?
-            template.Execute(writer, this, arguments, iterationNumber) : 0;
+    internal string RunTemplateByName(string name, object[] arguments, int iterationNumber) {
+        if (!TemplateLookup.TryGetValue(name, out var template)) {
+            return "";
+        }
+        using var writer = new StringWriter();
+        template.Execute(writer, this, arguments, iterationNumber);
+        return writer.ToString();
+    }
+
+    internal string RunTemplate(CompiledTemplate template, object[] arguments, int iterationNumber) {
+        using var writer = new StringWriter();
+        template.Execute(writer, this, arguments, iterationNumber);
+        return writer.ToString();
+    }
+
+    internal static void AddToList(IList<object?> list, object? arg) {
+        var obj = GetEnumeratorFromEnumerable(arg);
+        if (obj is IEnumerator it) {
+            // copy elements into the list
+            while (it.MoveNext()) {
+                list.Add(it.Current);
+            }
+        } else {
+            list.Add(obj);
+        }
+    }
 
     internal static bool CheckTrue(object? a) => a switch {
         null => false,
