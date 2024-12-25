@@ -49,6 +49,24 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         GetMethod(nameof(ITemplateWritingController.PopIndentation))!;
     private static readonly MethodInfo checkTrueMethodInfo = typeof(TemplateRuntimeContext).
         GetMethod(nameof(TemplateRuntimeContext.CheckTrue), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinFirstMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.First), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinLastMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Last), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinRestMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Rest), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinTruncMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Trunc), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinStripMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Strip), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinTrimMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Trim), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinLengthMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Length), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinStrlenMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Strlen), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinReverseMethodInfo = typeof(TemplateRuntimeContext).
+        GetMethod(nameof(TemplateRuntimeContext.Reverse), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo getAttrMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetAttribute),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -99,6 +117,18 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static readonly MemberExpression newLineLengthExpr = Expression.Property(newLineExpr, nameof(string.Length));
     private static readonly BlockExpression popIndentationExpr = Expression.Block(
         Expression.Call(controllerExpr, popIndentMethodInfo), zeroExpr);
+
+    private static readonly Dictionary<string,MethodInfo> _builtInFunctions = new() {
+        {"first", builtinFirstMethodInfo },
+        {"last", builtinLastMethodInfo },
+        {"rest", builtinRestMethodInfo },
+        {"trunc", builtinTruncMethodInfo},
+        {"strip", builtinStripMethodInfo},
+        {"trim", builtinTrimMethodInfo},
+        {"length", builtinLengthMethodInfo},
+        {"strlen", builtinStrlenMethodInfo},
+        {"reverse", builtinReverseMethodInfo},
+    };
 
     private static readonly BlockExpression writeNewlineExpr = Expression.Block(
         Expression.Call(controllerExpr, writeMethodInfo, writerParam, newLineExpr, nullStrExpr),
@@ -418,6 +448,10 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         }
         if (primary.invoke() != null) {
             var inv = VisitInvoke(primary.invoke());
+            if (inv.Length == 1) {
+                // Built-in function
+                return inv;
+            }
             Debug.Assert(inv.Length == 2);
             return [Expression.Call(contextParam, runTemplateByNameMethodInfo, inv[0], inv[1], iterationCountParam)];
         }
@@ -431,10 +465,10 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     public override Expression[] VisitInvoke(TemplateParser.InvokeContext invoke) {
         var name = invoke.ID().GetText();
-        if (TemplateCompiler.IsBuiltinFunction(name)) {
-            return []; // TODO: do something
-        }
         var argExprs = VisitArgs(invoke.args());
+        if (_builtInFunctions.TryGetValue(name, out var builtin)) {
+            return [Expression.Call(builtin, argExprs)];
+        }
         var argArray = Expression.NewArrayInit(typeof(object), argExprs);
         return [Expression.Constant(name), argArray];
     }

@@ -36,6 +36,7 @@ public sealed class TemplateRuntimeContext {
         {typeof(IDictionary), MapModelAdaptorDelegate }
 //        {typeof(Aggregate), AggregateModelAdaptorDelegate },
     };
+
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
 
     /** When we use key as a value in a dictionary, this is how we signify it. */
@@ -551,6 +552,163 @@ public sealed class TemplateRuntimeContext {
 
         return expr.Compile();
     }
+
+#region Builtin Functions
+
+    /** Return the first attribute if multiple valued or the attribute
+     *  itself if single-valued.  Used in &lt;names:First()&gt;
+     */
+    internal static object? First(object? obj) {
+        if (obj == null) {
+            return null;
+        }
+        var res = obj;
+        obj = GetEnumeratorOrSingleton(obj);
+        if (obj is not IEnumerator it) {
+            return res;
+        }
+        if (it.MoveNext()) {
+            res = it.Current;
+        }
+        return res;
+    }
+
+    /** Return the last attribute if multiple valued or the attribute
+     *  itself if single-valued. Unless it's a list or array, this is pretty
+     *  slow as it iterates until the last element.
+     */
+    internal static object? Last(object? obj) {
+        switch (obj) {
+            case null:
+                return null;
+            case IList list:
+                return list[^1];
+        }
+        var last = obj;
+        obj = GetEnumeratorOrSingleton(obj);
+        if (obj is not IEnumerator it) {
+            return last;
+        }
+        while (it.MoveNext()) {
+            last = it.Current;
+        }
+        return last;
+    }
+
+    /** Return everything but the first attribute if multiple valued
+     *  or null if single-valued.
+     */
+    internal static object? Rest(object? obj) {
+        if (obj == null) {
+            return null;
+        }
+        obj = GetEnumeratorOrSingleton(obj);
+        if (obj is not IEnumerator it) {
+            return null;
+        }
+        if (!it.MoveNext()) {
+            return null; // return null if empty
+        }
+        var res = new List<object?>();
+        // first value is ignored above
+        while (it.MoveNext()) {
+            res.Add(it.Current);
+        }
+        return res; // rest of single-valued attribute is null
+    }
+
+    internal static object? Trunc(object? obj) {
+        if (obj == null) {
+            return null;
+        }
+        obj = GetEnumeratorOrSingleton(obj);
+        if (obj is not IEnumerator it) {
+            return null;
+        }
+        var a = new List<object?>();
+        while (it.MoveNext()) {
+            a.Add(it.Current);
+        }
+        // remove the last item
+        a.RemoveAt(a.Count - 1);
+
+        // Trunc(x)==null when x single-valued attribute
+        return a;
+    }
+
+    /** Return a new list null values removed. */
+    internal static object? Strip(object? obj) {
+        if (obj == null) {
+            return null;
+        }
+        obj = GetEnumeratorOrSingleton(obj);
+        if (obj is not IEnumerator it) {
+            return obj; // Strip(x)==x when x single-valued attribute
+        }
+        var res = new List<object?>();
+        while (it.MoveNext()) {
+            var current = it.Current;
+            if (current != null) {
+                res.Add(current);
+            }
+        }
+        return res;
+    }
+
+    /** Return a list with the same elements as v but in reverse order. null
+     *  values are NOT stripped out. use Reverse(Strip(v)) to do that.
+     */
+    internal static object? Reverse(object? obj) {
+        if (obj == null) {
+            return null;
+        }
+        obj = GetEnumeratorOrSingleton(obj);
+        if (obj is IEnumerator it) {
+            var res = new List<object?>();
+            while (it.MoveNext()) {
+                res.Add(it.Current);
+            }
+            res.Reverse();
+            return res;
+        }
+        return obj;
+    }
+
+    /** Return the length of a mult-valued attribute or 1 if it is a
+     *  single attribute. If attribute is null return 0.
+     *  Special case several common collections and primitive arrays for
+     *  speed. This method by Kay Roepke from v3.
+     */
+    internal static object? Length(object? v) {
+        switch (v) {
+            case null:
+                return 0;
+            case string:
+                return 1;
+            case ICollection collection:
+                return collection.Count;
+            case IEnumerable enumerable:
+                return enumerable.Cast<object>().Count();
+            case IEnumerator iterator: {
+                var i = 0;
+                while (iterator.MoveNext()) {
+                    i++;
+                }
+                return i;
+            }
+            default: {
+                return 1;
+            }
+        }
+    }
+
+    internal static object? Trim(object? obj) =>
+        obj is string str ? str.Trim() : obj;
+
+    internal static object? Strlen(object? obj) =>
+        obj is string str ? str.Length : obj;
+
+#endregion
 
     /** Just an alias for ArrayList, but this way I can track whether a
      *  list is something Template created or it's an incoming list.

@@ -8,18 +8,6 @@ namespace StringTemplate5.Compiler;
 
 internal static class TemplateCompiler {
 
-    private static readonly Dictionary<string, object?> BuildInFunctions = new() {
-        {"first", null},
-        {"last", null},
-        {"rest", null},
-        {"trunc", null},
-        {"strip", null},
-        {"trim", null},
-        {"length", null},
-        {"strlen", null},
-        {"reverse", null},
-    };
-
     private static readonly Dictionary<string,RenderOption> SupportedOptions = new() {
         { "anchor", RenderOption.Anchor },
         { "format", RenderOption.Format },
@@ -27,8 +15,6 @@ internal static class TemplateCompiler {
         { "separator", RenderOption.Separator },
         { "wrap", RenderOption.Wrap }
     };
-
-    public static bool IsBuiltinFunction(string name) => BuildInFunctions.ContainsKey(name);
 
     public static bool IsSupportedOption(string name) => SupportedOptions.ContainsKey(name);
 

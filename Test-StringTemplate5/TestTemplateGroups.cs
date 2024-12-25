@@ -171,6 +171,60 @@ public class TestTemplateGroups : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestReUseOfRestResult() {
+        var templates =
+                "a(names) ::= \"<b(rest(names))>\"" + Environment.NewLine +
+                "b(x) ::= \"<x>, <x>\"" + Environment.NewLine
+            ;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
+        var e = group.FindTemplate("a");
+        List<string> names = [
+            "Ter",
+            "Tom"
+        ];
+        ctx.Add("names", names);
+        const string expected = "Tom, Tom";
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestReUseOfRestPrimitiveArrayResult() {
+        var templates =
+                "a(names) ::= \"<b(rest(names))>\"" + Environment.NewLine +
+                "b(x) ::= \"<x>, <x>\"" + Environment.NewLine
+            ;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = _templateFactory.CreateTemplateGroupFile(TmpDir + "/" + "t.stg").Build();
+        var e = group.FindTemplate("a");
+        ctx.Add("names", new[] { 0, 1 });
+        const string expected = "1, 1";
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestReUseOfCat() {
+        var templates =
+                "a(mine,yours) ::= \"<b([mine,yours])>\"" + Environment.NewLine +
+                "b(x) ::= \"<x>, <x>\"" + Environment.NewLine
+            ;
+        var ctx = MakeRuntimeContext();
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
+        var e = group.FindTemplate("a");
+        List<string> mine = [
+            "Ter",
+            "Tom"
+        ];
+        ctx.Add("mine", mine);
+        List<string> yours = ["Foo"];
+        ctx.Add("yours", yours);
+        const string expected = "TerTomFoo, TerTomFoo";
+        var result = Render(template, ctx);
+        Assert.Equal(expected, result);
+    }
+
 #endif
 
 }
