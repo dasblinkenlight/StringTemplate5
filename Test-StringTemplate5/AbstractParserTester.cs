@@ -8,7 +8,7 @@ public class AbstractParserTester {
 
     private readonly ITestOutputHelper _output;
 
-    protected BufferedErrorListener ErrorListener { get; } = new ();
+    protected BufferedErrorListener ErrorListener { get; private set; } = new ();
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
@@ -24,8 +24,7 @@ public class AbstractParserTester {
         TemplateRuntimeContext context,
         params (string name, string template, string[] paramNames)[] other
     ) {
-        var errorListener = new BufferedErrorListener();
-        var group = new TemplateGroup(errorListener);
+        var group = new TemplateGroup(ErrorListener);
         var compiled = TemplateCompiler.Compile(template, group, "<anonymous>");
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(

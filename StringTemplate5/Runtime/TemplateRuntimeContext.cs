@@ -33,8 +33,7 @@ public sealed class TemplateRuntimeContext {
 
     private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
-        {typeof(IDictionary), MapModelAdaptorDelegate },
-//        {typeof(Template), TemplateModelAdaptorDelegate },
+        {typeof(IDictionary), MapModelAdaptorDelegate }
 //        {typeof(Aggregate), AggregateModelAdaptorDelegate },
     };
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
@@ -421,9 +420,6 @@ public sealed class TemplateRuntimeContext {
 
 //    public static object AggregateModelAdaptorDelegate(object obj, object property, string propertyName) =>
 //        MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
-
-//    public static object TemplateModelAdaptorDelegate(object obj, object _, string propertyName) =>
-//        ((Template)obj).GetAttribute(propertyName);
 
     private static object? ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
         ArgumentNullException.ThrowIfNull(obj);
