@@ -207,21 +207,21 @@ public sealed class TemplateRuntimeContext {
         }
         var r = GetAttributeRenderer(obj.GetType());
 
-        string? v;
+        string? val;
         if (r != null) {
-            v = r.Render(obj, formatString, _culture);
+            val = r.Render(obj, formatString, _culture);
         } else {
             if (obj is bool b) {
-                v = b ? "true" : "false";
+                val = b ? "true" : "false";
             } else {
-                v = obj.ToString();
+                val = obj.ToString();
             }
         }
         int n;
         if (options != null && options[(int)RenderOption.Wrap] != null) {
-            n = controller.Write(writer, v ?? "", options[(int)RenderOption.Wrap]);
+            n = controller.Write(writer, val ?? "", options[(int)RenderOption.Wrap]);
         } else {
-            n = controller.Write(writer, v ?? "");
+            n = controller.Write(writer, val ?? "");
         }
         return n;
     }
@@ -655,8 +655,8 @@ public sealed class TemplateRuntimeContext {
         return res;
     }
 
-    /** Return a list with the same elements as v but in reverse order. null
-     *  values are NOT stripped out. use Reverse(Strip(v)) to do that.
+    /** Return a list with the same elements as obj but in reverse order. null
+     *  values are NOT stripped out. use Reverse(Strip(obj)) to do that.
      */
     internal static object? Reverse(object? obj) {
         if (obj == null) {
@@ -676,11 +676,10 @@ public sealed class TemplateRuntimeContext {
 
     /** Return the length of a mult-valued attribute or 1 if it is a
      *  single attribute. If attribute is null return 0.
-     *  Special case several common collections and primitive arrays for
-     *  speed. This method by Kay Roepke from v3.
+     *  Includes special cases for several common collections for speed.
      */
-    internal static object? Length(object? v) {
-        switch (v) {
+    internal static object? Length(object? obj) {
+        switch (obj) {
             case null:
                 return 0;
             case string:
@@ -702,11 +701,9 @@ public sealed class TemplateRuntimeContext {
         }
     }
 
-    internal static object? Trim(object? obj) =>
-        obj is string str ? str.Trim() : obj;
+    internal static object? Trim(object? obj) => obj is string str ? str.Trim() : obj;
 
-    internal static object? Strlen(object? obj) =>
-        obj is string str ? str.Length : obj;
+    internal static object? Strlen(object? obj) => obj is string str ? str.Length : obj;
 
 #endregion
 
