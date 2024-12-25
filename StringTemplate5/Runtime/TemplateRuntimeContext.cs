@@ -33,8 +33,8 @@ public sealed class TemplateRuntimeContext {
 
     private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
-        {typeof(IDictionary), MapModelAdaptorDelegate }
-//        {typeof(Aggregate), AggregateModelAdaptorDelegate },
+        {typeof(IDictionary), MapModelAdaptorDelegate },
+        {typeof(Aggregate), AggregateModelAdaptorDelegate },
     };
 
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
@@ -84,6 +84,52 @@ public sealed class TemplateRuntimeContext {
             multi.Add(value);
         }
         return this;
+    }
+
+    /** Split "aggregateName.{propName1,propName2}" into list [propName1,propName2]
+     *  and the aggregateName. Spaces are allowed around ','.
+     */
+    public void AddMany(string aggregateSpec, params object[] values) {
+        ArgumentNullException.ThrowIfNull(aggregateSpec);
+        ArgumentNullException.ThrowIfNull(values);
+        if (values.Length == 0) {
+            throw new ArgumentException($"missing values for aggregate attribute format: {aggregateSpec}",
+                nameof(aggregateSpec));
+        }
+        var dot = aggregateSpec.IndexOf(".{", StringComparison.Ordinal);
+        var finalCurly = aggregateSpec.IndexOf('}');
+        if (dot < 0 || finalCurly < 0) {
+            throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
+        }
+        var aggrName = aggregateSpec[..dot];
+        var propString = aggregateSpec.Substring(dot + 2, aggregateSpec.Length - dot - 3);
+        propString = propString.Trim();
+        var propNames = ConvertAll(propString.Split(','), p => p.Trim());
+        if (propNames == null || propNames.Length == 0) {
+            throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
+        }
+        if (values.Length != propNames.Length) {
+            throw new ArgumentException(
+                $"number of properties and values mismatch for aggregate attribute format: {aggregateSpec}",
+                nameof(aggregateSpec));
+        }
+        var i = 0;
+        var aggregate = new Aggregate();
+        foreach (var prop in propNames) {
+            var value = values[i++];
+            aggregate[prop] = value;
+        }
+        Add(aggrName, aggregate); // now add as usual
+    }
+
+    private static TOutput[] ConvertAll<TInput,TOutput>(TInput[] array, Func<TInput,TOutput> transform) {
+        ArgumentNullException.ThrowIfNull(array);
+        ArgumentNullException.ThrowIfNull(transform);
+        var result = new TOutput[array.Length];
+        for (var i = 0; i != array.Length; i++) {
+            result[i] = transform(array[i]);
+        }
+        return result;
     }
 
     private static AttributeList ConvertToAttributeList(object? value) {
@@ -419,8 +465,8 @@ public sealed class TemplateRuntimeContext {
         return value;
     }
 
-//    public static object AggregateModelAdaptorDelegate(object obj, object property, string propertyName) =>
-//        MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
+    private static object? AggregateModelAdaptorDelegate(object obj, object? property, string propertyName) =>
+        MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
 
     private static object? ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
         ArgumentNullException.ThrowIfNull(obj);
@@ -722,6 +768,13 @@ public sealed class TemplateRuntimeContext {
         }
         protected override int Indent(TextWriter _) {
             return 0;
+        }
+    }
+
+    private sealed class Aggregate {
+        public Dictionary<string,object> Properties { get; } = new ();
+        public object this[string propertyName] {
+            set => Properties[propertyName] = value;
         }
     }
 

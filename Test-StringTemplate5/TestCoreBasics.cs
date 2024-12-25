@@ -236,8 +236,6 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestIncludeWithEmptySubtemplateArg() {
         const string template = "load <box({})>;";
         var ctx = MakeRuntimeContext();
-        //st.GetNativeGroup().DefineTemplate();
-        //TestContext.WriteLine(st.GetNativeRepresentation());
         ctx.Add("name", "Ter");
         const string expected = "load kewl  daddy;";
         var result = Render(template, ctx,
