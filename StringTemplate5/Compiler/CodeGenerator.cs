@@ -50,23 +50,23 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private static readonly MethodInfo checkTrueMethodInfo = typeof(TemplateRuntimeContext).
         GetMethod(nameof(TemplateRuntimeContext.CheckTrue), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinFirstMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.First), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinFirst), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinLastMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Last), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinLast), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinRestMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Rest), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinRest), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinTruncMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Trunc), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinTrunc), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinStripMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Strip), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinStrip), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinTrimMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Trim), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinTrim), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinLengthMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Length), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinLength), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinStrlenMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Strlen), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinStrlen), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinReverseMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.Reverse), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(TemplateRuntimeContext.BuiltinReverse), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo getAttrMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetAttribute),
             BindingFlags.NonPublic | BindingFlags.Instance)!;

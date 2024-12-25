@@ -101,10 +101,10 @@ public sealed class TemplateRuntimeContext {
         if (dot < 0 || finalCurly < 0) {
             throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
         }
-        var aggrName = aggregateSpec[..dot];
+        var aggregateName = aggregateSpec[..dot];
         var propString = aggregateSpec.Substring(dot + 2, aggregateSpec.Length - dot - 3);
         propString = propString.Trim();
-        var propNames = ConvertAll(propString.Split(','), p => p.Trim());
+        var propNames = propString.Split(',').Select(a => a.Trim()).ToArray();
         if (propNames == null || propNames.Length == 0) {
             throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
         }
@@ -119,17 +119,7 @@ public sealed class TemplateRuntimeContext {
             var value = values[i++];
             aggregate[prop] = value;
         }
-        Add(aggrName, aggregate); // now add as usual
-    }
-
-    private static TOutput[] ConvertAll<TInput,TOutput>(TInput[] array, Func<TInput,TOutput> transform) {
-        ArgumentNullException.ThrowIfNull(array);
-        ArgumentNullException.ThrowIfNull(transform);
-        var result = new TOutput[array.Length];
-        for (var i = 0; i != array.Length; i++) {
-            result[i] = transform(array[i]);
-        }
-        return result;
+        Add(aggregateName, aggregate); // now add as usual
     }
 
     private static AttributeList ConvertToAttributeList(object? value) {
@@ -604,7 +594,7 @@ public sealed class TemplateRuntimeContext {
     /** Return the first attribute if multiple valued or the attribute
      *  itself if single-valued.  Used in &lt;names:First()&gt;
      */
-    internal static object? First(object? obj) {
+    internal static object? BuiltinFirst(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -623,7 +613,7 @@ public sealed class TemplateRuntimeContext {
      *  itself if single-valued. Unless it's a list or array, this is pretty
      *  slow as it iterates until the last element.
      */
-    internal static object? Last(object? obj) {
+    internal static object? BuiltinLast(object? obj) {
         switch (obj) {
             case null:
                 return null;
@@ -644,7 +634,7 @@ public sealed class TemplateRuntimeContext {
     /** Return everything but the first attribute if multiple valued
      *  or null if single-valued.
      */
-    internal static object? Rest(object? obj) {
+    internal static object? BuiltinRest(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -663,7 +653,7 @@ public sealed class TemplateRuntimeContext {
         return res; // rest of single-valued attribute is null
     }
 
-    internal static object? Trunc(object? obj) {
+    internal static object? BuiltinTrunc(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -683,7 +673,7 @@ public sealed class TemplateRuntimeContext {
     }
 
     /** Return a new list null values removed. */
-    internal static object? Strip(object? obj) {
+    internal static object? BuiltinStrip(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -704,7 +694,7 @@ public sealed class TemplateRuntimeContext {
     /** Return a list with the same elements as obj but in reverse order. null
      *  values are NOT stripped out. use Reverse(Strip(obj)) to do that.
      */
-    internal static object? Reverse(object? obj) {
+    internal static object? BuiltinReverse(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -724,7 +714,7 @@ public sealed class TemplateRuntimeContext {
      *  single attribute. If attribute is null return 0.
      *  Includes special cases for several common collections for speed.
      */
-    internal static object? Length(object? obj) {
+    internal static object? BuiltinLength(object? obj) {
         switch (obj) {
             case null:
                 return 0;
@@ -747,9 +737,9 @@ public sealed class TemplateRuntimeContext {
         }
     }
 
-    internal static object? Trim(object? obj) => obj is string str ? str.Trim() : obj;
+    internal static object? BuiltinTrim(object? obj) => obj is string str ? str.Trim() : obj;
 
-    internal static object? Strlen(object? obj) => obj is string str ? str.Length : obj;
+    internal static object? BuiltinStrlen(object? obj) => obj is string str ? str.Length : obj;
 
 #endregion
 
