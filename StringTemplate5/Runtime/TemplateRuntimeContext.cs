@@ -13,13 +13,13 @@ namespace StringTemplate5.Runtime;
 
 public sealed class TemplateRuntimeContext {
 
-    public ITemplateWritingController Controller { get; }
+    public ITemplateWritingController Controller { get; private set; }
 
     private readonly ErrorManager _errorManager;
 
     private TypeRegistry<IAttributeRenderer>? _renderers;
 
-    internal Dictionary<string, CompiledTemplate> TemplateLookup { get; set; } = new ();
+    internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
     private TemplateFrame? _topFrame;
 
@@ -385,18 +385,17 @@ public sealed class TemplateRuntimeContext {
 
     internal CompiledTemplate? GetTemplate(object name) => TemplateLookup.GetValueOrDefault(name.ToString()!);
 
-    internal string RunTemplateByName(string name, object[] arguments, int iterationNumber) {
-        if (!TemplateLookup.TryGetValue(name, out var template)) {
-            return "";
-        }
-        using var writer = new StringWriter();
-        template.Execute(writer, this, arguments, iterationNumber);
-        return writer.ToString();
-    }
+    internal string RunTemplateByName(string name, object?[] arguments, int iterationNumber) =>
+        TemplateLookup.TryGetValue(name, out var template) ?
+            RunTemplate(template, arguments, iterationNumber) :
+            string.Empty;
 
-    internal string RunTemplate(CompiledTemplate template, object[] arguments, int iterationNumber) {
+    internal string RunTemplate(CompiledTemplate template, object?[] arguments, int iterationNumber) {
         using var writer = new StringWriter();
+        var oldController = Controller;
+        Controller = new NoIndentWritingController();
         template.Execute(writer, this, arguments, iterationNumber);
+        Controller = oldController;
         return writer.ToString();
     }
 
@@ -421,7 +420,7 @@ public sealed class TemplateRuntimeContext {
         _ => true
     };
 
-    private string? ToString(object value) {
+    internal string? ToString(object value) {
         switch (value) {
             case null:
                 return null;

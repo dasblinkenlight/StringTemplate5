@@ -1,3 +1,4 @@
+using System.Globalization;
 using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
 using Xunit.Abstractions;
@@ -12,11 +13,12 @@ public class AbstractParserTester {
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
+        Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
     }
 
-    protected TemplateRuntimeContext MakeRuntimeContext(string? newLine = null) {
+    protected TemplateRuntimeContext MakeRuntimeContext(string? newLine = null, CultureInfo? culture = null) {
         var ctrl = new AutoIndentWritingController(newLine ?? Environment.NewLine);
-        return new TemplateRuntimeContext(ctrl, ErrorListener);
+        return new TemplateRuntimeContext(ctrl, ErrorListener, culture);
     }
 
     protected string Render(

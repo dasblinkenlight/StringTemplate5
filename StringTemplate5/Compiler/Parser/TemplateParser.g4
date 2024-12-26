@@ -121,8 +121,8 @@ primary
     |   id=ID
     |   subtemplate
     |   list
-    |   LPAREN conditional RPAREN
     |   LPAREN expr RPAREN ( LPAREN argExprList? RPAREN ) ?
+    |   LPAREN conditional RPAREN
     ;
 
 invoke
