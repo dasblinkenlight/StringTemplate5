@@ -235,7 +235,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         } else if (element.expr() != null) {
             var expression = Visit(element.expr()).Single();
             Expression options = nullStrArrayExpr;
-            if (element.option() != null) {
+            if (element.option() != null && element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
                 var optionExps = element.option().Select(VisitOption).ToArray();
                 foreach (var optExpr in optionExps) {
