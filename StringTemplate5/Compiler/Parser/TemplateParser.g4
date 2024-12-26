@@ -20,10 +20,14 @@ element
     ;
 
 singleElement
-    :   LDELIM expr exprOptions? RDELIM
+    :   LDELIM expr (SEMI option ( COMMA option )*)? RDELIM
     |   TEXT
     |   NEWLINE
     |   COMMENT
+    ;
+
+option
+    :   { TemplateCompiler.IsSupportedOption(TokenStream.LT(1).Text) }? ID (EQUALS mapExpr )?
     ;
 
 regionOptIndent
@@ -74,13 +78,6 @@ conditional
     |   lhs=conditional OR rhs=conditional
     ;
 
-exprOptions
-    :   SEMI option ( COMMA option )* ;
-
-option
-    :   { TemplateCompiler.IsSupportedOption(TokenStream.LT(1).Text) }? ID (EQUALS mapExpr )?
-    ;
-
 mapExpr
     :   memberExpr (COLON mapTemplateRef)?
     ;
@@ -89,7 +86,7 @@ mapExpr
 // error handling
 expr
     :   memberExpr
-        (COMMA memberExpr (COMMA memberExpr)* COLON mapTemplateRefList)? (COLON mapTemplateRefList)*
+        ((COMMA memberExpr)* COLON mapTemplateRefList)? (COLON mapTemplateRefList)*
     ;
 
 mapTemplateRefList
@@ -121,7 +118,7 @@ primary
     |   id=ID
     |   subtemplate
     |   list
-    |   LPAREN expr RPAREN ( LPAREN argExprList? RPAREN ) ?
+    |   LPAREN expr RPAREN ( hasArgs=LPAREN argExprList? RPAREN ) ?
     |   LPAREN conditional RPAREN
     ;
 

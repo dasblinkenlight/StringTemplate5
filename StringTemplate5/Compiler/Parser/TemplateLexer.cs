@@ -61,7 +61,7 @@ internal sealed class TemplateLexer : ITokenSource {
     private char c; // current character
     private readonly Queue<IToken> _tokens = new();
     private readonly Tuple<ITokenSource,ICharStream> _tokenFactorySourcePair;
-    private readonly ErrorManager _errorManager;
+    private readonly ITemplateErrorListener _errorListener;
     private readonly IToken? _templateToken;
     private readonly char _delimiterStartChar;
     private readonly char _delimiterStopChar;
@@ -75,7 +75,7 @@ internal sealed class TemplateLexer : ITokenSource {
     private int _newlineColumn;
 
     public TemplateLexer(
-        ErrorManager errManager,
+        ITemplateErrorListener errorListener,
         ICharStream inputStream,
         bool copyTokenText = false,
         bool ignoreNewLine = false,
@@ -83,7 +83,7 @@ internal sealed class TemplateLexer : ITokenSource {
         char delimiterStartChar = '<',
         char delimiterStopChar = '>'
     ) {
-        _errorManager = errManager;
+        _errorListener = errorListener;
         InputStream = inputStream;
         _ignoreNewLine = ignoreNewLine;
         _templateToken = templateToken;
@@ -117,7 +117,7 @@ internal sealed class TemplateLexer : ITokenSource {
     /** Ensure x is next character on the InputStream stream */
     private void Match(char x) {
         if (c != x) {
-            _errorManager.CompileTimeError(TemplateErrorType.UnexpectedCharacter,
+            _errorListener.CompileTimeError(TemplateErrorType.UnexpectedCharacter,
                 InputStream.SourceName, _templateToken,
                 cause:null, GetCharString(c), GetCharString(x));
         }
@@ -279,7 +279,7 @@ internal sealed class TemplateLexer : ITokenSource {
                             _ => id
                         };
                     }
-                    _errorManager.CompileTimeError(TemplateErrorType.InvalidCharacter,
+                    _errorListener.CompileTimeError(TemplateErrorType.InvalidCharacter,
                         InputStream.SourceName, _templateToken,
                         cause:null, GetCharString(c));
                     if (c == EOF) {
@@ -365,7 +365,7 @@ internal sealed class TemplateLexer : ITokenSource {
                 text = " ";
                 break;
             default:
-                _errorManager.CompileTimeError(TemplateErrorType.InvalidEscapeSequence,
+                _errorListener.CompileTimeError(TemplateErrorType.InvalidEscapeSequence,
                     InputStream.SourceName, _templateToken,
                     cause:null, GetCharString(c));
                 Consume();
@@ -384,7 +384,7 @@ internal sealed class TemplateLexer : ITokenSource {
         for (var i = 0; i != 4; i++) {
             Consume();
             if (!IsUnicodeLetter(c)) {
-                _errorManager.CompileTimeError(TemplateErrorType.InvalidUnicodeCharacter,
+                _errorListener.CompileTimeError(TemplateErrorType.InvalidUnicodeCharacter,
                     InputStream.SourceName, _templateToken,
                     cause:null, GetCharString(c));
                 valid = false;
@@ -489,7 +489,7 @@ internal sealed class TemplateLexer : ITokenSource {
             if (c != EOF) {
                 continue;
             }
-            _errorManager.CompileTimeError(TemplateErrorType.InvalidCharacter,
+            _errorListener.CompileTimeError(TemplateErrorType.InvalidCharacter,
                 InputStream.SourceName, _templateToken,
                 cause:null, GetCharString(EOF));
             break;
@@ -515,7 +515,7 @@ internal sealed class TemplateLexer : ITokenSource {
         var startColumn = Column - 2; // comment mark starts 2 characters before
         while (!(c == '!' && InputStream.LA(2) == _delimiterStopChar)) {
             if (c == EOF) {
-                _errorManager.CompileTimeError(TemplateErrorType.NonTerminatedComment,
+                _errorListener.CompileTimeError(TemplateErrorType.NonTerminatedComment,
                     InputStream.SourceName, _templateToken,
                     cause:null, startLine, startColumn, _delimiterStopChar);
                 return NewToken(COMMENT);
@@ -534,7 +534,7 @@ internal sealed class TemplateLexer : ITokenSource {
             Consume(); // scarf WS after <\\>
         }
         if (c == EOF) {
-            _errorManager.CompileTimeError(TemplateErrorType.MissingNewlineAfterEscape,
+            _errorListener.CompileTimeError(TemplateErrorType.MissingNewlineAfterEscape,
                 InputStream.SourceName, _templateToken, cause:null);
             return;
         }

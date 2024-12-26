@@ -14,6 +14,7 @@ using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>
 
 public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
+    private readonly ITemplateErrorListener _errorListener;
     protected override Expression[] DefaultResult { get; } = [];
 
     private bool isAfterIndent;
@@ -27,16 +28,18 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     internal static CompiledTemplate Compile(
         TemplateParser.FullTemplateContext template,
         string name,
+        ITemplateErrorListener errorListener,
         string[]? parameterNames = null
     ) {
-        var visitor = new CodeGenerator(parameterNames ?? []);
+        var visitor = new CodeGenerator(errorListener, parameterNames ?? []);
         var expression = visitor.VisitFullTemplate(template).Single();
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         var parameters = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
         return new CompiledTemplate(name, parameters, parameterNames?.Length ?? 0, impl, visitor._subTemplates);
     }
 
-    private CodeGenerator(string[] parameterNames) {
+    private CodeGenerator(ITemplateErrorListener errorListener, string[] parameterNames) {
+        _errorListener = errorListener;
         foreach (var name in parameterNames) {
             AddFrameVariable(name);
         }
@@ -232,8 +235,26 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         } else if (element.expr() != null) {
             var expression = Visit(element.expr()).Single();
             Expression options = nullStrArrayExpr;
-            if (element.exprOptions() != null) {
-                options = VisitExprOptions(element.exprOptions()).Single();
+            if (element.option() != null) {
+                var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
+                var optionExps = element.option().Select(VisitOption).ToArray();
+                foreach (var optExpr in optionExps) {
+                    if (optExpr.Length != 2) {
+                        _errorListener.InternalError(
+                            TemplateErrorType.InternalError, null,
+                            $"Option visitor must return two expressions; got {optExpr.Length}");
+                        Debug.Fail("Internal error always throws");
+                    }
+                    if (optExpr[0] is ConstantExpression indexExpr && indexExpr.Type == typeof(RenderOption)) {
+                        initializers[(int)indexExpr.Value!] = ExpressionToString(optExpr[1]);
+                    } else {
+                        _errorListener.InternalError(
+                            TemplateErrorType.InternalError, null,
+                            $"First expression returned from opt must be a {nameof(RenderOption)} constant");
+                        Debug.Fail("Internal error always throws");
+                    }
+                }
+                options = Expression.NewArrayInit(typeof(string), initializers);
             }
             res.Add(ExpressionWriteObject(expression, options));
         }
@@ -330,29 +351,20 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return [res];
     }
 
-    public override Expression[] VisitExprOptions(TemplateParser.ExprOptionsContext opts) {
-        var optionExps = opts.option().Select(VisitOption).ToArray();
-        var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
-        foreach (var optExpr in optionExps) {
-            Debug.Assert(optExpr.Length == 2);
-            if (optExpr[0] is ConstantExpression indexExpr && indexExpr.Type == typeof(int)) {
-                initializers[(int)indexExpr.Value!] = ExpressionToString(optExpr[1]);
-            } else {
-                Debug.Fail("First expression returned from opt must be an int constant");
-            }
-        }
-        return [Expression.NewArrayInit(typeof(string), initializers)];
-    }
-
     public override Expression[] VisitOption(TemplateParser.OptionContext optCtx) {
         var optName = optCtx.ID().GetText();
         var optLookupSuccess = TemplateCompiler.TryGetOptionByName(optName, out var opt);
-        Debug.Assert(optLookupSuccess);
+        if (!optLookupSuccess) {
+            _errorListener.InternalError(
+                TemplateErrorType.InternalError, null,
+                $"Parser ensures that option lookup always succeeds: {optName}");
+            Debug.Fail("Internal error always throws");
+        }
         Expression optValue = nullStrExpr;
         if (optCtx.mapExpr() != null) {
             optValue = VisitMapExpr(optCtx.mapExpr()).Single();
         }
-        return [Expression.Constant((int)opt, typeof(int)), optValue];
+        return [Expression.Constant(opt, typeof(RenderOption)), optValue];
     }
 
     public override Expression[] VisitMapExpr(TemplateParser.MapExprContext mapExpr) {
@@ -370,7 +382,12 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     public override Expression[] VisitExpr(TemplateParser.ExprContext expr) {
         var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
         if (expr.COLON().Length == 0) {
-            Debug.Assert(memberExprs.Count == 1);
+            if (memberExprs.Count != 1) {
+                _errorListener.InternalError(
+                    TemplateErrorType.InternalError, null,
+                    $"Member expression visitor must return 1 item; returned: {memberExprs.Count}");
+                Debug.Fail("Internal error always throws");
+            }
             return memberExprs.Single();
         }
         var templateRefGroup = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
@@ -391,7 +408,16 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     public override Expression[] VisitMapTemplateRef(TemplateParser.MapTemplateRefContext templateRef) {
         if (templateRef.invoke() != null) {
             var inv = VisitInvoke(templateRef.invoke());
-            Debug.Assert(inv.Length == 2);
+            if (inv.Length == 1) {
+                // Built-in function
+                return inv;
+            }
+            if (inv.Length != 2) {
+                _errorListener.InternalError(
+                    TemplateErrorType.InternalError, null,
+                    $"Invocation expression visitor must return 2 items; returned: {inv.Length}");
+                Debug.Fail("Internal error always throws");
+            }
             return [Expression.Call(contextParam, getTemplateMethodInfo, inv[0])];
         }
         if (templateRef.expr() != null) {
@@ -401,6 +427,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return base.VisitMapTemplateRef(templateRef);
     }
 
+    /// <returns>Single Expression that produces an object</returns>
     public override Expression[] VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
         var tmp = VisitPrimary(memberExpr.primary()).ToArray();
         var baseExpr = tmp.Single();
@@ -436,7 +463,12 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
-            Debug.Assert(textInQuotes.Length >= 2);
+            if (textInQuotes.Length < 2) {
+                _errorListener.InternalError(
+                    TemplateErrorType.InternalError, null,
+                    $"Parser ensures that quoted string is at least 2 char long; actual length: {textInQuotes.Length}");
+                Debug.Fail("Internal error always throws");
+            }
             return [Expression.Constant(textInQuotes.Substring(1, textInQuotes.Length - 2))];
         }
         if (primary.ID() != null) {
@@ -454,8 +486,13 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
                 // Built-in function
                 return inv;
             }
-            Debug.Assert(inv.Length == 2);
-            return [Expression.Call(contextParam, runTemplateByNameMethodInfo, inv[0], inv[1], iterationCountParam)];
+            if (inv.Length == 2) {
+                return [Expression.Call(contextParam, runTemplateByNameMethodInfo, inv[0], inv[1], iterationCountParam)];
+            }
+            _errorListener.InternalError(
+                TemplateErrorType.InternalError, null,
+                $"Invocation visitor must return 2 expressions; actual: {inv.Length}");
+            Debug.Fail("Internal error always throws");
         }
         if (primary.conditional() != null) {
             return VisitConditional(primary.conditional());
@@ -467,10 +504,27 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (primary.expr() != null) {
             // indirect reference
             var indirect = VisitExpr(primary.expr()).Single();
-            return [ExpressionToString(indirect)];
+            if (primary.hasArgs == null) {
+                return [ExpressionToString(indirect)];
+            }
+            Expression args = primary.argExprList() != null ?
+                Expression.NewArrayInit(typeof(object), VisitArgExprList(primary.argExprList())):
+                emptyObjArrayExpr;
+            return [Expression.Call(
+                contextParam,
+                runTemplateByNameMethodInfo,
+                ExpressionToString(indirect),
+                args,
+                iterationCountParam)];
         }
-        // TODO: any additional cases?
-        return base.VisitPrimary(primary);
+        if (primary.list() != null) {
+            return VisitList(primary.list());
+        }
+        _errorListener.InternalError(
+            TemplateErrorType.InternalError, null,
+            "Primary expression visitor detected an unexpected case.");
+        Debug.Fail("Internal error always throws");
+        return [];
     }
 
     public override Expression[] VisitInvoke(TemplateParser.InvokeContext invoke) {

@@ -1,5 +1,4 @@
 using Antlr4.Runtime;
-using StringTemplate5.Compiler;
 using StringTemplate5.Compiler.Parser;
 
 namespace Test_StringTemplate5;
@@ -14,7 +13,7 @@ public class AbstractLexerTester {
         bool ignoreNewLine = false,
         bool copyTokenText = false) {
         var lexer = new TemplateLexer(
-            new ErrorManager(ErrorListener),
+            ErrorListener,
             new AntlrInputStream(template),
             copyTokenText,
             ignoreNewLine,

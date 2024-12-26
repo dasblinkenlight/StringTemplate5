@@ -8,6 +8,8 @@ public abstract class TemplateMessage {
 
     public Exception? Cause { get; }
 
+    public abstract string Message { get; }
+
     protected readonly object? _arg0;
 
     protected readonly object? _arg1;

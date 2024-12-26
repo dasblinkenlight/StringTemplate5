@@ -23,22 +23,22 @@ internal static class TemplateCompiler {
 
     internal static CompiledTemplate Compile(
         string template,
-        TemplateGroup group,
         string name,
+        ITemplateErrorListener errorListener,
         string[]? parameterNames = null
-     ) => Compile(new StringReader(template), group, name, parameterNames);
+     ) => Compile(new StringReader(template), name, errorListener, parameterNames);
 
     private static CompiledTemplate Compile(
         TextReader templateStr,
-        TemplateGroup group,
         string name,
+        ITemplateErrorListener errorListener,
         string[]? parameterNames = null
     ) {
         var stream = new AntlrInputStream(templateStr);
-        var lexer = new TemplateLexer(group.ErrorManager, stream);
+        var lexer = new TemplateLexer(errorListener, stream);
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateParser(tokens);
-        return CodeGenerator.Compile(parser.fullTemplate(), name, parameterNames);
+        return CodeGenerator.Compile(parser.fullTemplate(), name, errorListener, parameterNames);
     }
 
 }

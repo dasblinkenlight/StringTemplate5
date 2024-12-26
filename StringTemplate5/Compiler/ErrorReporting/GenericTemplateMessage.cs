@@ -8,6 +8,6 @@ internal class GenericTemplateMessage : TemplateMessage {
     : base(errorType, cause, args) {
     }
 
-    public override string ToString() => string.Format(ErrorType.GetMessageFormat(), _arg0, _arg1, _arg2);
+    public override string Message => string.Format(ErrorType.GetMessageFormat(), _arg0, _arg1, _arg2);
 
 }

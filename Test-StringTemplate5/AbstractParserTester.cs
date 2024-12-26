@@ -26,12 +26,11 @@ public class AbstractParserTester {
         TemplateRuntimeContext context,
         params (string name, string template, string[] paramNames)[] other
     ) {
-        var group = new TemplateGroup(ErrorListener);
-        var compiled = TemplateCompiler.Compile(template, group, "<anonymous>");
+        var compiled = TemplateCompiler.Compile(template, "<anonymous>", ErrorListener);
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
-            t => TemplateCompiler.Compile(t.template, group, t.name, t.paramNames));
+            t => TemplateCompiler.Compile(t.template, t.name, ErrorListener, t.paramNames));
         using var writer = new StringWriter();
         var res = compiled.Execute(writer, context, []);
         context.TemplateLookup = oldOtherTemplates;
