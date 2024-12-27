@@ -10,7 +10,7 @@ namespace StringTemplate5.Compiler;
 // Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
-internal class CompiledTemplate {
+internal class CompiledTemplate : ITemplate {
 
     public string Name { get; }
     private readonly FormalArgument[] _parameters;
