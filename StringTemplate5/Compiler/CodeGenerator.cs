@@ -238,7 +238,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             if (element.option() != null && element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
                 var optionExps = element.option().Select(VisitOption).ToArray();
-                foreach (var optExpr in optionExps) {
+                foreach (var optExpr in optionExps.Where(o => o.Length != 0)) {
                     if (optExpr.Length != 2) {
                         _errorListener.InternalError(
                             TemplateErrorType.InternalError, null,
@@ -353,12 +353,10 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     public override Expression[] VisitOption(TemplateParser.OptionContext optCtx) {
         var optName = optCtx.ID().GetText();
-        var optLookupSuccess = TemplateCompiler.TryGetOptionByName(optName, out var opt);
-        if (!optLookupSuccess) {
-            _errorListener.InternalError(
-                TemplateErrorType.InternalError, null,
-                $"Parser ensures that option lookup always succeeds: {optName}");
-            Debug.Fail("Internal error always throws");
+        var optLookup = TemplateCompiler.TryGetOptionByName(optName, out var opt);
+        if (!optLookup) {
+            _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption, optName, optCtx.ID().Symbol, null, optName);
+            return [];
         }
         Expression optValue = nullStrExpr;
         if (optCtx.mapExpr() != null) {

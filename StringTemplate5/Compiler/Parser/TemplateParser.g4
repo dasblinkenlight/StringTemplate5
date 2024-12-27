@@ -27,7 +27,7 @@ singleElement
     ;
 
 option
-    :   { TemplateCompiler.IsSupportedOption(TokenStream.LT(1).Text) }? ID (EQUALS mapExpr )?
+    :   ID ( EQUALS mapExpr )?
     ;
 
 regionOptIndent
