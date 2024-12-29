@@ -622,8 +622,7 @@ internal sealed class TemplateLexer : ITokenSource {
         }
 
         public override string ToString() {
-            var txt = Text;
-            txt = txt != null ? Utils.EscapeWhitespace(txt, escapeSpaces:false) : "<no text>";
+            var txt = Text != null ? Text.ReplaceEscapes() : "<no text>";
             var tokenName = Type == TokenConstants.EOF ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(Type);
             return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>,{Line+1}:{Column}]";
         }

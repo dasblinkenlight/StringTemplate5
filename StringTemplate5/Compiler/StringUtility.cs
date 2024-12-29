@@ -1,0 +1,36 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace StringTemplate5.Compiler;
+
+internal static partial class StringUtility {
+
+    public static string Unquote(this string quoted, int lengthOfQuotes = 1) {
+        var resultLength = quoted.Length - 2*lengthOfQuotes;
+        // the input string must have quotes of quoteLength on both sides
+        Debug.Assert(resultLength >= 0);
+        return quoted.Substring(lengthOfQuotes, resultLength);
+    }
+
+    public static string TrimOneNewLineOnBothEnds(this string text) {
+        var trimStart = text.StartsWith("\r\n") ? 2 : text.StartsWith('\n') ? 1 : 0;
+        var trimEnd = text.EndsWith("\r\n") ? 2 : text.EndsWith('\n') ? 1 : 0;
+        var remainingLength = text.Length - trimStart - trimEnd;
+        // When the string has one newline, some double-counting may occur
+        if (remainingLength <= 0) {
+            return string.Empty;
+        }
+        return text.Substring(trimStart, remainingLength);
+    }
+
+    [GeneratedRegex("[\n\r\t]")]
+    private static partial Regex WhitespaceRegex();
+
+    public static string ReplaceEscapes(this string s) =>
+        WhitespaceRegex().Replace(s, match => match.Value switch {
+            "\n" => "\\n",
+            "\r" => "\\r",
+            "\t" => "\\t",
+            _ => match.Value
+        });
+}
