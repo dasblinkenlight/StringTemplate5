@@ -1,12 +1,11 @@
 using StringTemplate5;
+using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
 using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
 public class AbstractGroupTester : AbstractParserTester {
-
-    protected static readonly string newline = Environment.NewLine;
 
     protected readonly string TmpDir;
 
@@ -27,11 +26,21 @@ public class AbstractGroupTester : AbstractParserTester {
     }
 
     protected ITemplateGroup ParseGroup(string path) {
-        return null; // TODO:
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var reader = new StreamReader(stream);
+        return TemplateCompiler.ReadGroup(string.Empty, reader, ErrorListener);
     }
 
     protected string Render(ITemplate template, TemplateRuntimeContext context) {
-        return ""; // TODO:
+        var compiledTemplate = template as CompiledTemplate;
+        Assert.NotNull(compiledTemplate);
+        using var writer = new StringWriter();
+        var res = compiledTemplate.Execute(writer, context, []);
+        _output.WriteLine("--- begin ---");
+        _output.WriteLine(writer.ToString());
+        _output.WriteLine("--- end ---");
+        _output.WriteLine($"Returned: {res}");
+        return writer.ToString() ?? "";
     }
 
 }

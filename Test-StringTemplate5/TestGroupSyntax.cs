@@ -6,16 +6,18 @@ public class TestGroupSyntax : AbstractGroupTester {
 
     public TestGroupSyntax(ITestOutputHelper output) : base(output) {
     }
-#if null
+
     [Fact]
     public void TestSimpleGroup() {
-        var templates = $"t() ::= <<foo>>{newline}";
+        const string templates = "t() ::= <<foo>>";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t() ::= <<" + newline +
-            "foo"        + newline +
-            ">>"         + newline;
+        const string expected = """
+            t() ::= <<
+            foo
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
@@ -24,48 +26,55 @@ public class TestGroupSyntax : AbstractGroupTester {
     public void TestEscapedQuote() {
         // setTest(ranges) ::= "<ranges; separator=\"||\">"
         // has to unescape the strings.
-        var templates = $"setTest(ranges) ::= \"<ranges; separator=\\\"||\\\">\"{newline}";
+        const string templates = "setTest(ranges) ::= \"<ranges; separator=\\\"||\\\">\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "setTest(ranges) ::= <<" + newline +
-            "<ranges; separator=\"||\">" + newline +
-            ">>" + newline;
+        const string expected = """
+            setTest(ranges) ::= <<
+            <ranges; separator="||">
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMultiTemplates() {
-        var templates =
-            "ta(x) ::= \"[<x>]\"" + newline +
-            "duh() ::= <<hi there>>" + newline +
-            "wow() ::= <<last>>" + newline;
+        const string templates = """
+            ta(x) ::= "[<x>]"
+            duh() ::= <<hi there>>
+            wow() ::= <<last>>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "ta(x) ::= <<" + newline +
-            "[<x>]" + newline +
-            ">>" + newline +
-            "duh() ::= <<" + newline +
-            "hi there" + newline +
-            ">>" + newline +
-            "wow() ::= <<" + newline +
-            "last" + newline +
-            ">>" + newline;
+        const string expected = """
+            ta(x) ::= <<
+            [<x>]
+            >>
+            duh() ::= <<
+            hi there
+            >>
+            wow() ::= <<
+            last
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestSetDefaultDelimiters() {
-        var templates =
-            "delimiters \"<\", \">\"" +     newline +
-            "ta(x) ::= \"[<x>]\"" +     newline;
+        const string templates = """
+            delimiters "<", ">"
+            ta(x) ::= "[<x>]"
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("ta");
+        Assert.NotNull(st);
         ctx.Add("x", "hi");
         const string expected = "[hi]";
         var result = Render(st, ctx);
@@ -74,14 +83,15 @@ public class TestGroupSyntax : AbstractGroupTester {
 
     [Fact]
     public void TestSetNonDefaultDelimiters() {
-        var templates =
-            "delimiters \"%\", \"%\"" +     newline +
-            "ta(x) ::= \"[%x%]\"" +     newline;
-
+        const string templates = """
+            delimiters "%", "%"
+            ta(x) ::= "[%x%]"
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("ta");
+        Assert.NotNull(st);
         ctx.Add("x", "hi");
         const string expected = "[hi]";
         var result = Render(st, ctx);
@@ -90,68 +100,76 @@ public class TestGroupSyntax : AbstractGroupTester {
 
     [Fact]
     public void TestSingleTemplateWithArgs() {
-        var templates =
-            "t(a,b) ::= \"[<a>]\"" + newline;
+        const string templates = "t(a,b) ::= \"[<a>]\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t(a,b) ::= <<" + newline +
-            "[<a>]" + newline +
-            ">>" + newline;
+        const string expected = """
+            t(a,b) ::= <<
+            [<a>]
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestDefaultValues() {
-        var templates = $"t(a={{def1}},b=\"def2\") ::= \"[<a>]\"{newline}";
+        const string templates = "t(a={def1},b=\"def2\") ::= \"[<a>]\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t(a={def1},b=\"def2\") ::= <<" + newline +
-            "[<a>]" + newline +
-            ">>" + newline;
+        const string expected = """
+            t(a={def1},b="def2") ::= <<
+            [<a>]
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestDefaultValues2() {
-        var templates = $"t(x, y, a={{def1}}, b=\"def2\") ::= \"[<a>]\"{newline}";
+        const string templates = "t(x, y, a={def1}, b=\"def2\") ::= \"[<a>]\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t(x,y,a={def1},b=\"def2\") ::= <<" + newline +
-            "[<a>]" + newline +
-            ">>" + newline;
+        const string expected = """
+        t(x,y,a={def1},b="def2") ::= <<
+        [<a>]
+        >>
+
+        """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestDefaultValueTemplateWithArg() {
-        var templates = $"t(a={{x | 2*<x>}}) ::= \"[<a>]\"{newline}";
+        const string templates = "t(a={x | 2*<x>}) ::= \"[<a>]\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t(a={x | 2*<x>}) ::= <<" + newline +
-            "[<a>]" + newline +
-            ">>" + newline;
+        var expected ="""
+           t(a={x | 2*<x>}) ::= <<
+           [<a>]
+           >>
+
+           """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestDefaultValueBehaviorTrue() {
-        var templates =
-            "t(a=true) ::= <<\n" +
-            "<a><if(a)>+<else>-<endif>\n" +
-            ">>\n";
-
+        const string templates = """
+            t(a=true) ::= <<
+            <a><if(a)>+<else>-<endif>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("t");
+        Assert.NotNull(st);
         const string expected = "true+";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -159,47 +177,52 @@ public class TestGroupSyntax : AbstractGroupTester {
 
     [Fact]
     public void TestDefaultValueBehaviorFalse() {
-        const string templates =
-            "t(a=false) ::= <<\n" +
-            "<a><if(a)>+<else>-<endif>\n" +
-            ">>\n";
-
+        const string templates = """
+            t(a=false) ::= <<
+            <a><if(a)>+<else>-<endif>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("t");
+        Assert.NotNull(st);
         const string expected = "false-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
 
+#if false
     [Fact]
     public void TestDefaultValueBehaviorEmptyTemplate() {
-        const string templates =
-            "t(a={}) ::= <<\n" +
-            "<a><if(a)>+<else>-<endif>\n" +
-            ">>\n";
-
+        const string templates = """
+            t(a={}) ::= <<
+            <a><if(a)>+<else>-<endif>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("t");
+        Assert.NotNull(st);
         const string expected = "+";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
+#endif
 
     [Fact]
     public void TestDefaultValueBehaviorEmptyList() {
-        const string templates =
-            "t(a=[]) ::= <<\n" +
-            "<a><if(a)>+<else>-<endif>\n" +
-            ">>\n";
-
+        const string templates = """
+            t(a=[]) ::= <<
+            <a><if(a)>+<else>-<endif>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("t");
+        Assert.NotNull(st);
         const string expected = "-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -207,31 +230,35 @@ public class TestGroupSyntax : AbstractGroupTester {
 
     [Fact]
     public void TestNestedTemplateInGroupFile() {
-        var templates = $"t(a) ::= \"<a:{{x | <x:{{y | <y>}}>}}>\"{newline}";
-
+        const string templates = "t(a) ::= \"<a:{x | <x:{y | <y>}>}>\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t(a) ::= <<" +     newline +
-            "<a:{x | <x:{y | <y>}>}>" +     newline +
-            ">>" +     newline;
+        const string expected = """
+            t(a) ::= <<
+            <a:{x | <x:{y | <y>}>}>
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestNestedDefaultValueTemplate() {
-        var templates = "t(a={x | <x:{y|<y>}>}) ::= \"ick\"" + newline;
+        const string templates = "t(a={x | <x:{y|<y>}>}) ::= \"ick\"";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            "t(a={x | <x:{y|<y>}>}) ::= <<" + newline +
-            "ick" + newline +
-            ">>" + newline;
+        const string expected = """
+            t(a={x | <x:{y|<y>}>}) ::= <<
+            ick
+            >>
+            
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
+#if false
     [Fact]
     public void TestNestedDefaultValueTemplateWithEscapes() {
         var templates =
@@ -258,8 +285,9 @@ public class TestGroupSyntax : AbstractGroupTester {
             ">>\n";
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("main");
+        Assert.NotNull(st);
         Render(st, ctx);
         string[] expected = [
             "context [/main] 1:1 attribute x isn't defined",
@@ -268,4 +296,5 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, ErrorListener.Errors);
     }
 #endif
+
 }

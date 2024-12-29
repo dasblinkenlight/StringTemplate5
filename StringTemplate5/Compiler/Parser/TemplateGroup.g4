@@ -4,85 +4,102 @@ grammar TemplateGroup;
 using StringTemplate5.Compiler;
 }
 
-group
-    :   delimiters?
-        ( IMPORT STRING )*
-        def *
-        EOF
-    ;
+// Parser rules
 
-groupName
-    :   ID (DOT ID )*
+group
+    :   delimiters? imports? (templateDef | dictDef)* EOF
     ;
 
 delimiters
-    :   ID open=STRING COMMA close=STRING
+    :   DELIMITERS startDelim=STRING COMMA stopDelim=STRING
     ;
 
-/** Match template and dictionary defs outside of (...)+ loop in group.
- *  The key is catching while still in the loop; must keep prediction of
- *  elements separate from "stay in loop" prediction.
- */
-def
-    :   templateDef
-    |   dictDef
+imports
+    :   ( IMPORT STRING )+
     ;
 
 templateDef
-    :   (   '@' enclosing=ID DOT name=ID LPAREN RPAREN
-        |   name=ID LPAREN formalArgs? RPAREN
+    :   ( AT enclosing=ID DOT name=ID LPAREN RPAREN | name=ID LPAREN formalArgs? RPAREN )
+        TMPL_ASSIGN
+        (   STRING          // "..."
+        |   BIGSTRING       // <<...>>
+        |   BIGSTRING_NO_NL // <%...%>
         )
-        DEFINEAS
-        (   STRING
-        |   BIGSTRING
-        |   BIGSTRING_NO_NL
-        )
-    |   alias=ID DEFINEAS target=ID
+    |   aliasTo=ID TMPL_ASSIGN aliasFrom=ID // alias one template to another
     ;
 
 formalArgs
-    :   formalArg (COMMA formalArg)*
+    : formalArg ( COMMA formalArg )*
     ;
 
 formalArg
-    :   ID
-        (   EQUALS (STRING|ANONYMOUS_TEMPLATE|TRUE|FALSE)
-        |   EQUALS LBRACK RBRACK
+    : ID
+        ( ASSIGN
+            (    STRING
+            |    ANON_TEMPLATE
+            |    TRUE
+            |    FALSE
+            |    LBRACK RBRACK
+            )
         )?
     ;
 
 dictDef
-    :   ID DEFINEAS LBRACK dictPairs? RBRACK
+    : ID TMPL_ASSIGN LBRACK dictPairs? RBRACK
     ;
 
 dictPairs
     :   keyValuePair
         ( COMMA keyValuePair )*
-        ( COMMA defaultValuePair )?
-    |   defaultValuePair
-    ;
-
-defaultValuePair
-    :   'default' ':' keyValue
+        ( COMMA defaultKvp=defaultValuePair )?
+    |   defaultKvp=defaultValuePair
     ;
 
 keyValuePair
-    :   STRING ':' keyValue
+    :   STRING COLON keyValue
+    ;
+
+defaultValuePair
+    :   COLON keyValue
     ;
 
 keyValue
     :   BIGSTRING
     |   BIGSTRING_NO_NL
-    |   ANONYMOUS_TEMPLATE
+    |   ANON_TEMPLATE
     |   STRING
     |   TRUE
     |   FALSE
     |   LBRACK RBRACK
-    |   ID
+    |   KEY
     ;
 
-ID  :   ('a'..'z'|'A'..'Z'|'_') ('a'..'z'|'A'..'Z'|'0'..'9'|'-'|'_')*
-    ;
+// Lexer rules
+
+// keywords
+TRUE        : 'true' ;
+FALSE       : 'false' ;
+IMPORT      : 'import' ;
+DELIMITERS  : 'delimiters' ;
+DEFAULT     : 'default';
+KEY         : 'key';
+VALUE       : 'value';
+
+// symbols
+AT          : '@' ;
+COLON       : ':' ;
+COMMA       : ',' ;
+LBRACK      : '[' ;
+RBRACK      : ']' ;
+LPAREN      : '(' ;
+RPAREN      : ')' ;
+LDBLANGLE   : '<<' ;
+RDBLANGLE   : '>>' ;
+LPCTANGLE   : '<%' ;
+RPCTANGLE   : '%>' ;
+DOT         : '.' ;
+ASSIGN      : '=' ;
+TMPL_ASSIGN : '::=' ;
 
 STRING
     :   '"'
@@ -104,7 +121,7 @@ BIGSTRING
         (   '\\'  '>' // \> escape
         |   '\\' ~'>' // allow this but don't collapse in action
         |  ~'\\'
-        )*
+        )*?
         RDBLANGLE
     ;
 
@@ -112,34 +129,18 @@ BIGSTRING_NO_NL // same as BIGSTRING but means ignore newlines later
     :   LPCTANGLE .*? RPCTANGLE
     ;
 
-ANONYMOUS_TEMPLATE
-    :   '{'  ( ANONYMOUS_TEMPLATE | ~[{}] )*  '}'
+ANON_TEMPLATE
+    :   '{'  ( ANON_TEMPLATE | ~[{}] )*  '}'
     ;
 
-// keywords
-TRUE      : 'true' ;
-FALSE     : 'false' ;
-IMPORT    : 'import' ;
-
-// symbols
-COMMA     : ',' ;
-LBRACK    : '[' ;
-RBRACK    : ']' ;
-LPAREN    : '(' ;
-RPAREN    : ')' ;
-LDBLANGLE : '<<' ;
-RDBLANGLE : '>>' ;
-LPCTANGLE : '<%' ;
-RPCTANGLE : '%>' ;
-DOT       : '.' ;
-EQUALS    : '=' ;
-DEFINEAS  : '::=' ;
+ID  :   ('a'..'z'|'A'..'Z'|'_') ('a'..'z'|'A'..'Z'|'0'..'9'|'-'|'_')*
+    ;
 
 COMMENT
     :   '/*' .*? '*/' -> channel(HIDDEN) ;
 
 LINE_COMMENT
-    :   '//' ~('\n'|'\r')* '\r'? '\n' -> channel(HIDDEN) ;
+    :   '//' ~ [\r\n]* -> channel(HIDDEN) ;
 
 WS
     :   (' '|'\r'|'\t'|'\n') -> channel(HIDDEN) ;

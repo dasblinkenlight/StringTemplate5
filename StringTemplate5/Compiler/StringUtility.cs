@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace StringTemplate5.Compiler;
@@ -33,4 +34,41 @@ internal static partial class StringUtility {
             "\t" => "\\t",
             _ => match.Value
         });
+
+    [GeneratedRegex(@"[\\]([^nrt\\])")]
+    private static partial Regex RemoveSlashesRegex();
+
+    public static string RemoveUnnecessarySlashes(this string s) =>
+        RemoveSlashesRegex().Replace(s, "$1");
+
+    /** Replace >\> with >> in s. Replace \>> unless prefix of \>>> with >>.
+     *  Do NOT replace if it's &lt;\\&gt;
+     */
+    public static string ReplaceEscapedRightAngle(this string s) {
+        var res = new StringBuilder();
+        var i = 0;
+        while (i != s.Length) {
+            var c = s[i];
+            switch (c) {
+                case '<' when s[i..].StartsWith(@"<\\>"):
+                    res.Append("<\\\\>");
+                    i += @"<\\>".Length;
+                    continue;
+                case '>' when s.Substring(i).StartsWith(">\\>"):
+                    res.Append(">>");
+                    i += ">\\>".Length;
+                    continue;
+                case '\\' when s.Substring(i).StartsWith("\\>>") && !s.Substring(i).StartsWith("\\>>>"):
+                    res.Append(">>");
+                    i += "\\>>".Length;
+                    continue;
+                default:
+                    res.Append(c);
+                    i++;
+                    break;
+            }
+        }
+        return res.ToString();
+    }
+
 }

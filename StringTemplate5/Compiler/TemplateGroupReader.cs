@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using StringTemplate5.Runtime;
+
+namespace StringTemplate5.Compiler;
+
+internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReader.ReaderResult> {
+
+    private string _prefix;
+
+    private readonly ITemplateErrorListener _errorListener;
+
+    private Delimiters? _delimiters;
+
+    private string[] _imports = [];
+
+    private readonly Dictionary<string,CompiledTemplate> _templates = new();
+
+    private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
+
+    public static ITemplateGroup ReadGroup(
+        string prefix,
+        TemplateGroupParser.GroupContext groupCtx,
+        ITemplateErrorListener errorListener
+    ) {
+        var visitor = new TemplateGroupReader(prefix, errorListener);
+        visitor.VisitGroup(groupCtx);
+        return visitor.Result;
+    }
+
+    private ITemplateGroup Result {
+        get => new TemplateGroup(_templates, _dictionaries);
+    }
+
+    private TemplateGroupReader(string prefix, ITemplateErrorListener errorListener) {
+        _prefix = prefix;
+        _errorListener = errorListener;
+    }
+
+    public override ReaderResult VisitDelimiters(TemplateGroupParser.DelimitersContext delimiters) {
+        // Parser can recognize delimiters only once:
+        Debug.Assert(_delimiters == null);
+        var startStr = delimiters.startDelim.Text;
+        var stopStr = delimiters.stopDelim.Text;
+        // delimiter strings have three characters including quotes, e.g. "<" and ">"
+        if (startStr.Length != 3) {
+            _errorListener.CompileTimeError(
+                TemplateErrorType.InvalidDelimiter, startStr, delimiters.Start, null, startStr);
+            return DefaultResult;
+        }
+        if (stopStr.Length != 3) {
+            _errorListener.CompileTimeError(
+                TemplateErrorType.InvalidDelimiter, stopStr, delimiters.Stop, null, stopStr);
+            return DefaultResult;
+        }
+        _delimiters = new Delimiters(startStr[1], stopStr[1]);
+        return DefaultResult;
+    }
+
+    public override ReaderResult VisitImports(TemplateGroupParser.ImportsContext imports) {
+        _imports = imports.STRING().Select(import => import.GetText().Unquote()).ToArray();
+        return DefaultResult;
+    }
+
+    public override ReaderResult VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
+        if (templateDef.aliasFrom != null) {
+            Debug.Assert(templateDef.aliasTo != null);
+            // TODO: Actually define the alias
+            return DefaultResult;
+        }
+        if (templateDef.name != null) {
+            var name = templateDef.name.Text;
+            string templateContent;
+            if (templateDef.STRING() != null) {
+                templateContent = templateDef.STRING().GetText().Unquote();
+            } else if (templateDef.BIGSTRING_NO_NL() != null) {
+                templateContent = templateDef.BIGSTRING_NO_NL().GetText().Unquote(2).Replace(@"\%\>", "\\%>");
+            } else {
+                Debug.Assert(templateDef.BIGSTRING() != null);
+                templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
+            }
+            if (templateDef.enclosing == null) {
+                // this is a definition of a template
+                var args = templateDef.formalArgs() != null ? VisitFormalArgs(templateDef.formalArgs()).Arguments : [];
+                var fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
+                var compiledTemplate = TemplateCompiler.Compile(
+                    templateContent,
+                    fullyQualifiedTemplateName,
+                    _errorListener,
+                    _delimiters?.StartChar,
+                    _delimiters?.StopChar,
+                    args);
+                _templates.Add(fullyQualifiedTemplateName, compiledTemplate);
+            } else {
+                // this is a definition of a region
+                var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
+                var templateName = MangledRegionName(regionSurroundingTemplateName, name);
+                var compiledTemplate = TemplateCompiler.Compile(
+                    templateContent,
+                    templateName,
+                    _errorListener,
+                    _delimiters?.StartChar,
+                    _delimiters?.StopChar);
+                _templates.Add(templateName, compiledTemplate);
+            }
+            return DefaultResult;
+        }
+        _errorListener.InternalError(TemplateErrorType.InternalError, null,
+            "VisitTemplateDef parser does not cover all cases.");
+        throw new InvalidOperationException();
+    }
+
+    public override FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {
+        var res = new List<FormalArgument>();
+        var hasOptionalParameter = false;
+        foreach (var fa in args.formalArg().Select(VisitFormalArg)) {
+            var index = res.Count;
+            switch (fa) {
+                case FormalArgValueResult faValue:
+                    res.Add(new FormalArgument(faValue.Name, index, faValue.ValueText, faValue.Value));
+                    hasOptionalParameter = true;
+                    break;
+                case FormalArgTemplateResult faTemplate:
+                    res.Add(new FormalArgument(faTemplate.Name, index, faTemplate.TemplateText, faTemplate.Template));
+                    hasOptionalParameter = true;
+                    break;
+                default:
+                    if (hasOptionalParameter) {
+                        _errorListener.CompileTimeError(
+                            TemplateErrorType.RequiredParameterAfterOptional, fa.Name, args.Start, null);
+                    }
+                    res.Add(new FormalArgument(fa.Name, index));
+                    break;
+            }
+        }
+        return new FormalArgumentListResult(res.ToArray());
+    }
+
+    public override FormalArgResult VisitFormalArg(TemplateGroupParser.FormalArgContext arg) {
+        var name = arg.ID().GetText();
+        if (arg.STRING() != null) {
+            var stringText = arg.STRING().GetText();
+            return new FormalArgValueResult(name, stringText.Unquote(), stringText);
+        }
+        if (arg.TRUE() != null) {
+            return new FormalArgValueResult(name, true, arg.TRUE().GetText());
+        }
+        if (arg.FALSE() != null) {
+            return new FormalArgValueResult(name, false, arg.FALSE().GetText());
+        }
+        if (arg.LBRACK() != null) {
+            return new FormalArgValueResult(name, Array.Empty<object>(), "[]");
+        }
+        if (arg.ANON_TEMPLATE() != null) {
+            var templateText = arg.ANON_TEMPLATE().GetText();
+            var startDelim = _delimiters?.StartChar ?? '<';
+            var stopDelim = _delimiters?.StopChar ?? '>';
+            var templateAsExpr = $"{startDelim}{templateText}{stopDelim}";
+            return new FormalArgTemplateResult(name, Compile(templateAsExpr), templateText);
+        }
+        return new FormalArgResult(name);
+    }
+
+    public override ReaderResult VisitDictDef(TemplateGroupParser.DictDefContext dict) {
+        var dictName = dict.ID().GetText();
+        if (_dictionaries.ContainsKey(dictName)) {
+            _errorListener.CompileTimeError(
+                TemplateErrorType.MapRedefinition, dictName, dict.Start, null, dictName);
+            return DefaultResult;
+        }
+        if (_templates.ContainsKey(dictName)) {
+            _errorListener.CompileTimeError(
+                TemplateErrorType.TemplateRedefinitionAsMap, dictName, dict.Start, null, dictName);
+            return DefaultResult;
+        }
+        var res = new TemplateDictionary();
+        var pairs = VisitDictPairs(dict.dictPairs());
+        foreach (var kvp in pairs.Kvp) {
+            switch (kvp.Value) {
+                case DictionaryKeyResult:
+                    res.AddMappingToKey(kvp.Key);
+                    break;
+                case DictionaryValueResult val:
+                    res.Add(kvp.Key, val.Value);
+                    break;
+            }
+        }
+        if (pairs.Default != null) {
+            res.DefaultValue = pairs.Default.Value;
+        }
+        _dictionaries.Add(dictName, res);
+        return DefaultResult;
+    }
+
+    public override DictPairsResult VisitDictPairs(TemplateGroupParser.DictPairsContext pairs) =>
+        new (pairs.keyValuePair().Select(VisitKeyValuePair).ToArray(),
+            pairs.defaultKvp != null ? VisitDefaultValuePair(pairs.defaultKvp) : null);
+
+    public override KeyValueResult VisitKeyValuePair(TemplateGroupParser.KeyValuePairContext kvp) =>
+        new (kvp.STRING().GetText().Unquote(), VisitKeyValue(kvp.keyValue()));
+
+    public override DictionaryDefaultResult VisitDefaultValuePair(TemplateGroupParser.DefaultValuePairContext dkv) =>
+        new (VisitKeyValue(dkv.keyValue()));
+
+    public override DictionaryResult VisitKeyValue(TemplateGroupParser.KeyValueContext kv) {
+        if (kv.KEY() != null) {
+            return new DictionaryKeyResult();
+        }
+        if (kv.STRING() != null) {
+            return new DictionaryValueResult(kv.STRING().GetText().Unquote().ReplaceEscapes());
+        }
+        if (kv.TRUE() != null || kv.FALSE() != null) {
+            return new DictionaryValueResult(kv.TRUE() != null);
+        }
+        if (kv.LBRACK() != null) {
+            return new DictionaryValueResult(Array.Empty<object>());
+        }
+        if (kv.BIGSTRING() != null) {
+            return new DictionaryValueResult(Compile(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle()));
+        }
+        if (kv.BIGSTRING_NO_NL() != null) {
+            return new DictionaryValueResult(Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2)));
+        }
+        if (kv.ANON_TEMPLATE() != null) {
+            return new DictionaryValueResult(Compile(kv.ANON_TEMPLATE().GetText()));
+        }
+        _errorListener.InternalError(TemplateErrorType.InternalError, null,
+            "VisitKeyValue parser does not cover all cases.");
+        throw new InvalidOperationException();
+    }
+
+    protected override ReaderResult DefaultResult { get; } = new NullResult();
+
+    private CompiledTemplate Compile(string template) =>
+        TemplateCompiler.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
+
+    private static string MangledRegionName(string enclosingTemplateName, string name) {
+        var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;
+        return $"/region__{optionalSlash}{enclosingTemplateName}__{name}";
+    }
+
+    internal record ReaderResult;
+    private record NullResult : ReaderResult;
+    internal record FormalArgumentListResult(FormalArgument[] Arguments) : ReaderResult;
+    internal record FormalArgResult(string Name) : ReaderResult;
+    private record FormalArgValueResult(string Name, object Value, string ValueText) : FormalArgResult(Name);
+    private record FormalArgTemplateResult(string Name, CompiledTemplate Template, string TemplateText) : FormalArgResult(Name);
+    internal record DictPairsResult(KeyValueResult[] Kvp, DictionaryDefaultResult? Default) : ReaderResult;
+    internal record KeyValueResult(string Key, DictionaryResult Value) : ReaderResult;
+    internal record DictionaryDefaultResult(DictionaryResult Value) : ReaderResult;
+    internal record DictionaryResult : ReaderResult;
+    private record DictionaryKeyResult : DictionaryResult;
+    private record DictionaryValueResult(object Value) : DictionaryResult;
+    private record Delimiters(char StartChar, char StopChar);
+
+}

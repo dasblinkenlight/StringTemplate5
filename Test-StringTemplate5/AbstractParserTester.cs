@@ -1,4 +1,5 @@
 using System.Globalization;
+using StringTemplate5;
 using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
 using Xunit.Abstractions;
@@ -7,7 +8,7 @@ namespace Test_StringTemplate5;
 
 public class AbstractParserTester {
 
-    private readonly ITestOutputHelper _output;
+    protected readonly ITestOutputHelper _output;
 
     protected BufferedErrorListener ErrorListener { get; private set; } = new ();
 
@@ -16,9 +17,16 @@ public class AbstractParserTester {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
     }
 
-    protected TemplateRuntimeContext MakeRuntimeContext(string? newLine = null, CultureInfo? culture = null) {
+    internal TemplateRuntimeContext MakeRuntimeContext(
+        string? newLine = null,
+        CultureInfo? culture = null,
+        ITemplateGroup? group = null) {
         var ctrl = new AutoIndentWritingController(newLine ?? Environment.NewLine);
-        return new TemplateRuntimeContext(ctrl, ErrorListener, culture);
+        var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
+        if (group is TemplateGroup templateGroup) {
+            res.TemplateLookup = templateGroup._templates;
+        }
+        return res;
     }
 
     protected string Render(
@@ -30,7 +38,11 @@ public class AbstractParserTester {
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
-            t => TemplateCompiler.Compile(t.template, t.name, ErrorListener, t.paramNames));
+            t => TemplateCompiler.Compile(
+                t.template,
+                t.name,
+                ErrorListener,
+                parameters:t.paramNames.Select((name, index) => new FormalArgument(name, index)).ToArray()));
         using var writer = new StringWriter();
         var res = compiled.Execute(writer, context, []);
         context.TemplateLookup = oldOtherTemplates;

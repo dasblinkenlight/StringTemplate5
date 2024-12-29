@@ -12,12 +12,14 @@ namespace StringTemplate5.Compiler;
 // Text writer, Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
-public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
+internal class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     private readonly ITemplateErrorListener _errorListener;
+
     protected override Expression[] DefaultResult { get; } = [];
 
-    private bool isAfterIndent;
+    private bool _isAfterIndent;
+    private readonly bool _allowNewFrameVariables;
     private Dictionary<string,FormalArgument> _symbolTable = new();
     private const string SubtemplatePrefix = "_sub";
     private const string SubtemplateArgI = "i";
@@ -28,22 +30,37 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     internal static CompiledTemplate Compile(
         TemplateParser.FullTemplateContext template,
         string name,
+        string fullText,
         ITemplateErrorListener errorListener,
-        string[]? parameterNames = null
+        FormalArgument[]? parameters = null
     ) {
-        var visitor = new CodeGenerator(errorListener, parameterNames ?? []);
+        var visitor = new CodeGenerator(errorListener, parameters);
         var expression = visitor.VisitFullTemplate(template).Single();
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
-        var parameters = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
-        return new CompiledTemplate(name, parameters, parameterNames?.Length ?? 0, impl, visitor._subTemplates);
+        var parametersInOrder = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
+        return new CompiledTemplate(
+            name,
+            fullText,
+            parametersInOrder,
+            parameters?.Length ?? 0,
+            impl,
+            visitor._subTemplates);
     }
 
-    private CodeGenerator(ITemplateErrorListener errorListener, string[] parameterNames) {
+    private CodeGenerator(ITemplateErrorListener errorListener, FormalArgument[]? parameters) {
         _errorListener = errorListener;
-        foreach (var name in parameterNames) {
-            AddFrameVariable(name);
+        if (parameters == null) {
+            _allowNewFrameVariables = true;
+            return;
         }
+        foreach (var parameter in parameters) {
+            var nextIndex = _symbolTable.Count;
+            Debug.Assert(nextIndex == parameter.Index);
+            _symbolTable.Add(parameter.Name, parameter);
+        }
+        _allowNewFrameVariables = false;
     }
+
     private static readonly MethodInfo writeMethodInfo = typeof(ITemplateWritingController).
         GetMethod(nameof(ITemplateWritingController.Write), [typeof(TextWriter), typeof(string), typeof(string)])!;
     private static readonly MethodInfo pushIndentMethodInfo = typeof(ITemplateWritingController).
@@ -136,6 +153,14 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         {"reverse", builtinReverseMethodInfo},
     };
 
+    private static readonly Dictionary<string,RenderOption> _supportedOptions = new() {
+        { "anchor", RenderOption.Anchor },
+        { "format", RenderOption.Format },
+        { "null", RenderOption.Null },
+        { "separator", RenderOption.Separator },
+        { "wrap", RenderOption.Wrap }
+    };
+
     private static readonly BlockExpression writeNewlineExpr = Expression.Block(
         Expression.Call(controllerExpr, writeMethodInfo, writerParam, newLineExpr, nullStrExpr),
         Expression.Assign(charsCurrentLineVar, Expression.Negate(newLineLengthExpr)),
@@ -166,7 +191,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         pushIndentMethodInfo,
         Expression.Constant(text)), zeroExpr);
 
-    private Expression ExpressionWriteNewline() => isAfterIndent
+    private Expression ExpressionWriteNewline() => _isAfterIndent
         ? writeNewlineExpr
         : Expression.Condition(
             Expression.MakeBinary(
@@ -203,8 +228,9 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         var blockExpressions = new List<Expression> {
             Expression.Assign(totalCharsVar, zeroExpr)
         };
+        var elements = template.element();
         foreach (var elementContext in template.element()) {
-            var elementExpressions = Visit(elementContext);
+            var elementExpressions = VisitElement(elementContext);
             blockExpressions.AddRange(elementExpressions.Select(BlockEntry));
         }
         blockExpressions.Add(totalCharsVar);
@@ -217,9 +243,10 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (indent != null) {
             res.Add(ExpressionIndent(indent));
         }
-        isAfterIndent = true;
+        var oldIsAfterIndent = _isAfterIndent;
+        _isAfterIndent = true;
         res.AddRange(base.VisitElement(element));
-        isAfterIndent = false;
+        _isAfterIndent = oldIsAfterIndent;
         if (indent != null) {
             res.Add(popIndentationExpr);
         }
@@ -233,7 +260,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         } else if (element.NEWLINE() != null) {
             res.Add(ExpressionWriteNewline());
         } else if (element.expr() != null) {
-            var expression = Visit(element.expr()).Single();
+            var expression = VisitExpr(element.expr()).Single();
             Expression options = nullStrArrayExpr;
             if (element.option() != null && element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
@@ -276,12 +303,12 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         if (formalArgNames?.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
                 var nextIndex = _symbolTable.Count;
-                var formalArgument =  new FormalArgument(argName, nextIndex, null /*TODO: deal with defaults */);
+                var formalArgument =  new FormalArgument(argName, nextIndex /*TODO: deal with defaults */);
                 _symbolTable.Add(argName, formalArgument);
             }
         } else {
             var nextIndex = _symbolTable.Count;
-            _symbolTable.Add(ImplicitArgumentName, new FormalArgument(ImplicitArgumentName, nextIndex, null));
+            _symbolTable.Add(ImplicitArgumentName, new FormalArgument(ImplicitArgumentName, nextIndex));
         }
         var numExplicitParameters = _symbolTable.Count;
         var expression = VisitTemplate(subTemplate.template()).Single();
@@ -290,6 +317,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         // store new subtemplate
         var subtemplate = new CompiledTemplate(
             $"{SubtemplatePrefix}{_subTemplates.Count}",
+            subTemplate.template().GetText(),
             arguments,
             numExplicitParameters,
             impl);
@@ -353,7 +381,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
 
     public override Expression[] VisitOption(TemplateParser.OptionContext optCtx) {
         var optName = optCtx.ID().GetText();
-        var optLookup = TemplateCompiler.TryGetOptionByName(optName, out var opt);
+        var optLookup = _supportedOptions.TryGetValue(optName, out var opt);
         if (!optLookup) {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption, optName, optCtx.ID().Symbol, null, optName);
             return [];
@@ -446,13 +474,19 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         return base.VisitMemberRef(memberRef);
     }
 
-    private int AddFrameVariable(string name, string? defaultValueString = null) {
+    private int AddFrameVariable(string name) {
+        if (!_allowNewFrameVariables) {
+            _errorListener.CompileTimeError(TemplateErrorType.NoSuchAttribute, name, null, null, name);
+        }
         var nextIndex = _symbolTable.Count;
-        _symbolTable.Add(name, new FormalArgument(name, nextIndex, defaultValueString));
+        _symbolTable.Add(name, new FormalArgument(name, nextIndex));
         return nextIndex;
     }
 
     public override Expression[] VisitPrimary(TemplateParser.PrimaryContext primary) {
+        if (primary.subtemplate() != null) {
+            Console.WriteLine("Subtemplate");
+        }
         if (primary.FALSE() != null) {
             return [Expression.Constant(false)];
         }
@@ -467,7 +501,7 @@ public class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
                     $"Parser ensures that quoted string is at least 2 char long; actual length: {textInQuotes.Length}");
                 Debug.Fail("Internal error always throws");
             }
-            return [Expression.Constant(textInQuotes.Substring(1, textInQuotes.Length - 2))];
+            return [Expression.Constant(textInQuotes.Unquote())];
         }
         if (primary.ID() != null) {
             var attrName = primary.ID().GetText();

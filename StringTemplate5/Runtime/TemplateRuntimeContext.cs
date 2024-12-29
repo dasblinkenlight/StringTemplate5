@@ -15,7 +15,7 @@ public sealed class TemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    private readonly ITemplateErrorListener _errorListener;
+    public ITemplateErrorListener ErrorListener { get; }
 
     private TypeRegistry<IAttributeRenderer>? _renderers;
 
@@ -52,7 +52,7 @@ public sealed class TemplateRuntimeContext {
         string? newLine = null
     ) {
         Controller = controller;
-        _errorListener = errorListener;
+        ErrorListener = errorListener;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
     }
@@ -191,7 +191,7 @@ public sealed class TemplateRuntimeContext {
                     WriteIterator(writer, controller, obj, options) :
                     WritePlainObject(writer, controller, obj!, options);
             } catch (IOException ioe) {
-                _errorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
+                ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
             }
 //        }
         return n;
@@ -304,13 +304,13 @@ public sealed class TemplateRuntimeContext {
         // all templates in a rotation group must have the same number of explicit parameters
         var numParams = templates.Where(t => t != null).Select(t => t!.NumExplicitParameters).Distinct().ToArray();
         if (numParams.Length != 1) {
-            _errorListener.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
+            ErrorListener.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
             return [];
         }
         var commonNumArguments = numParams.Single();
         var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
         if (commonNumArguments != enumerators.Length) {
-            _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
+            ErrorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
                 null, commonNumArguments, enumerators.Length);
             return [];
         }
@@ -359,11 +359,11 @@ public sealed class TemplateRuntimeContext {
 
     internal object? GetObjectProperty(object? obj, object? property) {
         if (obj == null) {
-            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
+            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
         }
         if (property == null) {
-            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"{obj.GetType().Name}.null");
+            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"{obj.GetType().Name}.null");
             return null;
         }
         if (!_adaptors.TryGetValue(obj.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
@@ -377,7 +377,7 @@ public sealed class TemplateRuntimeContext {
             var propName = ToString(property);
             return propName != null ? adaptorDelegate(obj, property, propName) : null;
         } catch (TemplateNoSuchPropertyException e) {
-            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
+            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
                 e, $"{obj.GetType().Name}.{property}");
         }
         return null;

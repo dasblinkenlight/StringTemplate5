@@ -13,14 +13,18 @@ using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>
 internal class CompiledTemplate : ITemplate {
 
     public string Name { get; }
-    private readonly FormalArgument[] _parameters;
+    public string Description { get; }
+    public FormalArgument[] Parameters { get; }
     internal int NumExplicitParameters { get; }
     private readonly IDictionary<string,int> _argLookup;
     private readonly List<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
 
+    public static CompiledTemplate Empty { get; } = new CompiledTemplate("#EMPTY#", string.Empty, [], 0, (_,_,_) => 0);
+
     public CompiledTemplate(
         string name,
+        string description,
         FormalArgument[] arguments,
         int numExplicitParameters,
         CompiledTemplateDelegate impl,
@@ -28,28 +32,37 @@ internal class CompiledTemplate : ITemplate {
     ) {
         Debug.Assert(arguments.Length >= numExplicitParameters);
         Name = name;
-        _parameters = arguments;
+        Description = description.RemoveUnnecessarySlashes();
+        Parameters = arguments;
         NumExplicitParameters = numExplicitParameters;
         _argLookup = new SortedList<string,int>(arguments.ToDictionary(a => a.Name, a => a.Index));
         _subTemplates = subTemplates?.ToList() ?? [];
         _impl = impl;
     }
 
-    internal int Execute(TextWriter writer, TemplateRuntimeContext ctx, object?[] arguments, int? iterationCount = null) {
+    internal int Execute(TextWriter writer,
+        TemplateRuntimeContext ctx,
+        object?[] arguments,
+        int? iterationCount = null) {
         if (arguments.Length > NumExplicitParameters) {
-            throw new InvalidOperationException(
-                $"Passing {arguments.Length} arguments to a template with {NumExplicitParameters} parameters");
+            ctx.ErrorListener.RuntimeError(
+                TemplateErrorType.ArgumentCountMismatch, null, arguments.Length, Name, NumExplicitParameters);
+            return 0;
         }
         // prepare locals
-        var locals = new object?[_parameters.Length];
+        var locals = new object?[Parameters.Length];
         // copy arguments into parameter positions
         arguments.CopyTo(locals, 0);
         // provide values for the omitted parameters
         for (var i = arguments.Length ; i != NumExplicitParameters ; i++) {
-            locals[i] = null; // TODO: use the defaults
+            var param = Parameters[i];
+            locals[i] = ctx.GetContextVariable(param.Name) ?? param.DefaultValue;
+            if (locals[i] == null) {
+                // TODO: Evaluate template default
+            }
         }
         for (var i = NumExplicitParameters; i != locals.Length; ++i) {
-            locals[i] = ctx.GetContextVariable(_parameters[i].Name);
+            locals[i] = ctx.GetContextVariable(Parameters[i].Name);
         }
         ctx.PushFrame(this, locals);
         var result = _impl(writer, ctx, iterationCount ?? 0);
