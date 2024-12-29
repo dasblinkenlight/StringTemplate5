@@ -158,6 +158,18 @@ public class TestLexer : AbstractLexerTester {
     }
 
     [Fact]
+    public void TestEscapedSubtemplate() {
+        const string template = @"<{x | \< <x:{y|<y>\}}>}>";
+        const string expected = "[[@0,0:0='<',<LDELIM>,1:0], [@1,1:1='{',<LCURLY>,1:1], [@2,2:2='x',<ID>,1:2], " +
+            "[@3,4:4='|',<PIPE>,1:4], [@4,6:8='< ',<TEXT>,1:6], [@5,9:9='<',<LDELIM>,1:9], [@6,10:10='x',<ID>,1:10], " +
+            "[@7,11:11=':',<COLON>,1:11], [@8,12:12='{',<LCURLY>,1:12], [@9,13:13='y',<ID>,1:13], " +
+            "[@10,14:14='|',<PIPE>,1:14], [@11,15:15='<',<LDELIM>,1:15], [@12,16:16='y',<ID>,1:16], " +
+            "[@13,17:17='>',<RDELIM>,1:17], [@14,18:19='}',<TEXT>,1:18], [@15,20:20='}',<RCURLY>,1:20], " +
+            "[@16,21:21='>',<RDELIM>,1:21], [@17,22:22='}',<RCURLY>,1:22], [@18,23:23='>',<RDELIM>,1:23]]";
+        CheckTokens(template, expected);
+    }
+
+    [Fact]
     public void TestIF() {
         var template = "<if(!name)>works<endif>";
         var expected =
