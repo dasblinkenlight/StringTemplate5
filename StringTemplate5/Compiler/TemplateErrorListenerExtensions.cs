@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Antlr4.Runtime;
 using StringTemplate5.Compiler.ErrorReporting;
 
@@ -25,6 +26,7 @@ internal static class TemplateErrorListenerExtensions {
         params object[] args
     ) => listener.IOError(new GenericTemplateMessage(errorType, cause, args));
 
+    [DoesNotReturn]
     public static void InternalError(this ITemplateErrorListener listener,
         TemplateErrorType errorType,
         Exception? cause,
