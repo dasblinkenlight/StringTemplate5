@@ -8,9 +8,10 @@ namespace Test_StringTemplate5;
 public class AbstractGroupTester : AbstractParserTester {
 
     protected readonly string TmpDir;
+    private static int sequenceNum = 10000;
 
     protected AbstractGroupTester(ITestOutputHelper output) : base(output) {
-        TmpDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"st5-{DateTime.Now.ToFileTime() / 10000}"));
+        TmpDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"st5-{sequenceNum++}-{DateTime.Now.ToFileTime()}"));
     }
 
     protected static void WriteFile(string dir, string fileName, string content) {
@@ -40,7 +41,7 @@ public class AbstractGroupTester : AbstractParserTester {
         _output.WriteLine(writer.ToString());
         _output.WriteLine("--- end ---");
         _output.WriteLine($"Returned: {res}");
-        return writer.ToString() ?? "";
+        return writer.ToString();
     }
 
 }

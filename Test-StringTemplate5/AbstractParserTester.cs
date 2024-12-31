@@ -20,11 +20,15 @@ public class AbstractParserTester {
     internal TemplateRuntimeContext MakeRuntimeContext(
         string? newLine = null,
         CultureInfo? culture = null,
-        ITemplateGroup? group = null) {
-        var ctrl = new AutoIndentWritingController(newLine ?? Environment.NewLine);
+        ITemplateGroup? group = null,
+        bool noIndent = false) {
+        var ctrl = noIndent ?
+            new TemplateRuntimeContext.NoIndentWritingController() :
+            new AutoIndentWritingController(newLine ?? Environment.NewLine);
         var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
         if (group is TemplateGroup templateGroup) {
             res.TemplateLookup = templateGroup._templates;
+            res.DictionaryLookup = templateGroup._dictionaries;
         }
         return res;
     }

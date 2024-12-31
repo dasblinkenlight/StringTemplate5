@@ -21,6 +21,8 @@ public sealed class TemplateRuntimeContext {
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
+    internal Dictionary<string,TemplateDictionary> DictionaryLookup { get; set; } = new ();
+
     private TemplateFrame? _topFrame;
 
     private readonly CultureInfo _culture;
@@ -34,6 +36,7 @@ public sealed class TemplateRuntimeContext {
     private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
         {typeof(IDictionary), MapModelAdaptorDelegate },
+        {typeof(TemplateDictionary), TemplateDictionaryModelAdaptorDelegate },
         {typeof(Aggregate), AggregateModelAdaptorDelegate },
     };
 
@@ -169,31 +172,29 @@ public sealed class TemplateRuntimeContext {
         if (proxyFactory != null) {
             obj = proxyFactory.CreateProxy(frame, obj);
         }
-        if (obj is Template template) {
-            frame = new TemplateFrame(template, frame);
+*/
+        if (obj is CompiledTemplate template) {
             var wrap = options?[(int)RenderOption.Wrap];
             if (wrap != null) {
                 // if we have a wrap string, then inform writer it
                 // might need to wrap
                 try {
-                    Controller.WriteWrap(Writer, wrap);
+                    Controller.WriteWrap(writer, wrap);
                 } catch (IOException ioe) {
-                    _errorListener.IOError(TemplateErrorType.WriteIoError, ioe);
+                    ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
-            n = Execute(tw, frame);
-        } else {
-*/
-            Debug.Assert(obj != null);
-            obj = GetEnumeratorFromEnumerable(obj); // normalize
-            try {
-                n = obj is IEnumerator ?
-                    WriteIterator(writer, controller, obj, options) :
-                    WritePlainObject(writer, controller, obj!, options);
-            } catch (IOException ioe) {
-                ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
-            }
-//        }
+            return template.Execute(writer, this, [], 0);
+        }
+        Debug.Assert(obj != null);
+        obj = GetEnumeratorFromEnumerable(obj); // normalize
+        try {
+            n = obj is IEnumerator ?
+                WriteIterator(writer, controller, obj, options) :
+                WritePlainObject(writer, controller, obj!, options);
+        } catch (IOException ioe) {
+            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
+        }
         return n;
     }
 
@@ -253,13 +254,9 @@ public sealed class TemplateRuntimeContext {
                 val = obj.ToString();
             }
         }
-        int n;
-        if (options != null && options[(int)RenderOption.Wrap] != null) {
-            n = controller.Write(writer, val ?? "", options[(int)RenderOption.Wrap]);
-        } else {
-            n = controller.Write(writer, val ?? "");
-        }
-        return n;
+        return options?[(int)RenderOption.Wrap] != null ?
+            controller.Write(writer, val ?? "", options[(int)RenderOption.Wrap]) :
+            controller.Write(writer, val ?? "");
     }
 
     private static object? GetEnumeratorFromEnumerable(object? obj) => obj switch {
@@ -280,7 +277,7 @@ public sealed class TemplateRuntimeContext {
     }
 
     public void RegisterRenderer(Type attributeType, IAttributeRenderer renderer) {
-        _renderers = _renderers ?? new TypeRegistry<IAttributeRenderer>();
+        _renderers ??= new TypeRegistry<IAttributeRenderer>();
         _renderers[attributeType] = renderer;
     }
 
@@ -292,7 +289,8 @@ public sealed class TemplateRuntimeContext {
         return renderer;
     }
 
-    internal object? GetContextVariable(string name) => _ctxVars.TryGetValue(name, out var local) ? local : null;
+    internal object? GetContextVariable(string name) =>
+        _ctxVars.TryGetValue(name, out var local) ? local : DictionaryLookup.GetValueOrDefault(name);
 
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
@@ -362,23 +360,19 @@ public sealed class TemplateRuntimeContext {
             ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
         }
-        if (property == null) {
-            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"{obj.GetType().Name}.null");
-            return null;
-        }
         if (!_adaptors.TryGetValue(obj.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
             return null;
         }
+        var propName = ToString(property) ?? "null";
         try {
 //            var proxyFactory = self.Group!.GetTypeProxyFactory(obj.GetType());
 //            if (proxyFactory != null) {
 //                obj = proxyFactory.CreateProxy(frame, obj);
 //            }
-            var propName = ToString(property);
-            return propName != null ? adaptorDelegate(obj, property, propName) : null;
+            return adaptorDelegate(obj, property, propName);
         } catch (TemplateNoSuchPropertyException e) {
             ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
-                e, $"{obj.GetType().Name}.{property}");
+                e, $"{obj.GetType().Name}.{propName}");
         }
         return null;
     }
@@ -420,7 +414,7 @@ public sealed class TemplateRuntimeContext {
         _ => true
     };
 
-    internal string? ToString(object value) {
+    internal string? ToString(object? value) {
         switch (value) {
             case null:
                 return null;
@@ -453,6 +447,9 @@ public sealed class TemplateRuntimeContext {
         }
         return value;
     }
+
+    private static object? TemplateDictionaryModelAdaptorDelegate(object obj, object? property, string propertyName) =>
+        obj is not TemplateDictionary dict ? null : dict.GetValueOrDefault(property, propertyName);
 
     private static object? AggregateModelAdaptorDelegate(object obj, object? property, string propertyName) =>
         MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
@@ -752,7 +749,7 @@ public sealed class TemplateRuntimeContext {
         }
     }
 
-    private sealed class NoIndentWritingController : AutoIndentWritingController {
+    internal sealed class NoIndentWritingController : AutoIndentWritingController {
         public NoIndentWritingController() : base(Environment.NewLine) {
         }
         protected override int Indent(TextWriter _) {

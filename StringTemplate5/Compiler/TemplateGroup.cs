@@ -26,7 +26,7 @@ internal class TemplateGroup : ITemplateGroup {
     }
 
     internal readonly Dictionary<string,CompiledTemplate> _templates;
-    private readonly Dictionary<string,TemplateDictionary> _dictionaries;
+    internal readonly Dictionary<string,TemplateDictionary> _dictionaries;
 
     public TemplateGroup(
         Dictionary<string,CompiledTemplate> templates,

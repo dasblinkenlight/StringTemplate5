@@ -60,7 +60,7 @@ keyValuePair
     ;
 
 defaultValuePair
-    :   COLON keyValue
+    :   DEFAULT COLON keyValue
     ;
 
 keyValue
@@ -72,6 +72,7 @@ keyValue
     |   FALSE
     |   LBRACK RBRACK
     |   KEY
+    |   // empty values are allowed
     ;
 
 // Lexer rules

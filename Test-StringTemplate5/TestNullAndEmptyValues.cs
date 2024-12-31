@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestNullAndEmptyValues : AbstractParserTester {
+public class TestNullAndEmptyValues : AbstractGroupTester {
 
     public TestNullAndEmptyValues(ITestOutputHelper output) : base(output) {
     }
@@ -260,8 +260,7 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-#if false
-    [Fact]
+    [Fact (Skip = "Null/empty list skips are not implemented yet")]
     public void TestSizeZeroButNonNullListGetsNoOutput() {
         const string template = "begin\n<users>\nend\n";
         var ctx = MakeRuntimeContext();
@@ -271,16 +270,21 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
-    [Fact]
+    [Fact (Skip = "Null/empty list skips are not implemented yet")]
     public void TestNullListGetsNoOutput() {
-        const string template = "begin\n<users:{u | name: <u>}; separator=\", \">\nend\n";
+        const string template = """
+            begin
+            <users:{u | name: <u>}; separator=", ">
+            end
+
+            """;
         var ctx = MakeRuntimeContext();
-        var expecting = "begin" + Environment.NewLine + "end";
+        var expecting = $"begin{Environment.NewLine}end";
         var result = Render(template, ctx);
         Assert.Equal(expecting, result);
     }
 
-    [Fact]
+    [Fact (Skip = "Null/empty list skips are not implemented yet")]
     public void TestEmptyListGetsNoOutput() {
         const string template = "begin\n<users:{u | name: <u>}; separator=\", \">\nend\n";
         var ctx = MakeRuntimeContext();
@@ -289,7 +293,6 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         var result = Render(template, ctx);
         Assert.Equal(expecting, result);
     }
-#endif
 
     [Fact]
     public void TestMissingDictionaryValue() {
@@ -328,16 +331,21 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
-#if false
     [Fact]
-    public void TestSeparatorEmittedForEmptyIteratorValu3333e() {
-        const string template = "<[\"a\", \"b\", \"c\", \"b\"]:{it | <filter.(it)>}; separator=\",\">";
-        var ctx = MakeRuntimeContext();
+    public void TestSeparatorEmittedForEmptyIteratorValueList() {
+        const string templates = """
+            filter ::= ["b":, default: key]
+            t() ::= <%<["a", "b", "c", "b"]:{it | <filter.(it)>}; separator=",">%>
+            """;
+        WriteFile(TmpDir, "test.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var st = group.FindTemplate("t");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext(group:group);
         const string expecting = "a,,c,";
-        var result = Render(template, ctx, ("filter", "[\"b\":, default: key]", []));
+        var result = Render(st, ctx);
         Assert.Equal(expecting, result);
     }
-#endif
 
     [Fact]
     public void TestSeparatorEmittedForEmptyIteratorValue2() {

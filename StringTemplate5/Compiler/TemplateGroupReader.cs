@@ -175,6 +175,10 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 TemplateErrorType.TemplateRedefinitionAsMap, dictName, dict.Start, null, dictName);
             return DefaultResult;
         }
+        if (dict.dictPairs() == null) {
+            _dictionaries.Add(dictName, TemplateDictionary.Empty);
+            return DefaultResult;
+        }
         var res = new TemplateDictionary();
         var pairs = VisitDictPairs(dict.dictPairs());
         foreach (var kvp in pairs.Kvp) {
@@ -185,10 +189,23 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 case DictionaryValueResult val:
                     res.Add(kvp.Key, val.Value);
                     break;
+                case DictionaryEmptyResult:
+                    res.Add(kvp.Key, null);
+                    break;
             }
         }
         if (pairs.Default != null) {
-            res.DefaultValue = pairs.Default.Value;
+            switch (pairs.Default.Value) {
+                case DictionaryEmptyResult:
+                    res.DefaultValue = null;
+                    break;
+                case DictionaryValueResult valueResult:
+                    res.DefaultValue = valueResult.Value;
+                    break;
+                case DictionaryKeyResult:
+                    res.SetDefaultMappingToKey();
+                    break;
+            }
         }
         _dictionaries.Add(dictName, res);
         return DefaultResult;
@@ -224,11 +241,9 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
             return new DictionaryValueResult(Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2)));
         }
         if (kv.ANON_TEMPLATE() != null) {
-            return new DictionaryValueResult(Compile(kv.ANON_TEMPLATE().GetText()));
+            return new DictionaryValueResult(Compile(kv.ANON_TEMPLATE().GetText().Unquote()));
         }
-        _errorListener.InternalError(TemplateErrorType.InternalError, null,
-            "VisitKeyValue parser does not cover all cases.");
-        throw new InvalidOperationException();
+        return new DictionaryEmptyResult();
     }
 
     protected override ReaderResult DefaultResult { get; } = new NullResult();
@@ -252,6 +267,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
     internal record DictionaryDefaultResult(DictionaryResult Value) : ReaderResult;
     internal record DictionaryResult : ReaderResult;
     private record DictionaryKeyResult : DictionaryResult;
+    private record DictionaryEmptyResult : DictionaryResult;
     private record DictionaryValueResult(object Value) : DictionaryResult;
     private record Delimiters(char StartChar, char StopChar);
 

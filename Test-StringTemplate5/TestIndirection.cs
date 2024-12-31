@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestIndirection : AbstractParserTester {
+public class TestIndirection : AbstractGroupTester {
 
     public TestIndirection(ITestOutputHelper output) : base(output) {
     }
@@ -37,25 +37,23 @@ public class TestIndirection : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-#if false
-    [Fact]
+    [Fact (Skip = "Not implemented")]
     public void TestIndirectCallWithPassThru() {
         // pass-through for dynamic template invocation is not supported by the
         // bytecode representation
-        WriteFile(TmpDir, "t.stg",
-            "t1(x) ::= \"<x>\"\n" +
-            "main(x=\"hello\",t=\"t1\") ::= <<\n" +
-            "<(t)(...)>\n" +
-            ">>");
-        var errors = new ErrorBuffer();
-        var group = _templateFactory.CreateTemplateGroupFile(TmpDir + "/t.stg").WithErrorListener(errors).Build();
-        var ctx = MakeRuntimeContext();
-
+        const string templates = """
+            t1(x) ::= "<x>"
+            main(x="hello",t="t1") ::= <<
+            <(t)(...)>
+            >>")
+            """;
+        WriteFile(TmpDir, "test.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("main");
-        Assert.Equal("t.stg 2:34: mismatched input '...' expecting RPAREN" + newline, errors.ToString());
-        Assert.IsNull(st);
+        Assert.NotNull(st);
+        Assert.Equal(["t.stg 2:34: mismatched input '...' expecting RPAREN"], ErrorListener.Errors);
     }
-#endif
+
     [Fact]
     public void TestIndirectTemplateIncludeViaTemplate() {
         const string template = "<(tname())()>";

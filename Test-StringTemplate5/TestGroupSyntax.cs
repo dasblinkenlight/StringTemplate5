@@ -192,8 +192,7 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-#if false
-    [Fact]
+    [Fact (Skip = "Default values are not implemented yet")]
     public void TestDefaultValueBehaviorEmptyTemplate() {
         const string templates = """
             t(a={}) ::= <<
@@ -209,7 +208,6 @@ public class TestGroupSyntax : AbstractGroupTester {
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
-#endif
 
     [Fact]
     public void TestDefaultValueBehaviorEmptyList() {
@@ -258,31 +256,34 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-#if false
-    [Fact]
+    [Fact (Skip = "Default values are not implemented yet")]
     public void TestNestedDefaultValueTemplateWithEscapes() {
-        var templates =
-            "t(a={x | \\< <x:{y|<y>\\}}>}) ::= \"[<a>]\"" + newline;
+        const string templates = """
+            t(a={x | \< <x:{y|<y>\}}>}) ::= "[<a>]"
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var expected =
-            @"t(a={x | \< <x:{y|<y>\}}>}) ::= <<" + newline +
-            "[<a>]" + newline +
-            ">>" + newline;
+        const string expected = """
+            t(a={x | \< <x:{y|<y>\}}>}) ::= <<
+            [<a>]
+            >>
+
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "Error reporting differences")]
     public void TestMessedUpTemplateDoesntCauseRuntimeError() {
-        const string templates =
-            "main(p) ::= <<\n" +
-            "<f(x=\"abc\")>\n" +
-            ">>\n" +
-            "\n" +
-            "f() ::= <<\n" +
-            "<x>\n" +
-            ">>\n";
+        const string templates = """
+            main(p) ::= <<
+            <f(x="abc")>
+            >>
+
+            f() ::= <<
+            <x>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
         var ctx = MakeRuntimeContext(group:group);
@@ -295,6 +296,5 @@ public class TestGroupSyntax : AbstractGroupTester {
             "context [/main /f] 1:1 attribute x isn't defined"];
         Assert.Equal(expected, ErrorListener.Errors);
     }
-#endif
 
 }

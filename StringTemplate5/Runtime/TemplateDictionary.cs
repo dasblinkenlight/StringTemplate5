@@ -1,48 +1,51 @@
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 
 namespace StringTemplate5.Runtime;
 
 public class TemplateDictionary {
 
-    private readonly Dictionary<string,object> _dictionary = new();
+    private const string DictionaryKeys = "keys";
 
-    private readonly HashSet<string> _mappedToSelf = new();
+    private const string DictionaryValues = "values";
 
-    private object? _defaultValue;
+    public static TemplateDictionary Empty { get; } = new();
 
-    private bool _defaultIsSet;
+    private static readonly object _keyObj = new();
 
-    public ICollection<string> Keys => _dictionary.Keys;
+    private readonly Dictionary<string,object?> _dictionary = new();
 
-    public ICollection<object> Values => _dictionary.Values;
+    public object? DefaultValue { get; set; }
 
-    public object? DefaultValue {
-        get => _defaultValue;
-        set {
-            _defaultValue = value;
-            _defaultIsSet = true;
-        }
+    public IEnumerator<KeyValuePair<string,object?>> GetEnumerator() =>
+        _dictionary.GetEnumerator();
+
+    public void Add(string key, object? value) => _dictionary.Add(key, value);
+
+    public void AddMappingToKey(string key) => _dictionary[key] = _keyObj;
+
+    public void SetDefaultMappingToKey() {
+        DefaultValue = _keyObj;
     }
 
-    public IEnumerator<KeyValuePair<string,object>> GetEnumerator() => _dictionary.GetEnumerator();
-
-    public void Add(string key, object value) => _dictionary.Add(key, value);
-
-    public void AddMappingToKey(string key) => _mappedToSelf.Add(key);
-
-    public bool ContainsKey(string key) => _dictionary.ContainsKey(key);
-
-    public bool TryGetValue(string key, [MaybeNullWhen(false)] out object value) {
-        if (_dictionary.TryGetValue(key, out value)) {
-            return true;
+    public object? GetValueOrDefault(object? property, string propertyName) {
+        object? value;
+        if (property == null) {
+            value = DefaultValue;
+        } else if (property is string propStr && _dictionary.TryGetValue(propStr, out value)) {
+            // value is set by TryGetValue
+        } else if (_dictionary.TryGetValue(propertyName, out value)) {
+            // value is set by TryGetValue
+        } else if (property.Equals(DictionaryKeys)) {
+            value = _dictionary.Keys;
+        } else if (property.Equals(DictionaryValues)) {
+            value = _dictionary.Values;
+        } else {
+            value = DefaultValue;
         }
-        if (_mappedToSelf.Contains(key)) {
-            value = key;
-            return true;
+        if (ReferenceEquals(value, _keyObj)) {
+            value = property;
         }
-        value = _defaultValue;
-        return _defaultIsSet;
+        return value;
     }
 
 }

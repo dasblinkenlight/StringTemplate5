@@ -2,114 +2,137 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestTemplateGroups : AbstractParserTester {
+public class TestTemplateGroups : AbstractGroupTester {
 
     public TestTemplateGroups(ITestOutputHelper output) : base(output) {
     }
 
-#if false
-
     [Fact]
     public void TestPassThru() {
-        const string templates =
-            "a(x,y) ::= \"<b(...)>\"\n" +
-            "b(x,y) ::= \"<x><y>\"\n";
-        var group = _templateFactory.CreateTemplateGroupString(templates).Build();
+        const string templates = """
+            a(x,y) ::= "<b(...)>"
+            b(x,y) ::= "<x><y>"
+            """;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var a = group.FindTemplate("a");
-        a.Add("x", "x");
-        a.Add("y", "y");
+        Assert.NotNull(a);
+        ctx.Add("x", "x");
+        ctx.Add("y", "y");
         const string expected = "xy";
-        var result = a.Render();
+        var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
-
-    [Fact]
+    [Fact (Skip = "Pass-through not implemented yet")]
     public void TestPassThruWithDefaultValue() {
-        const string templates =
-            "a(x,y) ::= \"<b(...)>\"\n" + // should not set y when it sees "no value" from above
-            "b(x,y={99}) ::= \"<x><y>\"\n";
-        var group = _templateFactory.CreateTemplateGroupString(templates).Build();
+        // should not set y when it sees "no value" from above
+        const string templates = """
+            a(x,y) ::= "<b(...)>"
+            b(x,y={99}) ::= "<x><y>"
+            """;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var a = group.FindTemplate("a");
-        a.Add("x", "x");
+        Assert.NotNull(a);
+        ctx.Add("x", "x");
         const string expected = "x99";
-        var result = a.Render();
+        var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "Defaults are not implemented yet")]
     public void TestPassThruWithDefaultValueThatLacksDefinitionAbove() {
-        const string templates =
-            "a(x) ::= \"<b(...)>\"\n" + // should not set y when it sees "no definition" from above
-            "b(x,y={99}) ::= \"<x><y>\"\n";
-        var group = _templateFactory.CreateTemplateGroupString(templates).Build();
+        // should not set y when it sees "no definition" from above
+        const string templates = """
+            a(x) ::= "<b(...)>"
+            b(x,y={99}) ::= "<x><y>"
+            """;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var a = group.FindTemplate("a");
-        a.Add("x", "x");
+        Assert.NotNull(a);
+        ctx.Add("x", "x");
         const string expected = "x99";
-        var result = a.Render();
+        var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "Pass-through is not implemented yet")]
     public void TestPassThruPartialArgs() {
-        const string templates =
-            "a(x,y) ::= \"<b(y={99},...)>\"\n" +
-            "b(x,y) ::= \"<x><y>\"\n";
-        var group = _templateFactory.CreateTemplateGroupString(templates).Build();
+        const string templates = """
+            a(x,y) ::= "<b(y={99},...)>"
+            b(x,y) ::= "<x><y>"
+            """;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var a = group.FindTemplate("a");
-        a.Add("x", "x");
-        a.Add("y", "y");
+        Assert.NotNull(a);
+        ctx.Add("x", "x");
+        ctx.Add("y", "y");
         const string expected= "x99";
-        var result = a.Render();
+        var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "Pass-through is not implemented yet")]
     public void TestPassThruNoMissingArgs() {
-        const string templates =
-            "a(x,y) ::= \"<b(y={99},x={1},...)>\"\n" +
-            "b(x,y) ::= \"<x><y>\"\n";
-        var group = _templateFactory.CreateTemplateGroupString(templates).Build();
+        const string templates = """
+            a(x,y) ::= "<b(y={99},x={1},...)>"
+            b(x,y) ::= "<x><y>"
+            """;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var a = group.FindTemplate("a");
-        a.Add("x", "x");
-        a.Add("y", "y");
+        Assert.NotNull(a);
+        ctx.Add("x", "x");
+        ctx.Add("y", "y");
         const string expected = "199";
-        var result = a.Render();
+        var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestMapWithExprAsTemplateName() {
-        const string templates =
-            "d ::= [\"foo\":\"bold\"]\n" +
-            "test(name) ::= \"<name:(d.foo)()>\"\n" +
-            "bold(x) ::= <<*<x>*>>\n";
+        const string templates = """
+            d ::= ["foo":"bold"]
+            test(name) ::= "<name:(d.foo)()>"
+            bold(x) ::= <<*<x>*>>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
-        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("test");
+        Assert.NotNull(st);
         ctx.Add("name", "Ter");
         ctx.Add("name", "Tom");
         ctx.Add("name", "Sumana");
         const string expected = "*Ter**Tom**Sumana*";
-        var result = Render(template, ctx);
+        var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "extra indentations are not implemented yet")]
     public void TestFalseCondWithFormalArgs() {
         // insert of indent instr was not working; ok now
-        var dir = TmpDir;
-        const string groupFile =
-            "a(scope) ::= <<\n" +
-            "foo\n" +
-            "    <if(scope)>oops<endif>\n" +
-            "bar\n" +
-            ">>\n";
-        WriteFile(dir, "group.stg", groupFile);
-        var group = _templateFactory.CreateTemplateGroupFile(dir + "/group.stg").Build();
+        const string groupFile = """
+            a(scope) ::= <<
+            foo
+                <if(scope)>oops<endif>
+            bar
+            >>
+            """;
+        WriteFile(TmpDir, "group.stg", groupFile);
+        var group = ParseGroup(Path.Combine(TmpDir, "group.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
-        TestContext.WriteLine(st.GetCompiledTemplate().ToString());
-        var expected = $"foo{newline}bar";
-        var result = Render(template, ctx);
+        Assert.NotNull(st);
+        var expected = $"foo{Environment.NewLine}bar";
+        var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
 
@@ -122,97 +145,107 @@ public class TestTemplateGroups : AbstractParserTester {
      * but you had called render() with a no-indent-writer?  now *part* your
      * input is indented!
      */
-    [Fact]
+    [Fact (Skip = "extra indentations are not implemented yet")]
     public void TestEarlyEvalIndent() {
-        const string templates =
-            "t() ::= <<  abc>>\n" +
-            "main() ::= <<\n" +
-            "<t()>\n" +
-            "<(t())>\n" + // early eval ignores indents; mostly for simply strings
-            "  <t()>\n" +
-            "  <(t())>\n" +
-            ">>\n";
-
+        // early eval ignores indents; mostly for simply strings
+        const string templates = """
+            t() ::= <<  abc>>
+            main() ::= <<
+            <t()>
+            <(t())>
+              <t()>
+              <(t())>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
-        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("main");
-        var result = Render(template, ctx);
+        Assert.NotNull(st);
+        var result = Render(st, ctx);
         var expected =
-           $"  abc{newline}" +
-           $"abc{newline}" +
-           $"    abc{newline}" +
+           $"  abc{Environment.NewLine}" +
+           $"abc{Environment.NewLine}" +
+           $"    abc{Environment.NewLine}" +
             "  abc";
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestEarlyEvalNoIndent() {
-        const string templates =
-            "t() ::= <<  abc>>\n" +
-            "main() ::= <<\n" +
-            "<t()>\n" +
-            "<(t())>\n" + // early eval ignores indents; mostly for simply strings
-            "  <t()>\n" +
-            "  <(t())>\n" +
-            ">>\n";
-
+        // early eval ignores indents; mostly for simply strings
+        const string templates = """
+            t() ::= <<  abc>>
+            main() ::= <<
+            <t()>
+            <(t())>
+              <t()>
+              <(t())>
+            >>
+            """;
         WriteFile(TmpDir, "t.stg", templates);
-        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group, noIndent:true);
         var st = group.FindTemplate("main");
-        var sw = new StringWriter();
-        var w = new NoIndentWriter(sw);
-        st.Write(w);
-        var result = sw.ToString();
+        Assert.NotNull(st);
+        var result = Render(st, ctx);
         var expected =
-            $"abc{newline}" +
-            $"abc{newline}" +
-            $"abc{newline}" +
+            $"abc{Environment.NewLine}" +
+            $"abc{Environment.NewLine}" +
+            $"abc{Environment.NewLine}" +
             "abc";
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestReUseOfRestResult() {
-        var templates =
-                "a(names) ::= \"<b(rest(names))>\"" + Environment.NewLine +
-                "b(x) ::= \"<x>, <x>\"" + Environment.NewLine
-            ;
+        const string templates = """
+            a(names) ::= "<b(rest(names))>"
+            b(x) ::= "<x>, <x>"
+            """;
         WriteFile(TmpDir, "t.stg", templates);
-        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
-        var e = group.FindTemplate("a");
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group, noIndent:true);
+        var st = group.FindTemplate("a");
+        Assert.NotNull(st);
         List<string> names = [
             "Ter",
             "Tom"
         ];
         ctx.Add("names", names);
+        var result = Render(st, ctx);
         const string expected = "Tom, Tom";
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestReUseOfRestPrimitiveArrayResult() {
-        var templates =
-                "a(names) ::= \"<b(rest(names))>\"" + Environment.NewLine +
-                "b(x) ::= \"<x>, <x>\"" + Environment.NewLine
-            ;
+        var templates = """
+            a(names) ::= "<b(rest(names))>"
+            b(x) ::= "<x>, <x>"
+            """;
         WriteFile(TmpDir, "t.stg", templates);
-        var group = _templateFactory.CreateTemplateGroupFile(TmpDir + "/" + "t.stg").Build();
-        var e = group.FindTemplate("a");
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group, noIndent:true);
+        var st = group.FindTemplate("a");
+        Assert.NotNull(st);
         ctx.Add("names", new[] { 0, 1 });
+        var result = Render(st, ctx);
         const string expected = "1, 1";
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestReUseOfCat() {
-        var templates =
-                "a(mine,yours) ::= \"<b([mine,yours])>\"" + Environment.NewLine +
-                "b(x) ::= \"<x>, <x>\"" + Environment.NewLine
-            ;
-        var ctx = MakeRuntimeContext();
+        var templates = """
+            a(mine,yours) ::= "<b([mine,yours])>"
+            b(x) ::= "<x>, <x>"
+            """;
         WriteFile(TmpDir, "t.stg", templates);
-        var group = _templateFactory.CreateTemplateGroupFile(Path.Combine(TmpDir, "t.stg")).Build();
-        var e = group.FindTemplate("a");
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group, noIndent:true);
+        var st = group.FindTemplate("a");
+        Assert.NotNull(st);
         List<string> mine = [
             "Ter",
             "Tom"
@@ -221,10 +254,8 @@ public class TestTemplateGroups : AbstractParserTester {
         List<string> yours = ["Foo"];
         ctx.Add("yours", yours);
         const string expected = "TerTomFoo, TerTomFoo";
-        var result = Render(template, ctx);
+        var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
-
-#endif
 
 }
