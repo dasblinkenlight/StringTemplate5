@@ -14,11 +14,9 @@ namespace StringTemplate5.Compiler;
 // Text writer, Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
-internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
+internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.CodeGenResult> {
 
     private readonly ITemplateErrorListener _errorListener;
-
-    protected override Expression[] DefaultResult { get; } = [];
 
     private bool _isAfterIndent;
     private readonly bool _allowNewFrameVariables;
@@ -55,16 +53,16 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
         return Compile(parser.fullTemplate(), name, template, errorListener, parameters);
     }
 
-    internal static CompiledTemplate Compile(
+    private static CompiledTemplate Compile(
         TemplateParser.FullTemplateContext template,
         string name,
         string fullText,
         ITemplateErrorListener errorListener,
-        FormalArgument[]? parameters = null
+        FormalArgument[]? parameters
     ) {
         var visitor = new TemplateCompiler(errorListener, parameters);
-        var expression = visitor.VisitFullTemplate(template).Single();
-        var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
+        var expression = visitor.VisitFullTemplate(template);
+        var impl = Expression.Lambda<CompiledTemplateDelegate>(expression.Block, lambdaParams).Compile();
         var parametersInOrder = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
         return new CompiledTemplate(
             name,
@@ -248,24 +246,23 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
     private static Expression ExpressionWriteObject(Expression objExpr, Expression options) =>
         Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, options);
 
-    public override Expression[] VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) {
+    public override TemplateGenResult VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) {
         return VisitTemplate(templateAndEof.template());
     }
 
-    public override Expression[] VisitTemplate(TemplateParser.TemplateContext template) {
+    public override TemplateGenResult VisitTemplate(TemplateParser.TemplateContext template) {
         var blockExpressions = new List<Expression> {
             Expression.Assign(totalCharsVar, zeroExpr)
         };
-        var elements = template.element();
         foreach (var elementContext in template.element()) {
             var elementExpressions = VisitElement(elementContext);
-            blockExpressions.AddRange(elementExpressions.Select(BlockEntry));
+            blockExpressions.AddRange(elementExpressions.Exprs.Select(BlockEntry));
         }
         blockExpressions.Add(totalCharsVar);
-        return [Expression.Block(blockLocals, blockExpressions)];
+        return new TemplateGenResult(Expression.Block(blockLocals, blockExpressions));
     }
 
-    public override Expression[] VisitElement(TemplateParser.ElementContext element) {
+    public override ElementResult VisitElement(TemplateParser.ElementContext element) {
         var res = new List<Expression>();
         var indent = element.elemIndent?.Text;
         if (indent != null) {
@@ -273,57 +270,54 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
         }
         var oldIsAfterIndent = _isAfterIndent;
         _isAfterIndent = true;
-        res.AddRange(base.VisitElement(element));
+        switch (base.VisitElement(element)) {
+            case SingleElementResult singleElementResult:
+                res.Add(singleElementResult.Expr);
+                break;
+            case RegionResult regionResult:
+                // TODO: Implement this
+                break;
+        }
         _isAfterIndent = oldIsAfterIndent;
         if (indent != null) {
             res.Add(popIndentationExpr);
         }
-        return res.ToArray();
+        return new ElementResult(res.ToArray());
     }
 
-    public override Expression[] VisitSingleElement(TemplateParser.SingleElementContext element) {
-        var res = new List<Expression>();
+    public override SingleElementResult VisitSingleElement(TemplateParser.SingleElementContext element) {
+        Expression res;
         if (element.TEXT() != null) {
-            res.Add(ExpressionWriteString(element.TEXT().GetText()));
+            res = ExpressionWriteString(element.TEXT().GetText());
         } else if (element.NEWLINE() != null) {
-            res.Add(ExpressionWriteNewline());
+            res = ExpressionWriteNewline();
         } else if (element.expr() != null) {
-            var expression = VisitExpr(element.expr()).Single();
+            var expression = VisitExpr(element.expr()).Expr;
             Expression options = nullStrArrayExpr;
             if (element.option() != null && element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
-                var optionExps = element.option().Select(VisitOption).ToArray();
-                foreach (var optExpr in optionExps.Where(o => o.Length != 0)) {
-                    if (optExpr.Length != 2) {
-                        _errorListener.InternalError(
-                            TemplateErrorType.InternalError, null,
-                            $"Option visitor must return two expressions; got {optExpr.Length}");
-                        Debug.Fail("Internal error always throws");
-                    }
-                    if (optExpr[0] is ConstantExpression indexExpr && indexExpr.Type == typeof(RenderOption)) {
-                        initializers[(int)indexExpr.Value!] = ExpressionToString(optExpr[1]);
-                    } else {
-                        _errorListener.InternalError(
-                            TemplateErrorType.InternalError, null,
-                            $"First expression returned from opt must be a {nameof(RenderOption)} constant");
-                        Debug.Fail("Internal error always throws");
-                    }
+                foreach (var optExpr in element.option().Select(VisitOption).OfType<OptionResult>()) {
+                    initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
                 }
                 options = Expression.NewArrayInit(typeof(string), initializers);
             }
-            res.Add(ExpressionWriteObject(expression, options));
+            res = ExpressionWriteObject(expression, options);
+        } else {
+            _errorListener.InternalError(TemplateErrorType.InternalError, null,
+                "VisitSingleElement does not cover all cases");
+            throw new InvalidOperationException();
         }
-        return res.ToArray();
+        return new SingleElementResult(res);
     }
 
-    public override Expression[] VisitRegionOptIndent(TemplateParser.RegionOptIndentContext indentedRegion) =>
+    public override RegionResult VisitRegionOptIndent(TemplateParser.RegionOptIndentContext indentedRegion) =>
         VisitRegion(indentedRegion.region());
 
-    public override Expression[] VisitRegion(TemplateParser.RegionContext context) {
-        return base.VisitRegion(context);
+    public override RegionResult VisitRegion(TemplateParser.RegionContext context) {
+        return new RegionResult(); // TODO: Implement this
     }
 
-    public override Expression[] VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
+    public override SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
         // preserve outer state
         var currentSymTable = _symbolTable;
         _symbolTable = new ();
@@ -339,7 +333,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
             _symbolTable.Add(ImplicitArgumentName, new FormalArgument(ImplicitArgumentName, nextIndex));
         }
         var numExplicitParameters = _symbolTable.Count;
-        var expression = VisitTemplate(subTemplate.template()).Single();
+        var expression = VisitTemplate(subTemplate.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         var arguments = _symbolTable.Values.OrderBy(a => a.Index).ToArray();
         // store new subtemplate
@@ -352,88 +346,79 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
         _subTemplates.Add(subtemplate);
         // restore outer state
         _symbolTable = currentSymTable;
-        return [Expression.Constant(subtemplate)];
+        return new SubtemplateResult(subtemplate);
     }
 
-    public override Expression[] VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
+    public override SingleElementResult VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
         VisitIfstat(indentedIfStat.ifstat());
 
-    public override Expression[] VisitIfstat(TemplateParser.IfstatContext ifStat) {
+    public override SingleElementResult VisitIfstat(TemplateParser.IfstatContext ifStat) {
         // build if-then-else chain starting from the back
         Expression elseExpr = zeroExpr;
         if (ifStat.elsestat() != null) {
-            elseExpr = VisitElsestat(ifStat.elsestat()).Single();
+            elseExpr = VisitElsestat(ifStat.elsestat()).Expr;
         }
         if (ifStat.elseifstat() != null) {
             foreach (var elseIf in ifStat.elseifstat().Reverse()) {
                 var elseIfExprs = VisitElseifstat(elseIf);
-                if (elseIfExprs.Length != 2) {
-                    throw new InvalidOperationException(
-                        $"elseif is expected to return 2 elements; got {elseIfExprs.Length}");
-                }
-                elseExpr = Expression.Condition(elseIfExprs[0], elseIfExprs[1], elseExpr);
+                elseExpr = Expression.Condition(elseIfExprs.Condition, elseIfExprs.ElseIf, elseExpr);
             }
         }
-        var conditionExpr = VisitConditional(ifStat.conditional()).Single();
-        var ifTrueBranch = VisitTemplate(ifStat.template()).Single();
-        return [Expression.Condition(conditionExpr, ifTrueBranch, elseExpr)];
+        var conditionExpr = VisitConditional(ifStat.conditional()).Expr;
+        var ifTrueBranch = VisitTemplate(ifStat.template()).Block;
+        return new SingleElementResult(Expression.Condition(conditionExpr, ifTrueBranch, elseExpr));
     }
 
-    public override Expression[] VisitElseifstat(TemplateParser.ElseifstatContext elseIf) {
-        return [
-            VisitConditional(elseIf.conditional()).Single(),
-            VisitTemplate(elseIf.template()).Single()
-        ];
-    }
+    public override ElseIfResult VisitElseifstat(TemplateParser.ElseifstatContext elseIf) =>
+        new (VisitConditional(elseIf.conditional()).Expr, VisitTemplate(elseIf.template()).Block);
 
-    public override Expression[] VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
-        VisitTemplate(elseStat.template());
+    public override SingleElementResult VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
+        new (VisitTemplate(elseStat.template()).Block);
 
-    public override Expression[] VisitConditional(TemplateParser.ConditionalContext cond) {
+    public override ConditionalResult VisitConditional(TemplateParser.ConditionalContext cond) {
         if (cond.memberExpr() != null) {
-            var condExpr = VisitMemberExpr(cond.memberExpr()).Single();
-            return [ExpressionCheckTrue(condExpr)];
+            var condExpr = VisitMemberExpr(cond.memberExpr()).Expr;
+            return new ConditionalResult(ExpressionCheckTrue(condExpr));
         }
         if (cond.BANG() != null) {
-            var operandExpr = VisitConditional(cond.op).Single();
+            var operandExpr = VisitConditional(cond.op).Expr;
             var invertedExpr = Expression.Not(operandExpr);
-            return [ExpressionCheckTrue(invertedExpr)];
+            return new ConditionalResult(ExpressionCheckTrue(invertedExpr));
         }
-        var lhsExpr = ExpressionCheckTrue(VisitConditional(cond.lhs).Single());
-        var rhsExpr = ExpressionCheckTrue(VisitConditional(cond.rhs).Single());
+        var lhsExpr = ExpressionCheckTrue(VisitConditional(cond.lhs).Expr);
+        var rhsExpr = ExpressionCheckTrue(VisitConditional(cond.rhs).Expr);
         var res = cond.AND() != null ?
             Expression.AndAlso(lhsExpr, rhsExpr) :
             Expression.OrElse(lhsExpr, rhsExpr);
-        return [res];
+        return new ConditionalResult(res);
     }
 
-    public override Expression[] VisitOption(TemplateParser.OptionContext optCtx) {
+    public override CodeGenResult VisitOption(TemplateParser.OptionContext optCtx) {
         var optName = optCtx.ID().GetText();
         var optLookup = _supportedOptions.TryGetValue(optName, out var opt);
         if (!optLookup) {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption, optName, optCtx.ID().Symbol, null, optName);
-            return [];
+            return DefaultResult;
         }
         Expression optValue = nullStrExpr;
         if (optCtx.mapExpr() != null) {
-            optValue = VisitMapExpr(optCtx.mapExpr()).Single();
+            optValue = VisitMapExpr(optCtx.mapExpr()).Expr;
         }
-        return [Expression.Constant(opt, typeof(RenderOption)), optValue];
+        return new OptionResult(opt, optValue);
     }
 
-    public override Expression[] VisitMapExpr(TemplateParser.MapExprContext mapExpr) {
-        var memberExprs = VisitMemberExpr(mapExpr.memberExpr());
+    public override ExpressionResult VisitMapExpr(TemplateParser.MapExprContext mapExpr) {
+        var memberExpr = VisitMemberExpr(mapExpr.memberExpr());
         if (mapExpr.COLON() == null) {
-            return memberExprs;
+            return memberExpr;
         }
         var templateRefs = Expression.NewArrayInit(
-            typeof(CompiledTemplate),
-            VisitMapTemplateRef(mapExpr.mapTemplateRef()));
-        var templateArgs = Expression.NewArrayInit(typeof(object), memberExprs);
-        return [Expression.Call(contextParam, applyTemplateMethodInfo, templateArgs, templateRefs)];
+            typeof(CompiledTemplate), VisitMapTemplateRef(mapExpr.mapTemplateRef()).Expr);
+        var templateArgs = Expression.NewArrayInit(typeof(object), memberExpr.Expr);
+        return new ExpressionResult(Expression.Call(contextParam, applyTemplateMethodInfo, templateArgs, templateRefs));
     }
 
-    public override Expression[] VisitExpr(TemplateParser.ExprContext expr) {
+    public override ExpressionResult VisitExpr(TemplateParser.ExprContext expr) {
         var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
         if (expr.COLON().Length == 0) {
             if (memberExprs.Count != 1) {
@@ -445,61 +430,67 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
             return memberExprs.Single();
         }
         var templateRefGroup = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
-        var argArray = Expression.NewArrayInit(typeof(object), memberExprs.SelectMany(a => a));
+        var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Expr));
         Expression res;
         var i = 0;
         do {
-            var templateRefs = Expression.NewArrayInit(typeof(CompiledTemplate), templateRefGroup[i++]);
+            var templateRefs = Expression.NewArrayInit(
+                typeof(CompiledTemplate), templateRefGroup[i++].Refs.Select(r => r.Expr));
             res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs);
             argArray = Expression.NewArrayInit(typeof(object), res);
         } while (i != templateRefGroup.Length);
-        return [res];
+        return new ExpressionResult(res);
     }
 
-    public override Expression[] VisitMapTemplateRefList(TemplateParser.MapTemplateRefListContext templateRefList) =>
-        templateRefList.mapTemplateRef().SelectMany(VisitMapTemplateRef).ToArray();
+    public override MapTemplateRefListResult VisitMapTemplateRefList(TemplateParser.MapTemplateRefListContext templateRefList) =>
+        new (templateRefList.mapTemplateRef().Select(VisitMapTemplateRef).ToArray());
 
-    public override Expression[] VisitMapTemplateRef(TemplateParser.MapTemplateRefContext templateRef) {
+    public override MapTemplateRefResult VisitMapTemplateRef(TemplateParser.MapTemplateRefContext templateRef) {
         if (templateRef.invoke() != null) {
-            var inv = VisitInvoke(templateRef.invoke());
-            if (inv.Length == 1) {
-                // Built-in function
-                return inv;
-            }
-            if (inv.Length != 2) {
-                _errorListener.InternalError(
-                    TemplateErrorType.InternalError, null,
-                    $"Invocation expression visitor must return 2 items; returned: {inv.Length}");
-                Debug.Fail("Internal error always throws");
-            }
-            return [Expression.Call(contextParam, getTemplateMethodInfo, inv[0])];
+            var invoke = VisitInvoke(templateRef.invoke());
+            // TODO: Decide what to do with these arguments
+            //var argArray = Expression.NewArrayInit(typeof(object), ToArgEvalExpressions(invoke.Args));
+            return new MapTemplateRefResult(
+                Expression.Call(contextParam, getTemplateMethodInfo, Expression.Constant(invoke.Name)));
+        }
+        if (templateRef.subtemplate() != null) {
+            return new MapTemplateRefResult(
+                Expression.Constant(VisitSubtemplate(templateRef.subtemplate()).Template));
         }
         if (templateRef.expr() != null) {
-            var templateNameExpr = VisitExpr(templateRef.expr()).Single();
-            return [Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr)];
+            var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
+            return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr));
         }
-        return base.VisitMapTemplateRef(templateRef);
+        _errorListener.InternalError(
+            TemplateErrorType.InternalError, null, "MapTemplateRefResult does not cover all cases");
+        Debug.Fail("Internal error always throws");
+        throw new InvalidOperationException();
     }
 
-    /// <returns>Single Expression that produces an object</returns>
-    public override Expression[] VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
-        var tmp = VisitPrimary(memberExpr.primary()).ToArray();
-        var baseExpr = tmp.Single();
+    public override ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
+        var baseExpr = VisitPrimary(memberExpr.primary()).Expr;
         foreach (var memberRef in memberExpr.memberRef()) {
-            var refExpr = VisitMemberRef(memberRef).Single();
+            var refExpr = VisitMemberRef(memberRef) switch {
+                IndirectMemberRefResult indirectMemberRef => indirectMemberRef.MemberExpr,
+                DirectMemberRefResult directMemberRef => Expression.Constant(directMemberRef.Name),
+                _ => throw new InvalidOperationException()
+            };
             baseExpr = Expression.Call(contextParam, getObjectPropertyMethodInfo, baseExpr, refExpr);
         }
-        return [baseExpr];
+        return new ExpressionResult(baseExpr);
     }
 
-    public override Expression[] VisitMemberRef(TemplateParser.MemberRefContext memberRef) {
+    public override MemberRefResult VisitMemberRef(TemplateParser.MemberRefContext memberRef) {
         if (memberRef.ID() != null) {
-            return [Expression.Constant(memberRef.ID().GetText())];
+            return new DirectMemberRefResult(memberRef.ID().GetText());
         }
         if (memberRef.expr() != null) {
-            return VisitExpr(memberRef.expr());
+            return new IndirectMemberRefResult(VisitExpr(memberRef.expr()).Expr);
         }
-        return base.VisitMemberRef(memberRef);
+        _errorListener.InternalError(
+            TemplateErrorType.InternalError, null, "MemberRefResult does not cover all cases");
+        Debug.Fail("Internal error always throws");
+        throw new InvalidOperationException();
     }
 
     private int AddFrameVariable(string name) {
@@ -511,15 +502,15 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
         return nextIndex;
     }
 
-    public override Expression[] VisitPrimary(TemplateParser.PrimaryContext primary) {
+    public override ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
         if (primary.subtemplate() != null) {
             Console.WriteLine("Subtemplate");
         }
         if (primary.FALSE() != null) {
-            return [Expression.Constant(false)];
+            return new ConstResult(Expression.Constant(false));
         }
         if (primary.TRUE() != null) {
-            return [Expression.Constant(true)];
+            return new ConstResult(Expression.Constant(true));
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
@@ -529,53 +520,57 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
                     $"Parser ensures that quoted string is at least 2 char long; actual length: {textInQuotes.Length}");
                 Debug.Fail("Internal error always throws");
             }
-            return [Expression.Constant(textInQuotes.Unquote())];
+            return new ConstResult(Expression.Constant(textInQuotes.Unquote()));
         }
         if (primary.ID() != null) {
             var attrName = primary.ID().GetText();
-            return [attrName switch  {
+            var res = attrName switch  {
                 _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
                 SubtemplateArgI0 => iterationCountExpr,
                 SubtemplateArgI => iterationCountPlusOneExpr,
                 _ =>  ExpressionGetFrameAttribute(AddFrameVariable(attrName))
-            }];
+            };
+            return new AttributeRefResult(res);
         }
         if (primary.invoke() != null) {
-            var inv = VisitInvoke(primary.invoke());
-            if (inv.Length == 1) {
-                // Built-in function
-                return inv;
+            var invoke = VisitInvoke(primary.invoke());
+            var args = ToArgEvalExpressions(invoke.Args);
+            Expression expr;
+            if (_builtInFunctions.TryGetValue(invoke.Name, out var builtin)) {
+                expr = Expression.Call(builtin, args);
+            } else {
+                var argArray = Expression.NewArrayInit(typeof(object), args);
+                expr = Expression.Call(
+                    contextParam,
+                    runTemplateByNameMethodInfo,
+                    Expression.Constant(invoke.Name),
+                    argArray,
+                    iterationCountParam);
             }
-            if (inv.Length == 2) {
-                return [Expression.Call(contextParam, runTemplateByNameMethodInfo, inv[0], inv[1], iterationCountParam)];
-            }
-            _errorListener.InternalError(
-                TemplateErrorType.InternalError, null,
-                $"Invocation visitor must return 2 expressions; actual: {inv.Length}");
-            Debug.Fail("Internal error always throws");
+            return new ExpressionResult(expr);
         }
         if (primary.conditional() != null) {
             return VisitConditional(primary.conditional());
         }
         if (primary.subtemplate() != null) {
-            var sub = VisitSubtemplate(primary.subtemplate()).Single();
-            return [Expression.Call(contextParam, runTemplateMethodInfo, sub, emptyObjArrayExpr, iterationCountParam)];
+            return new ExpressionResult(ToSubtemplateInvocation(VisitSubtemplate(primary.subtemplate()).Template));
         }
         if (primary.expr() != null) {
             // indirect reference
-            var indirect = VisitExpr(primary.expr()).Single();
+            var indirect = VisitExpr(primary.expr()).Expr;
             if (primary.hasArgs == null) {
-                return [ExpressionToString(indirect)];
+                return new ExpressionResult(ExpressionToString(indirect));
             }
             Expression args = primary.argExprList() != null ?
-                Expression.NewArrayInit(typeof(object), VisitArgExprList(primary.argExprList())):
+                Expression.NewArrayInit(typeof(object), VisitArgExprList(primary.argExprList()).Exprs):
                 emptyObjArrayExpr;
-            return [Expression.Call(
-                contextParam,
-                runTemplateByNameMethodInfo,
-                ExpressionToString(indirect),
-                args,
-                iterationCountParam)];
+            return new ExpressionResult(
+                Expression.Call(
+                    contextParam,
+                    runTemplateByNameMethodInfo,
+                    ExpressionToString(indirect),
+                    args,
+                    iterationCountParam));
         }
         if (primary.list() != null) {
             return VisitList(primary.list());
@@ -584,38 +579,38 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
             TemplateErrorType.InternalError, null,
             "Primary expression visitor detected an unexpected case.");
         Debug.Fail("Internal error always throws");
-        return [];
+        throw new InvalidOperationException();
     }
 
-    public override Expression[] VisitInvoke(TemplateParser.InvokeContext invoke) {
-        var name = invoke.ID().GetText();
-        var argExprs = VisitArgs(invoke.args());
-        if (_builtInFunctions.TryGetValue(name, out var builtin)) {
-            return [Expression.Call(builtin, argExprs)];
+    public override InvokeResult VisitInvoke(TemplateParser.InvokeContext invoke) =>
+        new (invoke.ID().GetText(), VisitArgs(invoke.args()));
+
+    public override ArgsResult VisitArgs(TemplateParser.ArgsContext args) {
+        if (args.argExprList() != null) {
+            return VisitArgExprList(args.argExprList());
         }
-        var argArray = Expression.NewArrayInit(typeof(object), argExprs);
-        return [Expression.Constant(name), argArray];
+        if (args.namedArgList() != null) {
+            return new NamedArgsResult(VisitNamedArgList(args.namedArgList()).NamedArgs, args.ELLIPSIS() != null);
+        }
+        if (args.ELLIPSIS() != null) {
+            return new PassThroughArgsResult();
+        }
+        return new EmptyArgsResult();
     }
 
-    public override Expression[] VisitArgs(TemplateParser.ArgsContext context) {
-        return base.VisitArgs(context);
-    }
+    public override ArgListResult VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
+        new (argList.mapExpr().Select(e => VisitMapExpr(e).Expr).ToArray());
 
-    public override Expression[] VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
-        argList.mapExpr().SelectMany(VisitMapExpr).ToArray();
+    public override NamedArgListResult VisitNamedArgList(TemplateParser.NamedArgListContext argList) =>
+        new (argList.namedArg().Select(VisitNamedArg).ToArray());
 
-    public override Expression[] VisitNamedArgList(TemplateParser.NamedArgListContext context) {
-        return base.VisitNamedArgList(context);
-    }
+    public override NamedArgResult VisitNamedArg(TemplateParser.NamedArgContext namedArg) =>
+        new (namedArg.ID().GetText(), VisitMapExpr(namedArg.mapExpr()).Expr);
 
-    public override Expression[] VisitNamedArg(TemplateParser.NamedArgContext context) {
-        return base.VisitNamedArg(context);
-    }
-
-    public override Expression[] VisitList(TemplateParser.ListContext listCtx) {
-        var exprs = listCtx.mapExpr().SelectMany(VisitMapExpr).ToArray();
+    public override ListExpressionResult VisitList(TemplateParser.ListContext listCtx) {
+        var exprs = listCtx.mapExpr().Select(e => VisitMapExpr(e).Expr).ToArray();
         if (exprs.Length == 0) {
-            return [emptyObjArrayExpr];
+            return new ListExpressionResult(emptyObjArrayExpr);
         }
         var retVar = Expression.Variable(typeof(List<object>), "ret");
         var blockExprs = new List<Expression>() {
@@ -624,7 +619,48 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
         };
         blockExprs.AddRange(exprs.Select(e => Expression.Call(addToListMethodInfo, retVar, e)));
         blockExprs.Add(retVar);
-        return [Expression.Block([retVar], blockExprs)];
+        return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
+    private static Expression[] ToArgEvalExpressions(ArgsResult args) => args switch {
+        EmptyArgsResult _ => [],
+        PassThroughArgsResult _ => [],
+        ArgListResult argList => argList.Exprs,
+        NamedArgsResult namedArgs => namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
+        _ => throw new InvalidOperationException()
+    };
+
+    private Expression ToSubtemplateInvocation(CompiledTemplate template) =>
+        Expression.Call(contextParam, runTemplateMethodInfo, Expression.Constant(template),
+            emptyObjArrayExpr, iterationCountParam);
+
+    protected override CodeGenResult DefaultResult { get; } = new NullResult();
+
+    internal record CodeGenResult;
+    private record NullResult : CodeGenResult;
+    internal record TemplateGenResult(BlockExpression Block) : CodeGenResult;
+    internal record ElementResult(Expression[] Exprs) : CodeGenResult;
+    internal record SingleElementResult(Expression Expr) : CodeGenResult;
+    internal record RegionResult : CodeGenResult;
+    internal record SubtemplateResult(CompiledTemplate Template) : CodeGenResult;
+    internal record ElseIfResult(Expression Condition, Expression ElseIf) : CodeGenResult;
+    private record OptionResult(RenderOption Option, Expression Expr) : CodeGenResult;
+    internal record ExpressionResult(Expression Expr) : CodeGenResult;
+    private record ConstResult(ConstantExpression Const) : ExpressionResult(Const);
+    internal record ConditionalResult(Expression Expr) : ExpressionResult(Expr);
+    internal record ListExpressionResult(Expression Expr) : ExpressionResult(Expr);
+    private record AttributeRefResult(Expression Expr) : ExpressionResult(Expr);
+    internal record InvokeResult(string Name, ArgsResult Args) : CodeGenResult;
+    internal record ArgsResult : CodeGenResult;
+    private record EmptyArgsResult : ArgsResult;
+    private record PassThroughArgsResult : ArgsResult;
+    internal record ArgListResult(Expression[] Exprs) : ArgsResult;
+    private record NamedArgsResult(NamedArgResult[] NamedArgs, bool HasPassThrough) : ArgsResult;
+    internal record NamedArgListResult(NamedArgResult[] NamedArgs) : CodeGenResult;
+    internal record NamedArgResult(string Name, Expression Expr) : CodeGenResult;
+    internal record MapTemplateRefResult(Expression Expr) : ExpressionResult(Expr);
+    internal record MapTemplateRefListResult(MapTemplateRefResult[] Refs) : CodeGenResult;
+    internal record MemberRefResult : CodeGenResult;
+    private record DirectMemberRefResult(string Name) : MemberRefResult;
+    private record IndirectMemberRefResult(Expression MemberExpr) : MemberRefResult;
 }
