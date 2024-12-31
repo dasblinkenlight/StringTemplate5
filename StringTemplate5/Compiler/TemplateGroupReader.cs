@@ -98,7 +98,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 // this is a definition of a template
                 var args = templateDef.formalArgs() != null ? VisitFormalArgs(templateDef.formalArgs()).Arguments : [];
                 var fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
-                var compiledTemplate = CodeGenerator.Compile(
+                var compiledTemplate = TemplateCompiler.Compile(
                     templateContent,
                     fullyQualifiedTemplateName,
                     _errorListener,
@@ -110,7 +110,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 // this is a definition of a region
                 var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
                 var templateName = MangledRegionName(regionSurroundingTemplateName, name);
-                var compiledTemplate = CodeGenerator.Compile(
+                var compiledTemplate = TemplateCompiler.Compile(
                     templateContent,
                     templateName,
                     _errorListener,
@@ -262,7 +262,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
     protected override ReaderResult DefaultResult { get; } = new NullResult();
 
     private CompiledTemplate Compile(string template) =>
-        CodeGenerator.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
+        TemplateCompiler.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
 
     private static string MangledRegionName(string enclosingTemplateName, string name) {
         var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;

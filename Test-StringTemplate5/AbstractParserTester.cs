@@ -38,11 +38,11 @@ public class AbstractParserTester {
         TemplateRuntimeContext context,
         params (string name, string template, string[] paramNames)[] other
     ) {
-        var compiled = CodeGenerator.Compile(template, "<anonymous>", ErrorListener);
+        var compiled = TemplateCompiler.Compile(template, "<anonymous>", ErrorListener);
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
-            t => CodeGenerator.Compile(
+            t => TemplateCompiler.Compile(
                 t.template,
                 t.name,
                 ErrorListener,

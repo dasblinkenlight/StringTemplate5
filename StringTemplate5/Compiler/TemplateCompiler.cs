@@ -14,7 +14,7 @@ namespace StringTemplate5.Compiler;
 // Text writer, Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
-internal class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
+internal class TemplateCompiler : TemplateParserBaseVisitor<Expression[]> {
 
     private readonly ITemplateErrorListener _errorListener;
 
@@ -62,7 +62,7 @@ internal class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
         ITemplateErrorListener errorListener,
         FormalArgument[]? parameters = null
     ) {
-        var visitor = new CodeGenerator(errorListener, parameters);
+        var visitor = new TemplateCompiler(errorListener, parameters);
         var expression = visitor.VisitFullTemplate(template).Single();
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         var parametersInOrder = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
@@ -75,7 +75,7 @@ internal class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
             visitor._subTemplates);
     }
 
-    private CodeGenerator(ITemplateErrorListener errorListener, FormalArgument[]? parameters) {
+    private TemplateCompiler(ITemplateErrorListener errorListener, FormalArgument[]? parameters) {
         _errorListener = errorListener;
         if (parameters == null) {
             _allowNewFrameVariables = true;
