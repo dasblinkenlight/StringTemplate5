@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using Antlr4.Runtime;
+using StringTemplate5.Compiler.Parser;
 using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
@@ -26,6 +28,32 @@ internal class CodeGenerator : TemplateParserBaseVisitor<Expression[]> {
     private const string SubtemplateArgI0 = "i0";
     private const string ImplicitArgumentName = "it";
     private readonly List<CompiledTemplate> _subTemplates = new();
+
+    public static CompiledTemplate CompileAnonymous(
+        string template,
+        ITemplateErrorListener errorListener,
+        char? delimiterStartChar = null,
+        char? delimiterStopChar = null
+    ) => Compile(template, "<anonymous>", errorListener, delimiterStartChar, delimiterStopChar, []);
+
+    public static CompiledTemplate Compile(
+        string template,
+        string name,
+        ITemplateErrorListener errorListener,
+        char? delimiterStartChar = null,
+        char? delimiterStopChar = null,
+        FormalArgument[]? parameters = null
+    ) {
+        var stream = new AntlrInputStream(new StringReader(template));
+        var lexer = new TemplateLexer(
+            errorListener,
+            stream,
+            delimiterStartChar: delimiterStartChar ?? '<',
+            delimiterStopChar: delimiterStopChar ?? '>');
+        var tokens = new CommonTokenStream(lexer);
+        var parser = new TemplateParser(tokens);
+        return Compile(parser.fullTemplate(), name, template, errorListener, parameters);
+    }
 
     internal static CompiledTemplate Compile(
         TemplateParser.FullTemplateContext template,

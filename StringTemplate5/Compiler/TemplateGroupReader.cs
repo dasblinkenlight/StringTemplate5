@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using Antlr4.Runtime;
 using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
@@ -19,6 +21,17 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
     private readonly Dictionary<string,CompiledTemplate> _templates = new();
 
     private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
+
+    public static ITemplateGroup ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
+        ReadGroup(prefix, new StringReader(template), errorListener);
+
+    public static ITemplateGroup ReadGroup(string prefix, TextReader templateStr, ITemplateErrorListener errorListener) {
+        var stream = new AntlrInputStream(templateStr);
+        var lexer = new TemplateGroupLexer(stream);
+        var tokens = new CommonTokenStream(lexer);
+        var parser = new TemplateGroupParser(tokens);
+        return ReadGroup(prefix, parser.group(), errorListener);
+    }
 
     public static ITemplateGroup ReadGroup(
         string prefix,
@@ -85,7 +98,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 // this is a definition of a template
                 var args = templateDef.formalArgs() != null ? VisitFormalArgs(templateDef.formalArgs()).Arguments : [];
                 var fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
-                var compiledTemplate = TemplateCompiler.Compile(
+                var compiledTemplate = CodeGenerator.Compile(
                     templateContent,
                     fullyQualifiedTemplateName,
                     _errorListener,
@@ -97,7 +110,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 // this is a definition of a region
                 var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
                 var templateName = MangledRegionName(regionSurroundingTemplateName, name);
-                var compiledTemplate = TemplateCompiler.Compile(
+                var compiledTemplate = CodeGenerator.Compile(
                     templateContent,
                     templateName,
                     _errorListener,
@@ -249,7 +262,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
     protected override ReaderResult DefaultResult { get; } = new NullResult();
 
     private CompiledTemplate Compile(string template) =>
-        TemplateCompiler.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
+        CodeGenerator.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
 
     private static string MangledRegionName(string enclosingTemplateName, string name) {
         var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;

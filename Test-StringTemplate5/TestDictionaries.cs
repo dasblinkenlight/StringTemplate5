@@ -67,7 +67,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
         ctx.Add("w", "L");
-        ctx.Add("type", TemplateCompiler.Compile("int", "int", ErrorListener));
+        ctx.Add("type", CodeGenerator.Compile("int", "int", ErrorListener));
         ctx.Add("name", "x");
         const string expected = "int x = 0L;";
         var result = Render(st, ctx);
@@ -268,7 +268,7 @@ public class TestDictionaries : AbstractGroupTester {
             {"zip","99999"},
             {"city","San Francisco"},
         });
-        ctx.Add("line2", TemplateCompiler.CompileAnonymous("<adr.city>, <adr.zip>", ErrorListener));
+        ctx.Add("line2", CodeGenerator.CompileAnonymous("<adr.city>, <adr.zip>", ErrorListener));
         const string expected = """
             Terence Parr
             San Francisco, 99999

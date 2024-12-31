@@ -29,7 +29,7 @@ public class AbstractGroupTester : AbstractParserTester {
     protected ITemplateGroup ParseGroup(string path) {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var reader = new StreamReader(stream);
-        return TemplateCompiler.ReadGroup(string.Empty, reader, ErrorListener);
+        return TemplateGroupReader.ReadGroup(string.Empty, reader, ErrorListener);
     }
 
     protected string Render(ITemplate template, TemplateRuntimeContext context) {
