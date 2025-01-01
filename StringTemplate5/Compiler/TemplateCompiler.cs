@@ -19,7 +19,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private readonly ITemplateErrorListener _errorListener;
 
     private bool _isAfterIndent;
-    private readonly bool _allowNewFrameVariables;
     private Dictionary<string,FormalArgument> _symbolTable = new();
     private const string SubtemplatePrefix = "_sub";
     private const string SubtemplateArgI = "i";
@@ -76,7 +75,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private TemplateCompiler(ITemplateErrorListener errorListener, FormalArgument[]? parameters) {
         _errorListener = errorListener;
         if (parameters == null) {
-            _allowNewFrameVariables = true;
             return;
         }
         foreach (var parameter in parameters) {
@@ -84,7 +82,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             Debug.Assert(nextIndex == parameter.Index);
             _symbolTable.Add(parameter.Name, parameter);
         }
-        _allowNewFrameVariables = false;
     }
 
     private static readonly MethodInfo writeMethodInfo = typeof(ITemplateWritingController).
@@ -493,15 +490,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         throw new InvalidOperationException();
     }
 
-    private int AddFrameVariable(string name) {
-        if (!_allowNewFrameVariables) {
-            _errorListener.CompileTimeError(TemplateErrorType.NoSuchAttribute, name, null, null, name);
-        }
-        var nextIndex = _symbolTable.Count;
-        _symbolTable.Add(name, new FormalArgument(name, nextIndex));
-        return nextIndex;
-    }
-
     public override ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
         if (primary.subtemplate() != null) {
             Console.WriteLine("Subtemplate");
@@ -528,7 +516,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                 _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
                 SubtemplateArgI0 => iterationCountExpr,
                 SubtemplateArgI => iterationCountPlusOneExpr,
-                _ =>  ExpressionGetFrameAttribute(AddFrameVariable(attrName))
+                _ =>  ExpressionGetAttribute(attrName)
             };
             return new AttributeRefResult(res);
         }

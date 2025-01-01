@@ -146,7 +146,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "<foo(); null=\"n/a\">";
         var ctx = MakeRuntimeContext();
         ctx.Add("zippo", null);
-        var result = Render(template, ctx, ("foo", "<zippo>", []));
+        var result = Render(template, ctx, ("foo", "<zippo>", ["zippo"]));
         Assert.Equal(string.Empty, result);
     }
 

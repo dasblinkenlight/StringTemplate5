@@ -29,9 +29,7 @@ public sealed class TemplateRuntimeContext {
 
     public string NewLine { get; }
 
-    private static object EmptyAttribute { get; } = new ();
-
-    private readonly IDictionary<string,object?> _ctxVars = new Dictionary<string,object?>();
+    private readonly Dictionary<string,object?> _ctxVars = new ();
 
     private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
@@ -153,7 +151,7 @@ public sealed class TemplateRuntimeContext {
     /** Generic method to emit text for an object. It differentiates
      *  between templates, iterable objects, and plain old Java objects (POJOs)
      */
-    internal int WriteObject(
+    private int WriteObject(
         TextWriter writer,
         ITemplateWritingController controller,
         object? obj,
@@ -167,12 +165,6 @@ public sealed class TemplateRuntimeContext {
                 return 0;
             }
         }
-/* TODO:
-        var proxyFactory = frame.Template.Group?.GetTypeProxyFactory(obj.GetType());
-        if (proxyFactory != null) {
-            obj = proxyFactory.CreateProxy(frame, obj);
-        }
-*/
         if (obj is CompiledTemplate template) {
             var wrap = options?[(int)RenderOption.Wrap];
             if (wrap != null) {
@@ -289,8 +281,7 @@ public sealed class TemplateRuntimeContext {
         return renderer;
     }
 
-    internal object? GetContextVariable(string name) =>
-        _ctxVars.TryGetValue(name, out var local) ? local : DictionaryLookup.GetValueOrDefault(name);
+    internal object? GetContextVariable(string name) => _ctxVars.GetValueOrDefault(name);
 
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
@@ -352,7 +343,10 @@ public sealed class TemplateRuntimeContext {
         if (_topFrame?.TryGetValue(name, out var res) == true) {
             return res;
         }
-        return _ctxVars.TryGetValue(name, out var value) ? value : null;
+        if (_ctxVars.TryGetValue(name, out var value)) {
+            return value;
+        }
+        return DictionaryLookup.GetValueOrDefault(name);
     }
 
     internal object? GetObjectProperty(object? obj, object? property) {
@@ -454,7 +448,7 @@ public sealed class TemplateRuntimeContext {
     private static object? AggregateModelAdaptorDelegate(object obj, object? property, string propertyName) =>
         MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
 
-    private static object? ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
+    private static object ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
         ArgumentNullException.ThrowIfNull(obj);
         var c = obj.GetType();
         if (property == null) {
