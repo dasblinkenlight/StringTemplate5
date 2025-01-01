@@ -43,9 +43,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         return visitor.Result;
     }
 
-    private ITemplateGroup Result {
-        get => new TemplateGroup(_templates, _dictionaries);
-    }
+    private ITemplateGroup Result => new TemplateGroup(_templates, _dictionaries);
 
     private TemplateGroupReader(string prefix, ITemplateErrorListener errorListener) {
         _prefix = prefix;

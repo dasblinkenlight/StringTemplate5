@@ -132,7 +132,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Not implemented yet")]
+    [Fact]
     public void TestDictHiddenByFormalArg() {
         const string templates = """
             typeInit ::= ["int":"0", "float":"0.0"]

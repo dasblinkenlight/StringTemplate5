@@ -7,6 +7,8 @@ namespace StringTemplate5.Compiler;
 
 internal class TemplateGroup : ITemplateGroup {
 
+    public static TemplateGroup InvariantGroup { get; } = new ();
+
     public string Description {
         get {
             StringBuilder res = new();
@@ -26,20 +28,26 @@ internal class TemplateGroup : ITemplateGroup {
     }
 
     internal readonly Dictionary<string,CompiledTemplate> _templates;
+
     internal readonly Dictionary<string,TemplateDictionary> _dictionaries;
+
+    private TemplateGroup() {
+        _templates = new Dictionary<string,CompiledTemplate>();
+        _dictionaries = new Dictionary<string,TemplateDictionary>();
+    }
 
     public TemplateGroup(
         Dictionary<string,CompiledTemplate> templates,
         Dictionary<string,TemplateDictionary> dictionaries) {
         _templates = templates;
         _dictionaries = dictionaries;
+        foreach (var template in _templates.Values) {
+            template.NativeGroup = this;
+        }
     }
 
-    public ITemplate? FindTemplate(string name) {
-        if (_templates.TryGetValue(name, out var template)) {
-            return template;
-        }
-        return null;
-    }
+    public ITemplate? FindTemplate(string name) => _templates.GetValueOrDefault(name);
+
+    public TemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
 
 }

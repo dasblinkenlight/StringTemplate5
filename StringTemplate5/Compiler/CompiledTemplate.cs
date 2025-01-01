@@ -19,6 +19,7 @@ internal class CompiledTemplate : ITemplate {
     private readonly IDictionary<string,int> _argLookup;
     private readonly List<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
+    public TemplateGroup NativeGroup { get; internal set; } = TemplateGroup.InvariantGroup;
 
     public static CompiledTemplate Empty { get; } = new CompiledTemplate("#EMPTY#", string.Empty, [], 0, (_,_,_) => 0);
 

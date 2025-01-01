@@ -10,7 +10,7 @@ public class AbstractParserTester {
 
     protected readonly ITestOutputHelper _output;
 
-    protected BufferedErrorListener ErrorListener { get; private set; } = new ();
+    protected BufferedErrorListener ErrorListener { get; } = new ();
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
@@ -28,7 +28,6 @@ public class AbstractParserTester {
         var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
         if (group is TemplateGroup templateGroup) {
             res.TemplateLookup = templateGroup._templates;
-            res.DictionaryLookup = templateGroup._dictionaries;
         }
         return res;
     }

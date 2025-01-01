@@ -7,11 +7,11 @@ internal sealed class TemplateFrame {
 
     public TemplateFrame? Parent { get; }
     public int StackDepth { get; }
-    private readonly CompiledTemplate _template;
+    public CompiledTemplate Template;
     private readonly object?[] _locals;
 
     public TemplateFrame(CompiledTemplate template, object?[] locals, TemplateFrame? parent) {
-        _template = template;
+        Template = template;
         _locals = locals;
         Parent = parent;
         StackDepth = (parent?.StackDepth ?? 0) + 1;
@@ -20,18 +20,21 @@ internal sealed class TemplateFrame {
     public object? this[int index] => _locals[index];
 
     private bool TryGetLocal(string name, out object? value) =>
-        _template.TryGetLocalFromFrame(this, name, out value);
+        Template.TryGetLocalFromFrame(this, name, out value);
 
     public bool TryGetValue(string name, out object? value) {
         var scope = this;
+        // first non-null dictionary we find as we travel down the stack
+        TemplateDictionary? dictionary = null;
         do {
             if (scope.TryGetLocal(name, out value)) {
                 return true;
             }
+            dictionary ??= scope.Template.NativeGroup.FindDictionary(name);
             scope = scope.Parent;
         } while (scope != null);
-        value = null;
-        return false;
+        value = dictionary;
+        return value != null;
     }
 
     /** If an instance of x is enclosed in a y which is in a z, return
@@ -43,7 +46,7 @@ internal sealed class TemplateFrame {
         var p = this;
         var i = StackDepth-1;
         while (p != null) {
-            names[i--] = p._template.Name;
+            names[i--] = p.Template.Name;
             p = p.Parent;
         }
         Debug.Assert(i == -1);

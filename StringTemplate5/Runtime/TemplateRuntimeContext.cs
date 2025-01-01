@@ -21,8 +21,6 @@ public sealed class TemplateRuntimeContext {
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
-    internal Dictionary<string,TemplateDictionary> DictionaryLookup { get; set; } = new ();
-
     private TemplateFrame? _topFrame;
 
     private readonly CultureInfo _culture;
@@ -343,10 +341,7 @@ public sealed class TemplateRuntimeContext {
         if (_topFrame?.TryGetValue(name, out var res) == true) {
             return res;
         }
-        if (_ctxVars.TryGetValue(name, out var value)) {
-            return value;
-        }
-        return DictionaryLookup.GetValueOrDefault(name);
+        return _ctxVars.GetValueOrDefault(name);
     }
 
     internal object? GetObjectProperty(object? obj, object? property) {
@@ -359,10 +354,6 @@ public sealed class TemplateRuntimeContext {
         }
         var propName = ToString(property) ?? "null";
         try {
-//            var proxyFactory = self.Group!.GetTypeProxyFactory(obj.GetType());
-//            if (proxyFactory != null) {
-//                obj = proxyFactory.CreateProxy(frame, obj);
-//            }
             return adaptorDelegate(obj, property, propName);
         } catch (TemplateNoSuchPropertyException e) {
             ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
