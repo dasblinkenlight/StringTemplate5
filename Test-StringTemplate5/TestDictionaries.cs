@@ -222,7 +222,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Default values are not implemented yet")]
+    [Fact]
     public void TestDictWithoutIteration() {
         const string templates = """
             t2(adr,line2={<adr.zip> <adr.city>}) ::= <<
@@ -277,7 +277,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Default values are not implemented yet")]
+    [Fact]
     public void TestDictWithoutIteration3() {
         const string templates = """
             t2(adr,line2={<adr.zip> <adr.city>}) ::= <<

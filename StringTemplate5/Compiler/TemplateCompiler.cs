@@ -24,6 +24,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private const string SubtemplateArgI = "i";
     private const string SubtemplateArgI0 = "i0";
     private const string ImplicitArgumentName = "it";
+    private static readonly FormalArgument _implicitArgument = new (ImplicitArgumentName, 0);
     private readonly List<CompiledTemplate> _subTemplates = new();
 
     public static CompiledTemplate CompileAnonymous(
@@ -317,7 +318,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     public override SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
         // preserve outer state
         var currentSymTable = _symbolTable;
-        _symbolTable = new ();
+        _symbolTable = new Dictionary<string,FormalArgument>();
         var formalArgNames = subTemplate.ID();
         if (formalArgNames?.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
@@ -326,8 +327,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                 _symbolTable.Add(argName, formalArgument);
             }
         } else {
-            var nextIndex = _symbolTable.Count;
-            _symbolTable.Add(ImplicitArgumentName, new FormalArgument(ImplicitArgumentName, nextIndex));
+            _symbolTable.Add(ImplicitArgumentName, _implicitArgument);
         }
         var numExplicitParameters = _symbolTable.Count;
         var expression = VisitTemplate(subTemplate.template()).Block;

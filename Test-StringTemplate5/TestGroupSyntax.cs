@@ -192,7 +192,7 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Default values are not implemented yet")]
+    [Fact]
     public void TestDefaultValueBehaviorEmptyTemplate() {
         const string templates = """
             t(a={}) ::= <<

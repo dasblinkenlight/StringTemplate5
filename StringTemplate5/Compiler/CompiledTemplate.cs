@@ -84,6 +84,7 @@ internal class CompiledTemplate : ITemplate {
         } else {
             Debug.Assert(argNames != null);
             for (var i = 0; i < argNames.Length; ++i) {
+                // We know the lookup is going to succeed
                 locals[ArgLookup[argNames[i]]] = arguments[i];
             }
         }
@@ -91,8 +92,8 @@ internal class CompiledTemplate : ITemplate {
         for (var i = arguments.Length ; i != NumExplicitParameters ; i++) {
             var param = Parameters[i];
             locals[i] = ctx.GetContextVariable(param.Name) ?? param.DefaultValue;
-            if (locals[i] == null) {
-                // TODO: Evaluate template default
+            if (locals[i] == null && param.TemplateDefault != null) {
+                locals[i] = ctx.RunTemplate(param.TemplateDefault, [], null, 0);
             }
         }
         for (var i = NumExplicitParameters; i != locals.Length; ++i) {
