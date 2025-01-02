@@ -37,7 +37,7 @@ public class TestIndirection : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Not implemented")]
+    [Fact]
     public void TestIndirectCallWithPassThru() {
         // pass-through for dynamic template invocation is not supported by the
         // bytecode representation
@@ -51,7 +51,10 @@ public class TestIndirection : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        Assert.Equal(["t.stg 2:34: mismatched input '...' expecting RPAREN"], ErrorListener.Errors);
+        var ctx = MakeRuntimeContext(group:group);
+        var result = Render(st, ctx);
+        const string expected = "hello";
+        Assert.Equal(expected, result);
     }
 
     [Fact]

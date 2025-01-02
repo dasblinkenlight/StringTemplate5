@@ -24,7 +24,7 @@ public class TestTemplateGroups : AbstractGroupTester {
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
-    [Fact (Skip = "Pass-through not implemented yet")]
+    [Fact]
     public void TestPassThruWithDefaultValue() {
         // should not set y when it sees "no value" from above
         const string templates = """
@@ -42,7 +42,7 @@ public class TestTemplateGroups : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Defaults are not implemented yet")]
+    [Fact]
     public void TestPassThruWithDefaultValueThatLacksDefinitionAbove() {
         // should not set y when it sees "no definition" from above
         const string templates = """
@@ -60,7 +60,7 @@ public class TestTemplateGroups : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Pass-through is not implemented yet")]
+    [Fact]
     public void TestPassThruPartialArgs() {
         const string templates = """
             a(x,y) ::= "<b(y={99},...)>"

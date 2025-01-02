@@ -55,7 +55,9 @@ internal class CompiledTemplate : ITemplate {
         TemplateRuntimeContext ctx,
         object?[] arguments,
         string[]? argNames,
-        int? iterationCount = null) {
+        bool hasPassThrough,
+        int? iterationCount = null
+    ) {
         if (arguments.Length > NumExplicitParameters) {
             ctx.ErrorListener.RuntimeError(
                 TemplateErrorType.ArgumentCountMismatch, null, arguments.Length, Name, NumExplicitParameters);
@@ -88,16 +90,38 @@ internal class CompiledTemplate : ITemplate {
                 locals[ArgLookup[argNames[i]]] = arguments[i];
             }
         }
-        // provide values for the omitted parameters
-        for (var i = arguments.Length ; i != NumExplicitParameters ; i++) {
-            var param = Parameters[i];
-            locals[i] = ctx.GetContextVariable(param.Name) ?? param.DefaultValue;
-            if (locals[i] == null && param.TemplateDefault != null) {
-                locals[i] = ctx.RunTemplate(param.TemplateDefault, [], null, 0);
+        // assign pass-through values ahead of defaults
+        if (hasPassThrough) {
+            Debug.Assert(argNames != null);
+            var missingFromArgNames = new HashSet<string>(ArgLookup.Keys);
+            missingFromArgNames.ExceptWith(argNames);
+            foreach (var name in missingFromArgNames) {
+                var index = ArgLookup[name];
+                if (ctx.TryGetFrameAttribute(name, out var value)) {
+                    locals[index] = value;
+                }
             }
         }
-        for (var i = NumExplicitParameters; i != locals.Length; ++i) {
-            locals[i] = ctx.GetContextVariable(Parameters[i].Name);
+        // provide values for the omitted parameters
+        if (argNames == null) {
+            for (var i = arguments.Length; i != NumExplicitParameters; i++) {
+                var param = Parameters[i];
+                locals[i] = ctx.GetContextVariable(param.Name) ?? param.DefaultValue;
+                if (locals[i] == null && param.TemplateDefault != null) {
+                    locals[i] = ctx.RunTemplate(param.TemplateDefault, [], null, false, 0);
+                }
+            }
+        } else {
+            foreach (var param in Parameters) {
+                var index = param.Index;
+                if (locals[index] != null) {
+                    continue;
+                }
+                locals[index] = ctx.GetContextVariable(param.Name) ?? param.DefaultValue;
+                if (locals[index] == null && param.TemplateDefault != null) {
+                    locals[index] = ctx.RunTemplate(param.TemplateDefault, [], null, false, 0);
+                }
+            }
         }
         ctx.PushFrame(this, locals);
         var result = _impl(writer, ctx, iterationCount ?? 0);

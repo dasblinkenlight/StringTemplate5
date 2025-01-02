@@ -174,7 +174,7 @@ public sealed class TemplateRuntimeContext {
                     ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
-            return template.Execute(writer, this, [], null, 0);
+            return template.Execute(writer, this, [], null, false, 0);
         }
         Debug.Assert(obj != null);
         obj = GetEnumeratorFromEnumerable(obj); // normalize
@@ -331,17 +331,25 @@ public sealed class TemplateRuntimeContext {
                 continue;
             }
             using var writer = new StringWriter();
-            template.Execute(writer, this, arguments, null, iterationCount++);
+            template.Execute(writer, this, arguments, null, false, iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
     }
 
-    internal object? GetAttribute(string name) {
-        if (_topFrame?.TryGetValue(name, out var res) == true) {
+    internal object? GetAttribute(string name, bool skipDictionaries = false) {
+        if (_topFrame?.TryGetValue(name, skipDictionaries, out var res) == true) {
             return res;
         }
         return _ctxVars.GetValueOrDefault(name);
+    }
+
+    internal bool TryGetFrameAttribute(string name, out object? res) {
+        if (_topFrame?.TryGetValue(name, skipDictionaries: true, out res) == true) {
+            return true;
+        }
+        res = null;
+        return false;
     }
 
     internal object? GetObjectProperty(object? obj, object? property) {
@@ -364,17 +372,28 @@ public sealed class TemplateRuntimeContext {
 
     internal CompiledTemplate? GetTemplate(object name) => TemplateLookup.GetValueOrDefault(name.ToString()!);
 
-    internal string RunTemplateByName(string name, object?[] arguments, string[]? names, int iterationNumber) =>
-        TemplateLookup.TryGetValue(name, out var template) ?
-            RunTemplate(template, arguments, names, iterationNumber) :
-            string.Empty;
+    internal string RunTemplateByName(
+        string name,
+        object?[] arguments,
+        string[]? names,
+        bool hasPassThrough,
+        int iterationNumber
+    ) => TemplateLookup.TryGetValue(name, out var template) ?
+        RunTemplate(template, arguments, names, hasPassThrough, iterationNumber) :
+        string.Empty;
 
-    internal string RunTemplate(CompiledTemplate template, object?[] arguments, string[]? names, int iterationNumber) {
+    internal string RunTemplate(
+        CompiledTemplate template,
+        object?[] arguments,
+        string[]? names,
+        bool hasPassThrough,
+        int iterationNumber
+    ) {
         Debug.Assert(names == null || names.Length == arguments.Length);
         using var writer = new StringWriter();
         var oldController = Controller;
         Controller = new NoIndentWritingController();
-        template.Execute(writer, this, arguments, names, iterationNumber);
+        template.Execute(writer, this, arguments, names, hasPassThrough, iterationNumber);
         Controller = oldController;
         return writer.ToString();
     }

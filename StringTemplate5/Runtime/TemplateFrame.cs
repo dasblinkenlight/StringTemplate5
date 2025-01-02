@@ -28,7 +28,7 @@ internal sealed class TemplateFrame {
         return false;
     }
 
-    public bool TryGetValue(string name, out object? value) {
+    public bool TryGetValue(string name, bool skipDictionaries, out object? value) {
         var scope = this;
         // first non-null dictionary we find as we travel down the stack
         TemplateDictionary? dictionary = null;
@@ -39,6 +39,10 @@ internal sealed class TemplateFrame {
             dictionary ??= scope.Template.NativeGroup.FindDictionary(name);
             scope = scope.Parent;
         } while (scope != null);
+        if (skipDictionaries) {
+            value = null;
+            return false;
+        }
         value = dictionary;
         return value != null;
     }
