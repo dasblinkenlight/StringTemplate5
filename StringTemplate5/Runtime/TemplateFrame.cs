@@ -19,8 +19,14 @@ internal sealed class TemplateFrame {
 
     public object? this[int index] => _locals[index];
 
-    private bool TryGetLocal(string name, out object? value) =>
-        Template.TryGetLocalFromFrame(this, name, out value);
+    private bool TryGetLocal(string name, out object? value) {
+        if (Template.ArgLookup.TryGetValue(name, out var index)) {
+            value = _locals[index];
+            return true;
+        }
+        value = null;
+        return false;
+    }
 
     public bool TryGetValue(string name, out object? value) {
         var scope = this;

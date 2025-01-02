@@ -174,7 +174,7 @@ public sealed class TemplateRuntimeContext {
                     ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
-            return template.Execute(writer, this, [], 0);
+            return template.Execute(writer, this, [], null, 0);
         }
         Debug.Assert(obj != null);
         obj = GetEnumeratorFromEnumerable(obj); // normalize
@@ -331,7 +331,7 @@ public sealed class TemplateRuntimeContext {
                 continue;
             }
             using var writer = new StringWriter();
-            template.Execute(writer, this, arguments, iterationCount++);
+            template.Execute(writer, this, arguments, null, iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
@@ -364,16 +364,17 @@ public sealed class TemplateRuntimeContext {
 
     internal CompiledTemplate? GetTemplate(object name) => TemplateLookup.GetValueOrDefault(name.ToString()!);
 
-    internal string RunTemplateByName(string name, object?[] arguments, int iterationNumber) =>
+    internal string RunTemplateByName(string name, object?[] arguments, string[]? names, int iterationNumber) =>
         TemplateLookup.TryGetValue(name, out var template) ?
-            RunTemplate(template, arguments, iterationNumber) :
+            RunTemplate(template, arguments, names, iterationNumber) :
             string.Empty;
 
-    internal string RunTemplate(CompiledTemplate template, object?[] arguments, int iterationNumber) {
+    internal string RunTemplate(CompiledTemplate template, object?[] arguments, string[]? names, int iterationNumber) {
+        Debug.Assert(names == null || names.Length == arguments.Length);
         using var writer = new StringWriter();
         var oldController = Controller;
         Controller = new NoIndentWritingController();
-        template.Execute(writer, this, arguments, iterationNumber);
+        template.Execute(writer, this, arguments, names, iterationNumber);
         Controller = oldController;
         return writer.ToString();
     }

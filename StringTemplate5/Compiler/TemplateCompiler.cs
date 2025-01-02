@@ -262,11 +262,11 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     public override ElementResult VisitElement(TemplateParser.ElementContext element) {
         var res = new List<Expression>();
         var indent = element.elemIndent?.Text;
+        var oldIsAfterIndent = _isAfterIndent;
         if (indent != null) {
             res.Add(ExpressionIndent(indent));
+            _isAfterIndent = true;
         }
-        var oldIsAfterIndent = _isAfterIndent;
-        _isAfterIndent = true;
         switch (base.VisitElement(element)) {
             case SingleElementResult singleElementResult:
                 res.Add(singleElementResult.Expr);
@@ -322,7 +322,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         if (formalArgNames?.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
                 var nextIndex = _symbolTable.Count;
-                var formalArgument =  new FormalArgument(argName, nextIndex /*TODO: deal with defaults */);
+                var formalArgument =  new FormalArgument(argName, nextIndex); // no defaults on args of subtemplates
                 _symbolTable.Add(argName, formalArgument);
             }
         } else {
@@ -491,9 +491,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     }
 
     public override ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
-        if (primary.subtemplate() != null) {
-            Console.WriteLine("Subtemplate");
-        }
         if (primary.FALSE() != null) {
             return new ConstResult(Expression.Constant(false));
         }
@@ -525,14 +522,15 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             var args = ToArgEvalExpressions(invoke.Args);
             Expression expr;
             if (_builtInFunctions.TryGetValue(invoke.Name, out var builtin)) {
-                expr = Expression.Call(builtin, args);
+                expr = Expression.Call(builtin, args.Exprs);
             } else {
-                var argArray = Expression.NewArrayInit(typeof(object), args);
+                var argArray = Expression.NewArrayInit(typeof(object), args.Exprs);
                 expr = Expression.Call(
                     contextParam,
                     runTemplateByNameMethodInfo,
                     Expression.Constant(invoke.Name),
                     argArray,
+                    args.Names != null ? Expression.Constant(args.Names) : nullStrArrayExpr,
                     iterationCountParam);
             }
             return new ExpressionResult(expr);
@@ -558,6 +556,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                     runTemplateByNameMethodInfo,
                     ExpressionToString(indirect),
                     args,
+                    nullStrArrayExpr,
                     iterationCountParam));
         }
         if (primary.list() != null) {
@@ -610,17 +609,19 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
-    private static Expression[] ToArgEvalExpressions(ArgsResult args) => args switch {
-        EmptyArgsResult _ => [],
-        PassThroughArgsResult _ => [],
-        ArgListResult argList => argList.Exprs,
-        NamedArgsResult namedArgs => namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
+    private static (Expression[] Exprs, string[]? Names)ToArgEvalExpressions(ArgsResult args) => args switch {
+        EmptyArgsResult _ => ([], null),
+        PassThroughArgsResult _ => ([], null),
+        ArgListResult argList => (argList.Exprs, null),
+        NamedArgsResult namedArgs => (
+            namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
+            namedArgs.NamedArgs.Select(a => a.Name).ToArray()),
         _ => throw new InvalidOperationException()
     };
 
     private Expression ToSubtemplateInvocation(CompiledTemplate template) =>
         Expression.Call(contextParam, runTemplateMethodInfo, Expression.Constant(template),
-            emptyObjArrayExpr, iterationCountParam);
+            emptyObjArrayExpr, nullStrArrayExpr, iterationCountParam);
 
     protected override CodeGenResult DefaultResult { get; } = new NullResult();
 

@@ -12,6 +12,7 @@ public enum TemplateErrorType {
     MapArgumentCountMismatch,
     MapRotateArgumentCountMismatch,
     ArgumentCountMismatch,
+    ArgumentNameUnknown,
     ExpectingString,
     CantImport,
     // Compile-time syntax/semantic errors
@@ -55,6 +56,7 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.FormalParametersMismatch => "expected {0} formal parameters; got {1}",
         TemplateErrorType.NoSuchProperty => "no such property or can't access: {0}",
         TemplateErrorType.MapArgumentCountMismatch => "iterating through {0} values in zip map but template has {1} declared arguments",
+        TemplateErrorType.ArgumentNameUnknown => "argument name does not match argument names in template: {0}",
         TemplateErrorType.MapRotateArgumentCountMismatch => "All templates in a rotating groups must have the same number of arguments",
         TemplateErrorType.ArgumentCountMismatch => "passed {0} arg(s) to template {1} with {2} declared arg(s)",
         TemplateErrorType.ExpectingString => "function {0} expects a string not {1}",

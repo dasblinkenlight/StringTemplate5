@@ -260,9 +260,13 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Null/empty list skips are not implemented yet")]
+    [Fact]
     public void TestSizeZeroButNonNullListGetsNoOutput() {
-        const string template = "begin\n<users>\nend\n";
+        const string template = """
+            begin
+            <users>
+            end
+            """;
         var ctx = MakeRuntimeContext();
         ctx.Add("users", null);
         var expecting = "begin" + Environment.NewLine + "end";
@@ -270,13 +274,12 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
         Assert.Equal(expecting, result);
     }
 
-    [Fact (Skip = "Null/empty list skips are not implemented yet")]
+    [Fact]
     public void TestNullListGetsNoOutput() {
         const string template = """
             begin
             <users:{u | name: <u>}; separator=", ">
             end
-
             """;
         var ctx = MakeRuntimeContext();
         var expecting = $"begin{Environment.NewLine}end";
@@ -284,9 +287,13 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
         Assert.Equal(expecting, result);
     }
 
-    [Fact (Skip = "Null/empty list skips are not implemented yet")]
+    [Fact]
     public void TestEmptyListGetsNoOutput() {
-        const string template = "begin\n<users:{u | name: <u>}; separator=\", \">\nend\n";
+        const string template = """
+            begin
+            <users:{u | name: <u>}; separator=", ">
+            end
+            """;
         var ctx = MakeRuntimeContext();
         ctx.Add("users", new List<string>());
         var expecting = "begin" + Environment.NewLine + "end";

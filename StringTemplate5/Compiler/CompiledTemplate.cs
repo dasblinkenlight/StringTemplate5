@@ -16,10 +16,20 @@ internal class CompiledTemplate : ITemplate {
     public string Description { get; }
     public FormalArgument[] Parameters { get; }
     internal int NumExplicitParameters { get; }
-    private readonly IDictionary<string,int> _argLookup;
+    internal IDictionary<string,int> ArgLookup { get; }
     private readonly List<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
-    public TemplateGroup NativeGroup { get; internal set; } = TemplateGroup.InvariantGroup;
+    private TemplateGroup _nativeGroup = TemplateGroup.InvariantGroup;
+
+    public TemplateGroup NativeGroup {
+        get => _nativeGroup;
+        internal set {
+            _nativeGroup = value;
+            foreach (var template in _subTemplates) {
+                template.NativeGroup = _nativeGroup;
+            }
+        }
+    }
 
     public static CompiledTemplate Empty { get; } = new CompiledTemplate("#EMPTY#", string.Empty, [], 0, (_,_,_) => 0);
 
@@ -36,7 +46,7 @@ internal class CompiledTemplate : ITemplate {
         Description = description.RemoveUnnecessarySlashes();
         Parameters = arguments;
         NumExplicitParameters = numExplicitParameters;
-        _argLookup = new SortedList<string,int>(arguments.ToDictionary(a => a.Name, a => a.Index));
+        ArgLookup = new SortedList<string,int>(arguments.ToDictionary(a => a.Name, a => a.Index));
         _subTemplates = subTemplates?.ToList() ?? [];
         _impl = impl;
     }
@@ -44,16 +54,39 @@ internal class CompiledTemplate : ITemplate {
     internal int Execute(TextWriter writer,
         TemplateRuntimeContext ctx,
         object?[] arguments,
+        string[]? argNames,
         int? iterationCount = null) {
         if (arguments.Length > NumExplicitParameters) {
             ctx.ErrorListener.RuntimeError(
                 TemplateErrorType.ArgumentCountMismatch, null, arguments.Length, Name, NumExplicitParameters);
             return 0;
         }
+        // validate names and decide if we need to re-order arguments
+        var needReordering = false;
+        if (argNames != null) {
+            for (var i = 0; i < argNames.Length; ++i) {
+                if (ArgLookup.TryGetValue(argNames[i], out var idx)) {
+                    if (idx != i) {
+                        needReordering = true;
+                    }
+                } else {
+                    ctx.ErrorListener.RuntimeError(
+                        TemplateErrorType.ArgumentNameUnknown, null, argNames[i]);
+                    return 0;
+                }
+            }
+        }
         // prepare locals
         var locals = new object?[Parameters.Length];
         // copy arguments into parameter positions
-        arguments.CopyTo(locals, 0);
+        if (!needReordering) {
+            arguments.CopyTo(locals, 0);
+        } else {
+            Debug.Assert(argNames != null);
+            for (var i = 0; i < argNames.Length; ++i) {
+                locals[ArgLookup[argNames[i]]] = arguments[i];
+            }
+        }
         // provide values for the omitted parameters
         for (var i = arguments.Length ; i != NumExplicitParameters ; i++) {
             var param = Parameters[i];
@@ -69,15 +102,6 @@ internal class CompiledTemplate : ITemplate {
         var result = _impl(writer, ctx, iterationCount ?? 0);
         ctx.PopFrame();
         return result;
-    }
-
-    internal bool TryGetLocalFromFrame(TemplateFrame frame, string name, out object? value) {
-        if (_argLookup.TryGetValue(name, out var index)) {
-            value = frame[index];
-            return true;
-        }
-        value = null;
-        return false;
     }
 
 }

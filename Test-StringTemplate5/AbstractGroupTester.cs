@@ -36,7 +36,7 @@ public class AbstractGroupTester : AbstractParserTester {
         var compiledTemplate = template as CompiledTemplate;
         Assert.NotNull(compiledTemplate);
         using var writer = new StringWriter();
-        var res = compiledTemplate.Execute(writer, context, []);
+        var res = compiledTemplate.Execute(writer, context, [], null);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(writer.ToString());
         _output.WriteLine("--- end ---");

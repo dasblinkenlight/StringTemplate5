@@ -461,7 +461,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.Equal(expected, Render(st, ctx));
     }
 
-    [Fact (Skip = "Templates in dictionaries are not implemented yet")]
+    [Fact]
     public void TestTemplatesInDictionary() {
         const string templates = """
             auxMap ::= [

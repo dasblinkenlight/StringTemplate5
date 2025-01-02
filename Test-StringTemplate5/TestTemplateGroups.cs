@@ -78,7 +78,7 @@ public class TestTemplateGroups : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Pass-through is not implemented yet")]
+    [Fact]
     public void TestPassThruNoMissingArgs() {
         const string templates = """
             a(x,y) ::= "<b(y={99},x={1},...)>"
@@ -116,7 +116,7 @@ public class TestTemplateGroups : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "extra indentations are not implemented yet")]
+    [Fact]
     public void TestFalseCondWithFormalArgs() {
         // insert of indent instr was not working; ok now
         const string groupFile = """
