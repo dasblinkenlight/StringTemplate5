@@ -21,7 +21,7 @@ public sealed class TemplateRuntimeContext {
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
-    private TemplateFrame? _topFrame;
+    private ContextFrame? _topFrame;
 
     private readonly CultureInfo _culture;
 
@@ -57,7 +57,7 @@ public sealed class TemplateRuntimeContext {
     }
 
     internal void PushFrame(CompiledTemplate forTemplate, object?[] locals) =>
-        _topFrame = new TemplateFrame(forTemplate, locals, _topFrame);
+        _topFrame = new ContextFrame(forTemplate, locals, _topFrame);
 
     internal void PopFrame() => _topFrame = (_topFrame ?? throw new InvalidOperationException("no top frame")).Parent;
 

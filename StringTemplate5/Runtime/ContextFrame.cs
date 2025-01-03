@@ -3,14 +3,14 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-internal sealed class TemplateFrame {
+internal sealed class ContextFrame {
 
-    public TemplateFrame? Parent { get; }
+    public ContextFrame? Parent { get; }
     public int StackDepth { get; }
     public CompiledTemplate Template;
     private readonly object?[] _locals;
 
-    public TemplateFrame(CompiledTemplate template, object?[] locals, TemplateFrame? parent) {
+    public ContextFrame(CompiledTemplate template, object?[] locals, ContextFrame? parent) {
         Template = template;
         _locals = locals;
         Parent = parent;
