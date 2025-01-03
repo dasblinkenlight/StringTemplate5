@@ -834,4 +834,69 @@ public sealed class TemplateRuntimeContext {
         }
     }
 
+    private sealed class ContextFrame {
+
+        public ContextFrame? Parent { get; }
+        private readonly int _stackDepth;
+        private readonly CompiledTemplate _template;
+        private readonly object?[] _locals;
+
+        public ContextFrame(CompiledTemplate template, object?[] locals, ContextFrame? parent) {
+            _template = template;
+            _locals = locals;
+            Parent = parent;
+            _stackDepth = (parent?._stackDepth ?? 0) + 1;
+            if (_stackDepth > 200) {
+                throw new InvalidOperationException($"Template stack overflow: {GetEnclosingInstanceStackString()}");
+            }
+        }
+
+        public object? this[int index] => _locals[index];
+
+        private bool TryGetLocal(string name, out object? value) {
+            if (_template.TryGetFrameVariableIndex(name, out var index)) {
+                value = _locals[index];
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        public bool TryGetValue(string name, bool skipDictionaries, out object? value) {
+            var scope = this;
+            // first non-null dictionary we find as we travel down the stack
+            TemplateDictionary? dictionary = null;
+            do {
+                if (scope.TryGetLocal(name, out value)) {
+                    return true;
+                }
+                dictionary ??= scope._template.NativeGroup.FindDictionary(name);
+                scope = scope.Parent;
+            } while (scope != null);
+            if (skipDictionaries) {
+                value = null;
+                return false;
+            }
+            value = dictionary;
+            return value != null;
+        }
+
+        /** If an instance of x is enclosed in a y which is in a z, return
+         *  a String of these instance names in order from topmost to lowest;
+         *  here that would be "[z y x]".
+         */
+        private string GetEnclosingInstanceStackString() {
+            var names = new string[_stackDepth];
+            var p = this;
+            var i = _stackDepth-1;
+            while (p != null) {
+                names[i--] = p._template.Name;
+                p = p.Parent;
+            }
+            Debug.Assert(i == -1);
+            return string.Join(" ", names);
+        }
+
+    }
+
 }
