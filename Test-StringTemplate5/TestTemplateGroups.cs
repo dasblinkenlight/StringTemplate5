@@ -137,15 +137,15 @@ public class TestTemplateGroups : AbstractGroupTester {
     }
 
     /** (...) forces early eval to string.
-     * We need an STWriter so I must pick one.  toString(...) is used to
-     * ensure b is property name in &lt;a.b&gt;.  It's used to eval default args
+     * We need an TextWriter so I must pick one. toString(...) is used to
+     * ensure b is property name in &lt;a.b&gt;. It's used to eval default args
      * (usually strings). It's used to eval option values (usually strings).
      * So in general no-indent is fine.  Now, if I used indent-writer, it
-     * would mostly work too.  What about &lt;(t())&gt; when t() is huge and indented,
-     * but you had called render() with a no-indent-writer?  now *part* your
+     * would mostly work too. What about &lt;(t())&gt; when t() is huge and indented,
+     * but you had called render() with a no-indent-writer?  now *part* of your
      * input is indented!
      */
-    [Fact (Skip = "extra indentations are not implemented yet")]
+    [Fact (Skip = "Early eval mismatch, fix this")]
     public void TestEarlyEvalIndent() {
         // early eval ignores indents; mostly for simply strings
         const string templates = """

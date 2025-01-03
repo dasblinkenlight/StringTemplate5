@@ -51,7 +51,6 @@ public class AbstractParserTester {
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");
-        _output.WriteLine($"Returned: {res}");
         return res;
     }
 

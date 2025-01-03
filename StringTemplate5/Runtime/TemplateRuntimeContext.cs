@@ -15,7 +15,7 @@ public sealed class TemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    public ITemplateErrorListener ErrorListener { get; }
+    private readonly ITemplateErrorListener _errorListener;
 
     private TypeRegistry<IAttributeRenderer>? _renderers;
 
@@ -29,7 +29,7 @@ public sealed class TemplateRuntimeContext {
 
     private readonly Dictionary<string,object?> _ctxVars = new ();
 
-    private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
+    private static readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
         {typeof(IDictionary), MapModelAdaptorDelegate },
         {typeof(TemplateDictionary), TemplateDictionaryModelAdaptorDelegate },
@@ -37,6 +37,8 @@ public sealed class TemplateRuntimeContext {
     };
 
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
+
+    private static readonly ITemplateWritingController NoIndentController = new NoIndentWritingController();
 
     /** When we use key as a value in a dictionary, this is how we signify it. */
     private const string DictionaryKey = "key";
@@ -51,15 +53,10 @@ public sealed class TemplateRuntimeContext {
         string? newLine = null
     ) {
         Controller = controller;
-        ErrorListener = errorListener;
+        _errorListener = errorListener;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
     }
-
-    internal void PushFrame(CompiledTemplate forTemplate, object?[] locals) =>
-        _topFrame = new ContextFrame(forTemplate, locals, _topFrame);
-
-    internal void PopFrame() => _topFrame = (_topFrame ?? throw new InvalidOperationException("no top frame")).Parent;
 
     internal int WriteObjectCtx(TextWriter writer, object? obj, string?[]? options = null) =>
         WriteObject(writer, Controller, obj, options);
@@ -171,7 +168,7 @@ public sealed class TemplateRuntimeContext {
                 try {
                     Controller.WriteWrap(writer, wrap);
                 } catch (IOException ioe) {
-                    ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
+                    _errorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
             return ExecuteTemplate(template, writer, BuildFrameForTemplate(template, []), 0);
@@ -183,7 +180,7 @@ public sealed class TemplateRuntimeContext {
                 WriteIterator(writer, controller, obj, options) :
                 WritePlainObject(writer, controller, obj!, options);
         } catch (IOException ioe) {
-            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
+            _errorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
         }
         return n;
     }
@@ -290,13 +287,13 @@ public sealed class TemplateRuntimeContext {
         // all templates in a rotation group must have the same number of explicit parameters
         var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
-            ErrorListener.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
+            _errorListener.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
             return [];
         }
         var commonNumArguments = numParams.Single();
         var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
         if (commonNumArguments != enumerators.Length) {
-            ErrorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
+            _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
                 null, commonNumArguments, enumerators.Length);
             return [];
         }
@@ -353,7 +350,7 @@ public sealed class TemplateRuntimeContext {
 
     internal object? GetObjectProperty(object? obj, object? property) {
         if (obj == null) {
-            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
+            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
         }
         if (!_adaptors.TryGetValue(obj.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
@@ -363,7 +360,7 @@ public sealed class TemplateRuntimeContext {
         try {
             return adaptorDelegate(obj, property, propName);
         } catch (TemplateNoSuchPropertyException e) {
-            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
+            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
                 e, $"{obj.GetType().Name}.{propName}");
         }
         return null;
@@ -393,14 +390,11 @@ public sealed class TemplateRuntimeContext {
         Debug.Assert(names == null || names.Length == arguments.Length);
         using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(template, arguments, names, hasPassThrough);
-        if (preserveIndentation) {
-            ExecuteTemplate(template, writer, locals, iterationNumber);
-            return writer.ToString();
-        }
-        // temporarily switch out the controller for a no-indentation one
         var oldController = Controller;
         try {
-            Controller = new NoIndentWritingController();
+            if (!preserveIndentation) {
+                Controller = NoIndentController;
+            }
             ExecuteTemplate(template, writer, locals, iterationNumber);
         } finally {
             Controller = oldController;
@@ -579,7 +573,7 @@ public sealed class TemplateRuntimeContext {
         bool hasPassThrough = false
     ) {
         if (arguments.Length > template.Parameters.Count) {
-            ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
+            _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 arguments.Length, template.Name, template.Parameters.Count);
             return new object?[template.Parameters.Count];
         }
@@ -596,7 +590,7 @@ public sealed class TemplateRuntimeContext {
                     argNameIndex[i] = idx;
                     includedInNames[idx] = true;
                 } else {
-                    ErrorListener.RuntimeError(
+                    _errorListener.RuntimeError(
                         TemplateErrorType.ArgumentNameUnknown, null, argNames[i]);
                     return new object?[template.Parameters.Count];
                 }
@@ -673,10 +667,12 @@ public sealed class TemplateRuntimeContext {
         object?[] locals,
         int iterationCount
     ) {
-        PushFrame(template, locals);
-        var result = template.Execute(writer, this, iterationCount);
-        PopFrame();
-        return result;
+        _topFrame = new ContextFrame(template, locals, _topFrame);
+        try {
+            return template.Execute(writer, this, iterationCount);
+        } finally {
+            _topFrame = _topFrame!.Parent;
+        }
     }
 
 #region Builtin Functions
