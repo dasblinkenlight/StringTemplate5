@@ -245,7 +245,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private static Expression ExpressionWriteObject(Expression objExpr, Expression options) =>
         Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, options);
 
-    private static Expression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) {
+    private static Expression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult, bool noIndentation) {
         var args = ToArgEvalExpressions(argsResult);
         var argArray = Expression.NewArrayInit(typeof(object), args.Exprs);
         return Expression.Call(
@@ -255,6 +255,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             argArray,
             args.Names != null ? Expression.Constant(args.Names) : nullStrArrayExpr,
             args.HasPassThrough ? trueExpression : falseExpression,
+            noIndentation ? trueExpression : falseExpression,
             iterationCountParam);
     }
 
@@ -533,7 +534,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             var invoke = VisitInvoke(primary.invoke());
             var expr = _builtInFunctions.TryGetValue(invoke.Name, out var builtin) ?
                 Expression.Call(builtin, ToArgEvalExpressions(invoke.Args).Exprs) :
-                RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args);
+                RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args, noIndentation: false);
             return new ExpressionResult(expr);
         }
         if (primary.conditional() != null) {
@@ -545,10 +546,16 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         if (primary.expr() != null) {
             // indirect reference
             var indirect = VisitExpr(primary.expr()).Expr;
+            Expression res;
             if (primary.hasArgs == null) {
-                return new ExpressionResult(ExpressionToString(indirect));
+                res = ExpressionToString(indirect);
+            } else {
+                res = RunTemplateByNameExpression(
+                    ExpressionToString(indirect),
+                    VisitArgs(primary.args()),
+                    noIndentation: true);
             }
-            return new ExpressionResult(RunTemplateByNameExpression(ExpressionToString(indirect), VisitArgs(primary.args())));
+            return new ExpressionResult(res);
         }
         if (primary.list() != null) {
             return VisitList(primary.list());
@@ -613,7 +620,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
 
     private Expression ToSubtemplateInvocation(CompiledTemplate template) =>
         Expression.Call(contextParam, runTemplateMethodInfo, Expression.Constant(template),
-            emptyObjArrayExpr, nullStrArrayExpr, falseExpression, iterationCountParam);
+            emptyObjArrayExpr, nullStrArrayExpr, falseExpression, falseExpression, iterationCountParam);
 
     protected override CodeGenResult DefaultResult { get; } = new NullResult();
 

@@ -51,23 +51,7 @@ internal class CompiledTemplate : ITemplate {
         _impl = impl;
     }
 
-    internal int Execute(TextWriter writer,
-        TemplateRuntimeContext ctx,
-        object?[] arguments,
-        string[]? argNames,
-        bool hasPassThrough,
-        int? iterationCount = null
-    ) {
-        if (arguments.Length > _parameters.Count) {
-            ctx.ErrorListener.RuntimeError(
-                TemplateErrorType.ArgumentCountMismatch, null, arguments.Length, Name, _parameters.Count);
-            return 0;
-        }
-        var locals = ctx.BuildFrameForTemplate(this, arguments, argNames, hasPassThrough);
-        ctx.PushFrame(this, locals);
-        var result = _impl(writer, ctx, iterationCount ?? 0);
-        ctx.PopFrame();
-        return result;
-    }
+    internal int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>
+        _impl(writer, ctx, iterationCount);
 
 }

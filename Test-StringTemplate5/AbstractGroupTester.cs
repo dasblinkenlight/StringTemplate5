@@ -35,13 +35,12 @@ public class AbstractGroupTester : AbstractParserTester {
     protected string Render(ITemplate template, TemplateRuntimeContext context) {
         var compiledTemplate = template as CompiledTemplate;
         Assert.NotNull(compiledTemplate);
-        using var writer = new StringWriter();
-        var res = compiledTemplate.Execute(writer, context, [], null, false);
+        var res = context.RunTemplate(compiledTemplate, [], null, hasPassThrough: false, preserveIndentation: true);
         _output.WriteLine("--- begin ---");
-        _output.WriteLine(writer.ToString());
+        _output.WriteLine(res);
         _output.WriteLine("--- end ---");
         _output.WriteLine($"Returned: {res}");
-        return writer.ToString();
+        return res;
     }
 
 }

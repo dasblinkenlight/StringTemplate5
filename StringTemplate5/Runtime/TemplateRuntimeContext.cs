@@ -174,7 +174,7 @@ public sealed class TemplateRuntimeContext {
                     ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
-            return template.Execute(writer, this, [], null, false, 0);
+            return ExecuteTemplate(template, writer, BuildFrameForTemplate(template, []), 0);
         }
         Debug.Assert(obj != null);
         obj = GetEnumeratorFromEnumerable(obj); // normalize
@@ -330,7 +330,7 @@ public sealed class TemplateRuntimeContext {
                 continue;
             }
             using var writer = new StringWriter();
-            template.Execute(writer, this, arguments, null, false, iterationCount++);
+            ExecuteTemplate(template, writer, BuildFrameForTemplate(template, arguments), iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
@@ -376,9 +376,10 @@ public sealed class TemplateRuntimeContext {
         object?[] arguments,
         string[]? names,
         bool hasPassThrough,
+        bool noIndentation,
         int iterationNumber
     ) => TemplateLookup.TryGetValue(name, out var template) ?
-        RunTemplate(template, arguments, names, hasPassThrough, iterationNumber) :
+        RunTemplate(template, arguments, names, hasPassThrough, noIndentation, iterationNumber) :
         string.Empty;
 
     internal string RunTemplate(
@@ -386,14 +387,24 @@ public sealed class TemplateRuntimeContext {
         object?[] arguments,
         string[]? names,
         bool hasPassThrough,
-        int iterationNumber
+        bool preserveIndentation = false,
+        int iterationNumber = 0
     ) {
         Debug.Assert(names == null || names.Length == arguments.Length);
         using var writer = new StringWriter();
+        var locals = BuildFrameForTemplate(template, arguments, names, hasPassThrough);
+        if (preserveIndentation) {
+            ExecuteTemplate(template, writer, locals, iterationNumber);
+            return writer.ToString();
+        }
+        // temporarily switch out the controller for a no-indentation one
         var oldController = Controller;
-        Controller = new NoIndentWritingController();
-        template.Execute(writer, this, arguments, names, hasPassThrough, iterationNumber);
-        Controller = oldController;
+        try {
+            Controller = new NoIndentWritingController();
+            ExecuteTemplate(template, writer, locals, iterationNumber);
+        } finally {
+            Controller = oldController;
+        }
         return writer.ToString();
     }
 
@@ -561,11 +572,11 @@ public sealed class TemplateRuntimeContext {
         return expr.Compile();
     }
 
-    internal object?[] BuildFrameForTemplate(
+    private object?[] BuildFrameForTemplate(
         ITemplate template,
         object?[] arguments,
-        string[]? argNames,
-        bool hasPassThrough
+        string[]? argNames = null,
+        bool hasPassThrough = false
     ) {
         if (arguments.Length > template.Parameters.Count) {
             ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
@@ -622,7 +633,8 @@ public sealed class TemplateRuntimeContext {
             }
             locals[index] = GetContextVariable(param.Name) ?? param.DefaultValue;
             if (locals[index] == null && param.TemplateDefault != null) {
-                locals[index] = RunTemplate(param.TemplateDefault, [], null, false, 0);
+                locals[index] = RunTemplate(
+                    param.TemplateDefault, [], null, hasPassThrough: false);
             }
         }
         return locals;
@@ -653,6 +665,18 @@ public sealed class TemplateRuntimeContext {
             obj);
 
         return expr.Compile();
+    }
+
+    private int ExecuteTemplate(
+        CompiledTemplate template,
+        TextWriter writer,
+        object?[] locals,
+        int iterationCount
+    ) {
+        PushFrame(template, locals);
+        var result = template.Execute(writer, this, iterationCount);
+        PopFrame();
+        return result;
     }
 
 #region Builtin Functions

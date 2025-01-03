@@ -37,7 +37,7 @@ public class AbstractParserTester {
         TemplateRuntimeContext context,
         params (string name, string template, string[] paramNames)[] other
     ) {
-        var compiled = TemplateCompiler.Compile(template, "<anonymous>", ErrorListener);
+        var compiledTemplate = TemplateCompiler.Compile(template, "<anonymous>", ErrorListener);
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
@@ -46,14 +46,13 @@ public class AbstractParserTester {
                 t.name,
                 ErrorListener,
                 parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()));
-        using var writer = new StringWriter();
-        var res = compiled.Execute(writer, context, [], null, false);
+        var res = context.RunTemplate(compiledTemplate, [], null, hasPassThrough: false, preserveIndentation: true);
         context.TemplateLookup = oldOtherTemplates;
         _output.WriteLine("--- begin ---");
-        _output.WriteLine(writer.ToString());
+        _output.WriteLine(res);
         _output.WriteLine("--- end ---");
         _output.WriteLine($"Returned: {res}");
-        return writer.ToString() ?? "";
+        return res;
     }
 
     protected class User {
