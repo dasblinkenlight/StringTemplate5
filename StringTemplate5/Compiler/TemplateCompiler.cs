@@ -19,12 +19,12 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private readonly ITemplateErrorListener _errorListener;
 
     private bool _isAfterIndent;
-    private Dictionary<string,FormalArgument> _symbolTable = new();
+    private Dictionary<string,FormalParameter> _symbolTable = new();
     private const string SubtemplatePrefix = "_sub";
     private const string SubtemplateArgI = "i";
     private const string SubtemplateArgI0 = "i0";
-    private const string ImplicitArgumentName = "it";
-    private static readonly FormalArgument _implicitArgument = new (ImplicitArgumentName, 0);
+    private const string ImplicitParameterName = "it";
+    private static readonly FormalParameter _implicitTemplateParameter = new (ImplicitParameterName, 0);
     private readonly List<CompiledTemplate> _subTemplates = new();
 
     public static CompiledTemplate CompileAnonymous(
@@ -40,7 +40,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         ITemplateErrorListener errorListener,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null,
-        FormalArgument[]? parameters = null
+        FormalParameter[]? parameters = null
     ) {
         var stream = new AntlrInputStream(new StringReader(template));
         var lexer = new TemplateLexer(
@@ -58,7 +58,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         string name,
         string fullText,
         ITemplateErrorListener errorListener,
-        FormalArgument[]? parameters
+        FormalParameter[]? parameters
     ) {
         var visitor = new TemplateCompiler(errorListener, parameters);
         var expression = visitor.VisitFullTemplate(template);
@@ -68,12 +68,11 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             name,
             fullText,
             parametersInOrder,
-            parameters?.Length ?? 0,
             impl,
             visitor._subTemplates);
     }
 
-    private TemplateCompiler(ITemplateErrorListener errorListener, FormalArgument[]? parameters) {
+    private TemplateCompiler(ITemplateErrorListener errorListener, FormalParameter[]? parameters) {
         _errorListener = errorListener;
         if (parameters == null) {
             return;
@@ -333,18 +332,17 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     public override SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
         // preserve outer state
         var currentSymTable = _symbolTable;
-        _symbolTable = new Dictionary<string,FormalArgument>();
+        _symbolTable = new Dictionary<string,FormalParameter>();
         var formalArgNames = subTemplate.ID();
         if (formalArgNames?.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
                 var nextIndex = _symbolTable.Count;
-                var formalArgument =  new FormalArgument(argName, nextIndex); // no defaults on args of subtemplates
+                var formalArgument =  new FormalParameter(argName, nextIndex); // no defaults on args of subtemplates
                 _symbolTable.Add(argName, formalArgument);
             }
         } else {
-            _symbolTable.Add(ImplicitArgumentName, _implicitArgument);
+            _symbolTable.Add(ImplicitParameterName, _implicitTemplateParameter);
         }
-        var numExplicitParameters = _symbolTable.Count;
         var expression = VisitTemplate(subTemplate.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         var arguments = _symbolTable.Values.OrderBy(a => a.Index).ToArray();
@@ -353,7 +351,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             $"{SubtemplatePrefix}{_subTemplates.Count}",
             subTemplate.template().GetText(),
             arguments,
-            numExplicitParameters,
             impl);
         _subTemplates.Add(subtemplate);
         // restore outer state

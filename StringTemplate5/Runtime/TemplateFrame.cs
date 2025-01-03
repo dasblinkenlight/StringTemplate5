@@ -20,7 +20,7 @@ internal sealed class TemplateFrame {
     public object? this[int index] => _locals[index];
 
     private bool TryGetLocal(string name, out object? value) {
-        if (Template.ArgLookup.TryGetValue(name, out var index)) {
+        if (Template.TryGetFrameVariableIndex(name, out var index)) {
             value = _locals[index];
             return true;
         }

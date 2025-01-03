@@ -233,7 +233,6 @@ public sealed class TemplateRuntimeContext {
             formatString = options[(int)RenderOption.Format];
         }
         var r = GetAttributeRenderer(obj.GetType());
-
         string? val;
         if (r != null) {
             val = r.Render(obj, formatString, _culture);
@@ -279,7 +278,7 @@ public sealed class TemplateRuntimeContext {
         return renderer;
     }
 
-    internal object? GetContextVariable(string name) => _ctxVars.GetValueOrDefault(name);
+    private object? GetContextVariable(string name) => _ctxVars.GetValueOrDefault(name);
 
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
@@ -289,7 +288,7 @@ public sealed class TemplateRuntimeContext {
             return Array.Empty<string>();
         }
         // all templates in a rotation group must have the same number of explicit parameters
-        var numParams = templates.Where(t => t != null).Select(t => t!.NumExplicitParameters).Distinct().ToArray();
+        var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
             ErrorListener.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
             return [];
@@ -344,7 +343,7 @@ public sealed class TemplateRuntimeContext {
         return _ctxVars.GetValueOrDefault(name);
     }
 
-    internal bool TryGetFrameAttribute(string name, out object? res) {
+    private bool TryGetFrameAttribute(string name, out object? res) {
         if (_topFrame?.TryGetValue(name, skipDictionaries: true, out res) == true) {
             return true;
         }
@@ -559,8 +558,74 @@ public sealed class TemplateRuntimeContext {
                 Expression.Call(instance, method),
                 typeof(object)),
             obj);
-
         return expr.Compile();
+    }
+
+    internal object?[] BuildFrameForTemplate(
+        ITemplate template,
+        object?[] arguments,
+        string[]? argNames,
+        bool hasPassThrough
+    ) {
+        if (arguments.Length > template.Parameters.Count) {
+            ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
+                arguments.Length, template.Name, template.Parameters.Count);
+            return new object?[template.Parameters.Count];
+        }
+        // validate names and decide if we need to re-order arguments
+        var needReordering = false;
+        var argNameIndex = new int[argNames?.Length ?? 0];
+        var includedInNames = new bool[template.Parameters.Count];
+        if (argNames != null) {
+            for (var i = 0; i < argNames.Length; ++i) {
+                if (template.TryGetFrameVariableIndex(argNames[i], out var idx)) {
+                    if (idx != i) {
+                        needReordering = true;
+                    }
+                    argNameIndex[i] = idx;
+                    includedInNames[idx] = true;
+                } else {
+                    ErrorListener.RuntimeError(
+                        TemplateErrorType.ArgumentNameUnknown, null, argNames[i]);
+                    return new object?[template.Parameters.Count];
+                }
+            }
+        }
+        // prepare locals
+        var locals = new object?[template.Parameters.Count];
+        // copy arguments into parameter positions
+        if (!needReordering) {
+            arguments.CopyTo(locals, 0);
+        } else {
+            Debug.Assert(argNames != null);
+            for (var i = 0; i < argNames.Length; ++i) {
+                // We know the lookup is going to succeed
+                locals[argNameIndex[i]] = arguments[i];
+            }
+        }
+        // assign pass-through values ahead of the defaults
+        if (hasPassThrough) {
+            Debug.Assert(argNames != null);
+            foreach (var param in template.Parameters.Where(p => !includedInNames[p.Index])) {
+                if (TryGetFrameAttribute(param.Name, out var value)) {
+                    locals[param.Index] = value;
+                }
+            }
+        }
+        // provide values for the omitted parameters
+        foreach (var param in template.Parameters.OfType<FormalParameter>()) {
+            var index = param.Index;
+            // When we have named arguments, we skip locals with non-null values;
+            // For positional arguments, skip positions up to arguments.Length.
+            if (locals[index] != null || (argNames == null && index < arguments.Length)) {
+                continue;
+            }
+            locals[index] = GetContextVariable(param.Name) ?? param.DefaultValue;
+            if (locals[index] == null && param.TemplateDefault != null) {
+                locals[index] = RunTemplate(param.TemplateDefault, [], null, false, 0);
+            }
+        }
+        return locals;
     }
 
     /// <summary>

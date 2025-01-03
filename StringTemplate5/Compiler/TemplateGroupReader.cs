@@ -124,17 +124,17 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
     }
 
     public override FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {
-        var res = new List<FormalArgument>();
+        var res = new List<FormalParameter>();
         var hasOptionalParameter = false;
         foreach (var fa in args.formalArg().Select(VisitFormalArg)) {
             var index = res.Count;
             switch (fa) {
                 case FormalArgValueResult faValue:
-                    res.Add(new FormalArgument(faValue.Name, index, faValue.ValueText, faValue.Value));
+                    res.Add(new FormalParameter(faValue.Name, index, faValue.ValueText, faValue.Value));
                     hasOptionalParameter = true;
                     break;
                 case FormalArgTemplateResult faTemplate:
-                    res.Add(new FormalArgument(faTemplate.Name, index, faTemplate.TemplateText, faTemplate.Template));
+                    res.Add(new FormalParameter(faTemplate.Name, index, faTemplate.TemplateText, faTemplate.Template));
                     hasOptionalParameter = true;
                     break;
                 default:
@@ -142,7 +142,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                         _errorListener.CompileTimeError(
                             TemplateErrorType.RequiredParameterAfterOptional, fa.Name, args.Start, null);
                     }
-                    res.Add(new FormalArgument(fa.Name, index));
+                    res.Add(new FormalParameter(fa.Name, index));
                     break;
             }
         }
@@ -269,7 +269,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
 
     internal record ReaderResult;
     private record NullResult : ReaderResult;
-    internal record FormalArgumentListResult(FormalArgument[] Arguments) : ReaderResult;
+    internal record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;
     internal record FormalArgResult(string Name) : ReaderResult;
     private record FormalArgValueResult(string Name, object Value, string ValueText) : FormalArgResult(Name);
     private record FormalArgTemplateResult(string Name, CompiledTemplate Template, string TemplateText) : FormalArgResult(Name);

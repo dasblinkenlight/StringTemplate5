@@ -45,7 +45,7 @@ public class AbstractParserTester {
                 t.template,
                 t.name,
                 ErrorListener,
-                parameters:t.paramNames.Select((name, index) => new FormalArgument(name, index)).ToArray()));
+                parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()));
         using var writer = new StringWriter();
         var res = compiled.Execute(writer, context, [], null, false);
         context.TemplateLookup = oldOtherTemplates;
