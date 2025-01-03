@@ -96,7 +96,7 @@ mapTemplateRefList
 mapTemplateRef
     :   invoke // direct named
     |   subtemplate // anonymous
-    |   LPAREN expr RPAREN LPAREN argExprList? RPAREN // indirect named
+    |   LPAREN expr RPAREN LPAREN args RPAREN // indirect named
     ;
 
 memberExpr

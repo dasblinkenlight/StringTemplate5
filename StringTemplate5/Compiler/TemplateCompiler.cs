@@ -422,8 +422,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         if (mapExpr.COLON() == null) {
             return memberExpr;
         }
+        var templateRefResult = VisitMapTemplateRef(mapExpr.mapTemplateRef());
         var templateRefs = Expression.NewArrayInit(
-            typeof(CompiledTemplate), VisitMapTemplateRef(mapExpr.mapTemplateRef()).Expr);
+            typeof(CompiledTemplate), templateRefResult.TemplateExpr);
         var templateArgs = Expression.NewArrayInit(typeof(object), memberExpr.Expr);
         return new ExpressionResult(Expression.Call(contextParam, applyTemplateMethodInfo, templateArgs, templateRefs));
     }
@@ -445,7 +446,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         var i = 0;
         do {
             var templateRefs = Expression.NewArrayInit(
-                typeof(CompiledTemplate), templateRefGroup[i++].Refs.Select(r => r.Expr));
+                typeof(CompiledTemplate), templateRefGroup[i++].Refs.Select(r => r.TemplateExpr));
             res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs);
             argArray = Expression.NewArrayInit(typeof(object), res);
         } while (i != templateRefGroup.Length);
@@ -458,18 +459,19 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     public override MapTemplateRefResult VisitMapTemplateRef(TemplateParser.MapTemplateRefContext templateRef) {
         if (templateRef.invoke() != null) {
             var invoke = VisitInvoke(templateRef.invoke());
-            // TODO: Decide what to do with these arguments
-            //var argArray = Expression.NewArrayInit(typeof(object), ToArgEvalExpressions(invoke.Args));
             return new MapTemplateRefResult(
-                Expression.Call(contextParam, getTemplateMethodInfo, Expression.Constant(invoke.Name)));
+                Expression.Call(contextParam, getTemplateMethodInfo, Expression.Constant(invoke.Name)),
+                invoke.Args);
         }
         if (templateRef.subtemplate() != null) {
             return new MapTemplateRefResult(
-                Expression.Constant(VisitSubtemplate(templateRef.subtemplate()).Template));
+                Expression.Constant(VisitSubtemplate(templateRef.subtemplate()).Template), new EmptyArgsResult());
         }
         if (templateRef.expr() != null) {
             var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
-            return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr));
+            var args = VisitArgs(templateRef.args());
+            return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr),
+                args);
         }
         _errorListener.InternalError(
             TemplateErrorType.InternalError, null, "MapTemplateRefResult does not cover all cases");
@@ -646,7 +648,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private record NamedArgsResult(NamedArgResult[] NamedArgs, bool HasPassThrough) : ArgsResult;
     internal record NamedArgListResult(NamedArgResult[] NamedArgs) : CodeGenResult;
     internal record NamedArgResult(string Name, Expression Expr) : CodeGenResult;
-    internal record MapTemplateRefResult(Expression Expr) : ExpressionResult(Expr);
+    internal record MapTemplateRefResult(Expression TemplateExpr, ArgsResult Args) : ExpressionResult(TemplateExpr);
     internal record MapTemplateRefListResult(MapTemplateRefResult[] Refs) : CodeGenResult;
     internal record MemberRefResult : CodeGenResult;
     private record DirectMemberRefResult(string Name) : MemberRefResult;
