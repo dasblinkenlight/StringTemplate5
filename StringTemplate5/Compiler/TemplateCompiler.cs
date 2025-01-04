@@ -303,7 +303,23 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             case SingleElementResult singleElementResult:
                 res.Add(singleElementResult.Expr);
                 break;
-            case RegionResult regionResult:
+            case IfStatResult ifStat:
+                // build if-then-else chain starting from the back
+                Expression ultimateElse;
+                if (ifStat.Else != null) {
+                    ultimateElse = ifStat.Else.Block;
+                } else {
+                    ultimateElse = zeroExpr;
+                }
+                var ifExpr = ifStat.Ifs.Reverse().Aggregate(
+                    ultimateElse,
+                    (current, guarded) => Expression.Condition(
+                        guarded.Conditional.Expr,
+                        guarded.Template.Block,
+                        current));
+                res.Add(ifExpr);
+                break;
+            case RegionResult region:
                 // TODO: Implement this
                 break;
         }
@@ -375,31 +391,25 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         return new SubtemplateResult(subtemplate);
     }
 
-    public override SingleElementResult VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
+    public override IfStatResult VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
         VisitIfstat(indentedIfStat.ifstat());
 
-    public override SingleElementResult VisitIfstat(TemplateParser.IfstatContext ifStat) {
-        // build if-then-else chain starting from the back
-        Expression elseExpr = zeroExpr;
-        if (ifStat.elsestat() != null) {
-            elseExpr = VisitElsestat(ifStat.elsestat()).Expr;
-        }
+    public override IfStatResult VisitIfstat(TemplateParser.IfstatContext ifStat) {
+        var guarded = new List<GuardedTemplateResult> {
+            new (VisitConditional(ifStat.conditional()), VisitTemplate(ifStat.template()))
+        };
         if (ifStat.elseifstat() != null) {
-            foreach (var elseIf in ifStat.elseifstat().Reverse()) {
-                var elseIfExprs = VisitElseifstat(elseIf);
-                elseExpr = Expression.Condition(elseIfExprs.Condition, elseIfExprs.ElseIf, elseExpr);
-            }
+            guarded.AddRange(ifStat.elseifstat().Select(VisitElseifstat));
         }
-        var conditionExpr = VisitConditional(ifStat.conditional()).Expr;
-        var ifTrueBranch = VisitTemplate(ifStat.template()).Block;
-        return new SingleElementResult(Expression.Condition(conditionExpr, ifTrueBranch, elseExpr));
+        var elseStat = ifStat.elsestat() != null ? VisitElsestat(ifStat.elsestat()) : null;
+        return new IfStatResult(guarded.ToArray(), elseStat, ifStat.indentedIfNull == null);
     }
 
-    public override ElseIfResult VisitElseifstat(TemplateParser.ElseifstatContext elseIf) =>
-        new (VisitConditional(elseIf.conditional()).Expr, VisitTemplate(elseIf.template()).Block);
+    public override GuardedTemplateResult VisitElseifstat(TemplateParser.ElseifstatContext elseIf) =>
+        new (VisitConditional(elseIf.conditional()), VisitTemplate(elseIf.template()));
 
-    public override SingleElementResult VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
-        new (VisitTemplate(elseStat.template()).Block);
+    public override TemplateGenResult VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
+        VisitTemplate(elseStat.template());
 
     public override ConditionalResult VisitConditional(TemplateParser.ConditionalContext cond) {
         if (cond.memberExpr() != null) {
@@ -646,9 +656,10 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     internal record TemplateGenResult(BlockExpression Block) : CodeGenResult;
     internal record ElementResult(Expression[] Exprs) : CodeGenResult;
     internal record SingleElementResult(Expression Expr) : CodeGenResult;
-    internal record RegionResult : CodeGenResult;
+    internal record IfStatResult(GuardedTemplateResult[] Ifs, TemplateGenResult? Else, bool Indented) : CodeGenResult;
+    internal record GuardedTemplateResult(ConditionalResult Conditional, TemplateGenResult Template) : CodeGenResult;
+    internal record RegionResult() : CodeGenResult;
     internal record SubtemplateResult(CompiledTemplate Template) : CodeGenResult;
-    internal record ElseIfResult(Expression Condition, Expression ElseIf) : CodeGenResult;
     private record OptionResult(RenderOption Option, Expression Expr) : CodeGenResult;
     internal record ExpressionResult(Expression Expr) : CodeGenResult;
     internal record ConditionalResult(Expression Expr) : ExpressionResult(Expr);
