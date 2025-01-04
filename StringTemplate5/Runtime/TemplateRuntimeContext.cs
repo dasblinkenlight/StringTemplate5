@@ -280,7 +280,7 @@ public sealed class TemplateRuntimeContext {
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
-    internal IList<string?> ApplyTemplate(object[] inputs, CompiledTemplate?[]? templates) {
+    internal IList<string?> ApplyTemplate(object[] inputs, CompiledTemplate?[]? templates, TemplateArguments[] args) {
         if (templates == null || templates.Length == 0) {
             return Array.Empty<string>();
         }

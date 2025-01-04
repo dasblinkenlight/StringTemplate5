@@ -437,11 +437,13 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         if (mapExpr.COLON() == null) {
             return memberExpr;
         }
-        var templateRefResult = VisitMapTemplateRef(mapExpr.mapTemplateRef());
+        var mapRef = VisitMapTemplateRef(mapExpr.mapTemplateRef());
         var templateRefs = Expression.NewArrayInit(
-            typeof(CompiledTemplate), templateRefResult.TemplateExpr);
-        var templateArgs = Expression.NewArrayInit(typeof(object), memberExpr.Expr);
-        return new ExpressionResult(Expression.Call(contextParam, applyTemplateMethodInfo, templateArgs, templateRefs));
+            typeof(CompiledTemplate), mapRef.TemplateExpr);
+        var mappedArgs = Expression.NewArrayInit(typeof(object), memberExpr.Expr);
+        var extraArgs = Expression.NewArrayInit(typeof(TemplateArguments), ConstructTemplateArgs(mapRef.Args));
+        return new ExpressionResult(
+            Expression.Call(contextParam, applyTemplateMethodInfo, mappedArgs, templateRefs, extraArgs));
     }
 
     public override ExpressionResult VisitExpr(TemplateParser.ExprContext expr) {
@@ -461,9 +463,12 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         var i = 0;
         do {
             var templateRefs = Expression.NewArrayInit(
-                typeof(CompiledTemplate), templateRefGroup[i++].Refs.Select(r => r.TemplateExpr));
-            res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs);
+                typeof(CompiledTemplate), templateRefGroup[i].Refs.Select(r => r.TemplateExpr));
+            var extraArgs = Expression.NewArrayInit(
+                typeof(TemplateArguments),templateRefGroup[i].Refs.Select(r => ConstructTemplateArgs(r.Args)));
+            res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs);
             argArray = Expression.NewArrayInit(typeof(object), res);
+            i++;
         } while (i != templateRefGroup.Length);
         return new ExpressionResult(res);
     }
