@@ -297,4 +297,46 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, ErrorListener.Errors);
     }
 
+
+    [Fact]
+    public void TestZipRotateExtraArgs() {
+        const string templates = """
+            main(x, y) ::= <<
+            < x, y : a("#"), b("@"), c("$") : d("RRR") >
+            >>
+            a(z, x, y) ::= "A(<x>~<y>~<z>)"
+            b(z, x, y) ::= "B(<x>+<y>+<z>)"
+            c(z, x, y) ::= "C(<x>-<y>-<z>)"
+            d(y, x) ::= <%
+            D(<x>|<y>)
+            %>
+            """;
+        WriteFile(TmpDir, "t.stg", templates);
+        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var ctx = MakeRuntimeContext(group:group);
+        ctx.Add("x", "1");
+        ctx.Add("x", "2");
+        ctx.Add("x", "3");
+        ctx.Add("x", "4");
+        ctx.Add("x", "5");
+        ctx.Add("x", "6");
+        ctx.Add("y", "a");
+        ctx.Add("y", "s");
+        ctx.Add("y", "d");
+        ctx.Add("y", "f");
+        const string expected = """
+            D(A(1~a~#)|RRR)
+            D(B(2+s+@)|RRR)
+            D(C(3-d-$)|RRR)
+            D(A(4~f~#)|RRR)
+            D(B(5++@)|RRR)
+            D(C(6--$)|RRR)
+
+            """;
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
 }

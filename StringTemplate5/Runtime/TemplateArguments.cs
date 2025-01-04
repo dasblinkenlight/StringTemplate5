@@ -1,8 +1,10 @@
+using System;
+
 namespace StringTemplate5.Runtime;
 
 public sealed class TemplateArguments {
 
-    public static TemplateArguments Empty = new ([], null, false);
+    public static TemplateArguments Empty = new ([]);
 
     public object?[] Arguments { get; }
 
@@ -14,6 +16,13 @@ public sealed class TemplateArguments {
         Arguments = arguments;
         ArgNames = argNames;
         HasPassThrough = hasPassThrough;
+    }
+
+    public TemplateArguments Amend(object?[] extraArguments) {
+        var args = new object?[Arguments.Length  + extraArguments.Length];
+        Array.Copy(Arguments, 0, args, 0, Arguments.Length);
+        Array.Copy(extraArguments, 0, args, Arguments.Length, extraArguments.Length);
+        return new TemplateArguments(args, ArgNames, HasPassThrough);
     }
 
 }

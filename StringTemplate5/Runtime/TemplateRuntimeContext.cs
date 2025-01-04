@@ -280,22 +280,27 @@ public sealed class TemplateRuntimeContext {
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
-    internal IList<string?> ApplyTemplate(object[] inputs, CompiledTemplate?[]? templates, TemplateArguments[] args) {
+    internal IList<string?> ApplyTemplate(object[] inputs, CompiledTemplate?[]? templates, TemplateArguments[] extraArgs) {
         if (templates == null || templates.Length == 0) {
             return Array.Empty<string>();
         }
-        // all templates in a rotation group must have the same number of explicit parameters
+        Debug.Assert(extraArgs.Length == templates.Length);
+        var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
+        // all templates in a rotation group must match the number of explicit parameters with extra args
+        foreach (var (template, args) in templates.Where(t => t != null).Zip(extraArgs, (t, a) => (t, a))) {
+            var numArgs = args.Arguments.Length + enumerators.Length;
+            if (numArgs != template!.Parameters.Count) {
+                _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
+                    null, template!.Parameters.Count, enumerators.Length);
+                return [];
+            }
+        }
         var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
-            _errorListener.RuntimeError(TemplateErrorType.MapRotateArgumentCountMismatch, null);
-            return [];
         }
         var commonNumArguments = numParams.Single();
-        var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
         if (commonNumArguments != enumerators.Length) {
-            _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
-                null, commonNumArguments, enumerators.Length);
-            return [];
+
         }
         // iterate until none of the iterators can produce a value
         var iterationCount = 0;
@@ -326,8 +331,9 @@ public sealed class TemplateRuntimeContext {
                 res.Add(null);
                 continue;
             }
+            var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
-            var argsObj = BuildFrameForTemplate(template, new TemplateArguments(arguments));
+            var argsObj = BuildFrameForTemplate(template,amendedArgs);
             ExecuteTemplate(template, writer, argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
