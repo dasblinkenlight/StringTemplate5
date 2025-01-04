@@ -25,7 +25,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private const string SubtemplateArgI0 = "i0";
     private const string ImplicitParameterName = "it";
     private static readonly FormalParameter _implicitTemplateParameter = new (ImplicitParameterName, 0);
-    private readonly List<CompiledTemplate> _subTemplates = new();
+    private readonly List<CompiledTemplate> _subTemplates = [];
 
     public static CompiledTemplate CompileAnonymous(
         string template,
@@ -248,16 +248,17 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             zeroExpr
         );
 
-    private Expression ExpressionGetFrameAttribute(int index) =>
+    private static MethodCallExpression ExpressionGetFrameAttribute(int index) =>
         Expression.Call(contextParam, getFrameAttrMethodInfo, Expression.Constant(index));
 
-    private Expression ExpressionGetAttribute(string attributeName) =>
+    private static MethodCallExpression ExpressionGetAttribute(string attributeName) =>
         Expression.Call(contextParam, getAttrMethodInfo, Expression.Constant(attributeName), falseExpression);
 
     private Expression ExpressionGetAttributeIndirect(Expression attributeIndirect) =>
         Expression.Call(contextParam, getAttrMethodInfo, attributeIndirect, falseExpression);
 
-    private Expression ExpressionToString(Expression arg) => Expression.Call(contextParam, toStringMethodInfo, arg);
+    private static MethodCallExpression ExpressionToString(Expression arg) =>
+        Expression.Call(contextParam, toStringMethodInfo, arg);
 
     private static Expression ExpressionCheckTrue(Expression expression) =>
         expression.Type == typeof(bool) ? expression : Expression.Call(null, checkTrueMethodInfo, expression);
@@ -457,19 +458,17 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             }
             return memberExprs.Single();
         }
-        var templateRefGroup = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
+        var templateRefGroups = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
         var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Expr));
-        Expression res;
-        var i = 0;
-        do {
+        Expression res = nullStrArrayExpr;
+        foreach (var refGroup in templateRefGroups) {
             var templateRefs = Expression.NewArrayInit(
-                typeof(CompiledTemplate), templateRefGroup[i].Refs.Select(r => r.TemplateExpr));
+                typeof(CompiledTemplate), refGroup.Refs.Select(r => r.TemplateExpr));
             var extraArgs = Expression.NewArrayInit(
-                typeof(TemplateArguments),templateRefGroup[i].Refs.Select(r => ConstructTemplateArgs(r.Args)));
+                typeof(TemplateArguments), refGroup.Refs.Select(r => ConstructTemplateArgs(r.Args)));
             res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs);
             argArray = Expression.NewArrayInit(typeof(object), res);
-            i++;
-        } while (i != templateRefGroup.Length);
+        }
         return new ExpressionResult(res);
     }
 
@@ -527,10 +526,10 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
 
     public override ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
         if (primary.FALSE() != null) {
-            return new ConstResult(falseExpression);
+            return new ExpressionResult(falseExpression);
         }
         if (primary.TRUE() != null) {
-            return new ConstResult(trueExpression);
+            return new ExpressionResult(trueExpression);
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
@@ -540,7 +539,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                     $"Parser ensures that quoted string is at least 2 char long; actual length: {textInQuotes.Length}");
                 Debug.Fail("Internal error always throws");
             }
-            return new ConstResult(Expression.Constant(textInQuotes.Unquote()));
+            return new ExpressionResult(Expression.Constant(textInQuotes.Unquote()));
         }
         if (primary.ID() != null) {
             var attrName = primary.ID().GetText();
@@ -577,12 +576,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         if (primary.expr() != null) {
             // indirect reference
             var indirect = VisitExpr(primary.expr()).Expr;
-            Expression res;
-            if (primary.hasArgs == null) {
-                res = ExpressionToString(indirect);
-            } else {
-                res = RunTemplateByNameExpression(ExpressionToString(indirect), VisitArgs(primary.args()));
-            }
+            var res = primary.hasArgs == null ?
+                ExpressionToString(indirect) :
+                RunTemplateByNameExpression(ExpressionToString(indirect), VisitArgs(primary.args()));
             return new ExpressionResult(res);
         }
         if (primary.list() != null) {
@@ -655,7 +651,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     internal record ElseIfResult(Expression Condition, Expression ElseIf) : CodeGenResult;
     private record OptionResult(RenderOption Option, Expression Expr) : CodeGenResult;
     internal record ExpressionResult(Expression Expr) : CodeGenResult;
-    private record ConstResult(ConstantExpression Const) : ExpressionResult(Const);
     internal record ConditionalResult(Expression Expr) : ExpressionResult(Expr);
     internal record ListExpressionResult(Expression Expr) : ExpressionResult(Expr);
     private record AttributeRefResult(Expression Expr) : ExpressionResult(Expr);
