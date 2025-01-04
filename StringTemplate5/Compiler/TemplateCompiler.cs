@@ -110,6 +110,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         GetMethod(nameof(TemplateRuntimeContext.BuiltinStrlen), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo builtinReverseMethodInfo = typeof(TemplateRuntimeContext).
         GetMethod(nameof(TemplateRuntimeContext.BuiltinReverse), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly ConstructorInfo templateArgumentsConstructorInfo = typeof(TemplateArguments).
+        GetConstructor([typeof(object[]), typeof(string[]), typeof(bool)])!;
+
     private static readonly MethodInfo toStringMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ToString),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -163,6 +166,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private static readonly MemberExpression controllerExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.Controller));
     private static readonly MemberExpression newLineExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.NewLine));
     private static readonly MemberExpression newLineLengthExpr = Expression.Property(newLineExpr, nameof(string.Length));
+    private static readonly ConstantExpression EmptyArgsExpression = Expression.Constant(TemplateArguments.Empty);
     private static readonly BlockExpression popIndentationExpr = Expression.Block(
         Expression.Call(controllerExpr, popIndentMethodInfo), zeroExpr);
 
@@ -203,18 +207,34 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         Expression.AddAssign(charsCurrentLineVar, tmpVar),
         tmpVar);
 
-    private static Expression ExpressionWriteString(string text) => Expression.Call(
+    private static MethodCallExpression ExpressionWriteString(string text) => Expression.Call(
         controllerExpr,
         writeMethodInfo,
         writerParam,
         Expression.Constant(text),
         nullStrExpr);
 
-    private static Expression ExpressionIndent(string text) => Expression.Block(
+    private static BlockExpression ExpressionIndent(string text) => Expression.Block(
         Expression.Call(
         controllerExpr,
         pushIndentMethodInfo,
         Expression.Constant(text)), zeroExpr);
+
+    private static NewExpression ConstructTemplateArgs(ArgsResult argsRes) {
+        (Expression[] args, string[]? argNames, var hasPassThrough) = argsRes switch {
+            EmptyArgsResult _ => ([], null, false),
+            PassThroughArgsResult _ => ([], [], true),
+            ArgListResult argList => (argList.Exprs, null, false),
+            NamedArgsResult namedArgs => (
+                namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
+                namedArgs.NamedArgs.Select(a => a.Name).ToArray(), namedArgs.HasPassThrough),
+            _ => throw new InvalidOperationException()
+        };
+        return Expression.New(templateArgumentsConstructorInfo,
+            Expression.NewArrayInit(typeof(object), args),
+            Expression.Constant(argNames, typeof(string[])),
+            hasPassThrough ? trueExpression : falseExpression);
+    }
 
     private Expression ExpressionWriteNewline() => _isAfterIndent
         ? writeNewlineExpr
@@ -245,19 +265,14 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private static Expression ExpressionWriteObject(Expression objExpr, Expression options) =>
         Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, options);
 
-    private static Expression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult, bool noIndentation) {
-        var args = ToArgEvalExpressions(argsResult);
-        var argArray = Expression.NewArrayInit(typeof(object), args.Exprs);
-        return Expression.Call(
+    private static Expression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
+        Expression.Call(
             contextParam,
             runTemplateByNameMethodInfo,
             nameExpr,
-            argArray,
-            args.Names != null ? Expression.Constant(args.Names) : nullStrArrayExpr,
-            args.HasPassThrough ? trueExpression : falseExpression,
-            noIndentation ? trueExpression : falseExpression,
+            ConstructTemplateArgs(argsResult),
+            falseExpression,
             iterationCountParam);
-    }
 
     public override TemplateGenResult VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) {
         return VisitTemplate(templateAndEof.template());
@@ -534,9 +549,18 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         }
         if (primary.invoke() != null) {
             var invoke = VisitInvoke(primary.invoke());
-            var expr = _builtInFunctions.TryGetValue(invoke.Name, out var builtin) ?
-                Expression.Call(builtin, ToArgEvalExpressions(invoke.Args).Exprs) :
-                RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args, noIndentation: false);
+            Expression expr;
+            if (_builtInFunctions.TryGetValue(invoke.Name, out var builtin)) {
+                var args = invoke.Args switch {
+                    EmptyArgsResult _ => [],
+                    ArgListResult argList => argList.Exprs,
+                    _ => throw new InvalidOperationException()
+                };
+                expr = Expression.Call(builtin, args);
+            } else {
+                expr = RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args);
+            }
+
             return new ExpressionResult(expr);
         }
         if (primary.conditional() != null) {
@@ -552,10 +576,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             if (primary.hasArgs == null) {
                 res = ExpressionToString(indirect);
             } else {
-                res = RunTemplateByNameExpression(
-                    ExpressionToString(indirect),
-                    VisitArgs(primary.args()),
-                    noIndentation: true);
+                res = RunTemplateByNameExpression(ExpressionToString(indirect), VisitArgs(primary.args()));
             }
             return new ExpressionResult(res);
         }
@@ -609,20 +630,13 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
-    private static (Expression[] Exprs, string[]? Names, bool HasPassThrough) ToArgEvalExpressions(ArgsResult args) =>
-        args switch {
-            EmptyArgsResult _ => ([], null, false),
-            PassThroughArgsResult _ => ([], [], true),
-            ArgListResult argList => (argList.Exprs, null, false),
-            NamedArgsResult namedArgs => (
-                namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
-                namedArgs.NamedArgs.Select(a => a.Name).ToArray(), namedArgs.HasPassThrough),
-            _ => throw new InvalidOperationException()
-        };
-
-    private Expression ToSubtemplateInvocation(CompiledTemplate template) =>
-        Expression.Call(contextParam, runTemplateMethodInfo, Expression.Constant(template),
-            emptyObjArrayExpr, nullStrArrayExpr, falseExpression, falseExpression, iterationCountParam);
+    private Expression ToSubtemplateInvocation(CompiledTemplate template) => Expression.Call(
+        contextParam,
+        runTemplateMethodInfo,
+        Expression.Constant(template),
+        EmptyArgsExpression,
+        falseExpression,
+        iterationCountParam);
 
     protected override CodeGenResult DefaultResult { get; } = new NullResult();
 

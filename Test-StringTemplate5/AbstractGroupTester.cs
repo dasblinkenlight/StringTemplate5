@@ -35,7 +35,7 @@ public class AbstractGroupTester : AbstractParserTester {
     protected string Render(ITemplate template, TemplateRuntimeContext context) {
         var compiledTemplate = template as CompiledTemplate;
         Assert.NotNull(compiledTemplate);
-        var res = context.RunTemplate(compiledTemplate, [], null, hasPassThrough: false, preserveIndentation: true);
+        var res = context.RunTemplate(compiledTemplate, TemplateArguments.Empty, preserveIndentation: true);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

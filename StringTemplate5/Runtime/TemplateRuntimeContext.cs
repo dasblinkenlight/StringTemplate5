@@ -171,7 +171,7 @@ public sealed class TemplateRuntimeContext {
                     _errorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
-            return ExecuteTemplate(template, writer, BuildFrameForTemplate(template, []), 0);
+            return ExecuteTemplate(template, writer, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
         }
         Debug.Assert(obj != null);
         obj = GetEnumeratorFromEnumerable(obj); // normalize
@@ -327,7 +327,8 @@ public sealed class TemplateRuntimeContext {
                 continue;
             }
             using var writer = new StringWriter();
-            ExecuteTemplate(template, writer, BuildFrameForTemplate(template, arguments), iterationCount++);
+            var argsObj = BuildFrameForTemplate(template, new TemplateArguments(arguments));
+            ExecuteTemplate(template, writer, argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
@@ -370,26 +371,22 @@ public sealed class TemplateRuntimeContext {
 
     internal string RunTemplateByName(
         string name,
-        object?[] arguments,
-        string[]? names,
-        bool hasPassThrough,
+        TemplateArguments args,
         bool noIndentation,
         int iterationNumber
     ) => TemplateLookup.TryGetValue(name, out var template) ?
-        RunTemplate(template, arguments, names, hasPassThrough, noIndentation, iterationNumber) :
+        RunTemplate(template, args, noIndentation, iterationNumber) :
         string.Empty;
 
     internal string RunTemplate(
         CompiledTemplate template,
-        object?[] arguments,
-        string[]? names,
-        bool hasPassThrough,
+        TemplateArguments args,
         bool preserveIndentation = false,
         int iterationNumber = 0
     ) {
-        Debug.Assert(names == null || names.Length == arguments.Length);
+        Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
-        var locals = BuildFrameForTemplate(template, arguments, names, hasPassThrough);
+        var locals = BuildFrameForTemplate(template, args);
         var oldController = Controller;
         try {
             if (!preserveIndentation) {
@@ -566,24 +563,19 @@ public sealed class TemplateRuntimeContext {
         return expr.Compile();
     }
 
-    private object?[] BuildFrameForTemplate(
-        ITemplate template,
-        object?[] arguments,
-        string[]? argNames = null,
-        bool hasPassThrough = false
-    ) {
-        if (arguments.Length > template.Parameters.Count) {
+    private object?[] BuildFrameForTemplate(ITemplate template, TemplateArguments args) {
+        if (args.Arguments.Length > template.Parameters.Count) {
             _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
-                arguments.Length, template.Name, template.Parameters.Count);
+                args.Arguments.Length, template.Name, template.Parameters.Count);
             return new object?[template.Parameters.Count];
         }
         // validate names and decide if we need to re-order arguments
         var needReordering = false;
-        var argNameIndex = new int[argNames?.Length ?? 0];
+        var argNameIndex = new int[args.ArgNames?.Length ?? 0];
         var includedInNames = new bool[template.Parameters.Count];
-        if (argNames != null) {
-            for (var i = 0; i < argNames.Length; ++i) {
-                if (template.TryGetFrameVariableIndex(argNames[i], out var idx)) {
+        if (args.ArgNames != null) {
+            for (var i = 0; i < args.ArgNames.Length; ++i) {
+                if (template.TryGetFrameVariableIndex(args.ArgNames[i], out var idx)) {
                     if (idx != i) {
                         needReordering = true;
                     }
@@ -591,7 +583,7 @@ public sealed class TemplateRuntimeContext {
                     includedInNames[idx] = true;
                 } else {
                     _errorListener.RuntimeError(
-                        TemplateErrorType.ArgumentNameUnknown, null, argNames[i]);
+                        TemplateErrorType.ArgumentNameUnknown, null, args.ArgNames[i]);
                     return new object?[template.Parameters.Count];
                 }
             }
@@ -600,17 +592,17 @@ public sealed class TemplateRuntimeContext {
         var locals = new object?[template.Parameters.Count];
         // copy arguments into parameter positions
         if (!needReordering) {
-            arguments.CopyTo(locals, 0);
+            args.Arguments.CopyTo(locals, 0);
         } else {
-            Debug.Assert(argNames != null);
-            for (var i = 0; i < argNames.Length; ++i) {
+            Debug.Assert(args.ArgNames != null);
+            for (var i = 0; i < args.ArgNames.Length; ++i) {
                 // We know the lookup is going to succeed
-                locals[argNameIndex[i]] = arguments[i];
+                locals[argNameIndex[i]] = args.Arguments[i];
             }
         }
         // assign pass-through values ahead of the defaults
-        if (hasPassThrough) {
-            Debug.Assert(argNames != null);
+        if (args.HasPassThrough) {
+            Debug.Assert(args.ArgNames != null);
             foreach (var param in template.Parameters.Where(p => !includedInNames[p.Index])) {
                 if (TryGetFrameAttribute(param.Name, out var value)) {
                     locals[param.Index] = value;
@@ -622,13 +614,12 @@ public sealed class TemplateRuntimeContext {
             var index = param.Index;
             // When we have named arguments, we skip locals with non-null values;
             // For positional arguments, skip positions up to arguments.Length.
-            if (locals[index] != null || (argNames == null && index < arguments.Length)) {
+            if (locals[index] != null || (args.ArgNames == null && index < args.Arguments.Length)) {
                 continue;
             }
             locals[index] = GetContextVariable(param.Name) ?? param.DefaultValue;
             if (locals[index] == null && param.TemplateDefault != null) {
-                locals[index] = RunTemplate(
-                    param.TemplateDefault, [], null, hasPassThrough: false);
+                locals[index] = RunTemplate(param.TemplateDefault, TemplateArguments.Empty);
             }
         }
         return locals;

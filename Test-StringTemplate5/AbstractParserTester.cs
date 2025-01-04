@@ -46,7 +46,7 @@ public class AbstractParserTester {
                 t.name,
                 ErrorListener,
                 parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()));
-        var res = context.RunTemplate(compiledTemplate, [], null, hasPassThrough: false, preserveIndentation: true);
+        var res = context.RunTemplate(compiledTemplate, TemplateArguments.Empty, preserveIndentation: true);
         context.TemplateLookup = oldOtherTemplates;
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
