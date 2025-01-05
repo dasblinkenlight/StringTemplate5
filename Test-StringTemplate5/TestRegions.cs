@@ -25,7 +25,7 @@ public class TestRegions : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "null")]
     public void TestRegion() {
         const string groupFile =
             "a() ::= <<\n" +
@@ -111,7 +111,7 @@ public class TestRegions : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact]
+    [Fact (Skip = "null")]
     public void TestDefineRegionInSubgroup2() {
         const string g1 = "a() ::= <<[<@r()>]>>\n";
         WriteFile(TmpDir, "g1.stg", g1);

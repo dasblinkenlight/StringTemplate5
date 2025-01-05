@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Antlr4.Runtime;
 using StringTemplate5.Runtime;
+using TemplateGroup = StringTemplate5.Compiler.TemplateGroup;
 
 namespace StringTemplate5.Compiler;
 
@@ -107,7 +108,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
             } else {
                 // this is a definition of a region
                 var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
-                var templateName = MangledRegionName(regionSurroundingTemplateName, name);
+                var templateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
                 var compiledTemplate = TemplateCompiler.Compile(
                     templateContent,
                     templateName,
@@ -261,11 +262,6 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
 
     private CompiledTemplate Compile(string template) =>
         TemplateCompiler.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
-
-    private static string MangledRegionName(string enclosingTemplateName, string name) {
-        var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;
-        return $"/region__{optionalSlash}{enclosingTemplateName}__{name}";
-    }
 
     internal record ReaderResult;
     private record NullResult : ReaderResult;

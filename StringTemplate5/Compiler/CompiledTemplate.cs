@@ -15,10 +15,11 @@ internal class CompiledTemplate : ITemplate {
     public string Description { get; }
     public ITemplateGroup Group => _nativeGroup;
     public IReadOnlyList<IFormalParameter> Parameters => _parameters;
+    internal RegionType? RegionType { get; set; }
 
     private readonly IReadOnlyList<FormalParameter> _parameters;
     private readonly SortedList<string,int> _argLookup;
-    private readonly List<CompiledTemplate> _subTemplates;
+    private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
     private TemplateGroup _nativeGroup = TemplateGroup.InvariantGroup;
 
@@ -41,7 +42,8 @@ internal class CompiledTemplate : ITemplate {
         string description,
         FormalParameter[] parameters,
         CompiledTemplateDelegate impl,
-        IEnumerable<CompiledTemplate>? subTemplates = null
+        IEnumerable<CompiledTemplate>? subTemplates = null,
+        RegionType? regionType = null
     ) {
         Name = name;
         Description = description.RemoveUnnecessarySlashes();
@@ -49,6 +51,7 @@ internal class CompiledTemplate : ITemplate {
         _argLookup = new SortedList<string,int>(parameters.ToDictionary(a => a.Name, a => a.Index));
         _subTemplates = subTemplates?.ToList() ?? [];
         _impl = impl;
+        RegionType = regionType;
     }
 
     internal int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>

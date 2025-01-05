@@ -50,4 +50,9 @@ internal class TemplateGroup : ITemplateGroup {
 
     public TemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
 
+    public static string MangledRegionName(string enclosingTemplateName, string name) {
+        var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;
+        return $"/region__{optionalSlash}{enclosingTemplateName}__{name}";
+    }
+
 }
