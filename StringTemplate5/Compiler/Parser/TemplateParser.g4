@@ -33,12 +33,12 @@ option
 regionOptIndent
     :   indentBefore=INDENT? region
         // consume \n for <@end> on line by itself if multi-line embedded region
-        ({ _localctx?.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
+        ({ $ctx?.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
     ;
 
 region
-    :    LDELIM AT ID indentedIfNull=RDELIM
-        { if (TokenStream.LT(1).Type != NEWLINE && _localctx != null) { _localctx.indentedIfNull = null; } }
+    :   LDELIM AT ID indentedIfNull=RDELIM
+        { if (TokenStream.LT(1).Type != NEWLINE && $ctx != null) { $ctx.indentedIfNull = null; } }
         template
         indentAfter=INDENT? LDELIM REGION_END RDELIM
     ;
@@ -50,12 +50,12 @@ subtemplate // ignore final INDENT before } as it's not part of the outer indent
 ifstatOptIndent
     :   INDENT? ifstat
         // consume \n for <endif> on line by itself if multi-line IF
-        ({ _localctx?.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
+        ({ $ctx?.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
     ;
 
 ifstat
     :   INDENT? LDELIM IF LPAREN conditional RPAREN indentedIfNull=RDELIM
-            { if (TokenStream.LT(1).Type != NEWLINE && _localctx != null) { _localctx.indentedIfNull = null; } }
+            { if (TokenStream.LT(1).Type != NEWLINE && $ctx != null) { $ctx.indentedIfNull = null; } }
             template
             elseifstat *
             elsestat ?
@@ -112,7 +112,7 @@ primary
     :   TRUE
     |   FALSE
     |   STRING
-    |   AT (SUPER super=DOT) includeRegion=ID LPAREN RPAREN
+    |   AT (SUPER super=DOT)? includeRegion=ID LPAREN RPAREN
     |   (invokeSuper=SUPER DOT)? invoke
     |   id=ID
     |   subtemplate
