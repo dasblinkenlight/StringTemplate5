@@ -273,7 +273,7 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Error reporting differences")]
+    [Fact (Skip = "Fix this")]
     public void TestMessedUpTemplateDoesntCauseRuntimeError() {
         const string templates = """
             main(p) ::= <<
@@ -289,7 +289,7 @@ public class TestGroupSyntax : AbstractGroupTester {
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        Render(st, ctx);
+        Render(st, ctx, expectErrors: true);
         string[] expected = [
             "context [/main] 1:1 attribute x isn't defined",
             "context [/main] 1:1 passed 1 arg(s) to template /f with 0 declared arg(s)",

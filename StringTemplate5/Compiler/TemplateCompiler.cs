@@ -17,9 +17,8 @@ using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>
 internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.CodeGenResult> {
 
     private readonly ITemplateErrorListener _errorListener;
-
     private readonly string _templateName;
-
+    private bool _noIndent;
     private bool _isAfterIndent;
     private Dictionary<string,FormalParameter> _symbolTable = new();
     private const string SubtemplatePrefix = "_sub";
@@ -273,13 +272,13 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     private static MethodCallExpression ExpressionWriteObject(Expression objExpr, Expression options) =>
         Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, options);
 
-    private static MethodCallExpression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
+    private MethodCallExpression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
         Expression.Call(
             contextParam,
             runTemplateByNameMethodInfo,
             nameExpr,
             ConstructTemplateArgs(argsResult),
-            falseExpression,
+            _noIndent ? falseExpression : trueExpression,
             iterationCountParam);
 
     private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult) =>
@@ -319,6 +318,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                 res.Add(singleElementResult.Expr);
                 break;
             case IfStatResult ifStat:
+                if (ifStat.Indent != null) {
+                    res.Add(ExpressionIndent(ifStat.Indent));
+                }
                 // build if-then-else chain starting from the back
                 Expression ultimateElse;
                 if (ifStat.Else != null) {
@@ -333,11 +335,20 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                         guarded.Template.Block,
                         current));
                 res.Add(ifExpr);
+                if (ifStat.Indent != null) {
+                    res.Add(popIndentationExpr);
+                }
                 break;
             case RegionResult region:
+                if (region.Indent != null) {
+                    res.Add(ExpressionIndent(region.Indent));
+                }
                 res.Add(ExpressionWriteObject(
                     RunTemplateByNameExpression(Expression.Constant(region.Name), EmptyArgs),
                     nullStrArrayExpr));
+                if (region.Indent != null) {
+                    res.Add(popIndentationExpr);
+                }
                 break;
         }
         _isAfterIndent = oldIsAfterIndent;
@@ -373,9 +384,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     }
 
     public override RegionResult VisitRegionOptIndent(TemplateParser.RegionOptIndentContext indentedRegion) =>
-        VisitRegion(indentedRegion.region());
+        VisitRegion(indentedRegion.region(), indentedRegion.INDENT()?.GetText());
 
-    public override RegionResult VisitRegion(TemplateParser.RegionContext region) {
+    private RegionResult VisitRegion(TemplateParser.RegionContext region, string? indent) {
         var mangledName = TemplateGroup.MangledRegionName(_templateName, region.ID().GetText());
         // preserve outer state
         var currentSymTable = _symbolTable;
@@ -389,7 +400,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         // restore outer state
         _symbolTable = currentSymTable;
         _subTemplates.Add(regionTemplate);
-        return new RegionResult(regionTemplate.Name, regionTemplate, region.indentedIfNull == null);
+        return new RegionResult(regionTemplate.Name, regionTemplate, region.indentedIfNull == null ? indent : null);
     }
 
     public override SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
@@ -422,9 +433,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     }
 
     public override IfStatResult VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
-        VisitIfstat(indentedIfStat.ifstat());
+        VisitIfstat(indentedIfStat.ifstat(), indentedIfStat.INDENT()?.GetText());
 
-    public override IfStatResult VisitIfstat(TemplateParser.IfstatContext ifStat) {
+    private IfStatResult VisitIfstat(TemplateParser.IfstatContext ifStat, string? indent) {
         var guarded = new List<GuardedTemplateResult> {
             new (VisitConditional(ifStat.conditional()), VisitTemplate(ifStat.template()))
         };
@@ -432,7 +443,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             guarded.AddRange(ifStat.elseifstat().Select(VisitElseifstat));
         }
         var elseStat = ifStat.elsestat() != null ? VisitElsestat(ifStat.elsestat()) : null;
-        return new IfStatResult(guarded.ToArray(), elseStat, ifStat.indentedIfNull == null);
+        return new IfStatResult(guarded.ToArray(), elseStat, ifStat.indentedIfNull == null ? indent : null);
     }
 
     public override GuardedTemplateResult VisitElseifstat(TemplateParser.ElseifstatContext elseIf) =>
@@ -584,7 +595,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         if (primary.includeRegion != null) {
             var regionName = primary.includeRegion.Text;
             var mangledName = TemplateGroup.MangledRegionName(_templateName, regionName);
-            // TODO: define blank region
+            // TODO: define implicit blank region
             Expression expr = primary.SUPER() != null ?
                 RunTemplateSuperByNameExpression(regionName, EmptyArgs) :
                 RunTemplateByNameExpression(Expression.Constant(mangledName), EmptyArgs);
@@ -624,11 +635,14 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             return new ExpressionResult(ToSubtemplateInvocation(VisitSubtemplate(primary.subtemplate()).Template));
         }
         if (primary.expr() != null) {
-            // indirect reference
-            var indirect = VisitExpr(primary.expr()).Expr;
-            var res = primary.hasArgs == null ?
-                ExpressionToString(indirect) :
-                RunTemplateByNameExpression(ExpressionToString(indirect), VisitArgs(primary.args()));
+            var oldNoIndent = _noIndent;
+            // indirect reference; force no-indentation
+            _noIndent = true;
+            var indirect = ExpressionToString(VisitExpr(primary.expr()).Expr);
+            var res = primary.args() == null ?
+                indirect :
+                RunTemplateByNameExpression(indirect, VisitArgs(primary.args()));
+            _noIndent = oldNoIndent;
             return new ExpressionResult(res);
         }
         if (primary.list() != null) {
@@ -707,9 +721,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     internal record TemplateGenResult(BlockExpression Block) : CodeGenResult;
     internal record ElementResult(Expression[] Exprs) : CodeGenResult;
     internal record SingleElementResult(Expression Expr) : CodeGenResult;
-    internal record IfStatResult(GuardedTemplateResult[] Ifs, TemplateGenResult? Else, bool Indented) : CodeGenResult;
+    internal record IfStatResult(GuardedTemplateResult[] Ifs, TemplateGenResult? Else, string? Indent) : CodeGenResult;
     internal record GuardedTemplateResult(ConditionalResult Conditional, TemplateGenResult Template) : CodeGenResult;
-    internal record RegionResult(string Name, CompiledTemplate Template, bool Indented) : CodeGenResult;
+    internal record RegionResult(string Name, CompiledTemplate Template, string? Indent) : CodeGenResult;
     internal record SubtemplateResult(CompiledTemplate Template) : CodeGenResult;
     private record OptionResult(RenderOption Option, Expression Expr) : CodeGenResult;
     internal record ExpressionResult(Expression Expr) : CodeGenResult;

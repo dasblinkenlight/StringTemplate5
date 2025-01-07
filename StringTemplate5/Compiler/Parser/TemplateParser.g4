@@ -31,14 +31,14 @@ option
     ;
 
 regionOptIndent
-    :   indentBefore=INDENT? region
+    :   INDENT? region
         // consume \n for <@end> on line by itself if multi-line embedded region
         ({ $ctx?.Start.Line != TokenStream.LT(1).Line }? NEWLINE)?
     ;
 
 region
     :   LDELIM AT ID indentedIfNull=RDELIM
-        { if (TokenStream.LT(1).Type != NEWLINE && $ctx != null) { $ctx.indentedIfNull = null; } }
+        { if (TokenStream.LT(1).Type != NEWLINE) { $ctx.indentedIfNull = null; } }
         template
         indentAfter=INDENT? LDELIM REGION_END RDELIM
     ;
@@ -55,7 +55,7 @@ ifstatOptIndent
 
 ifstat
     :   INDENT? LDELIM IF LPAREN conditional RPAREN indentedIfNull=RDELIM
-            { if (TokenStream.LT(1).Type != NEWLINE && $ctx != null) { $ctx.indentedIfNull = null; } }
+            { if (TokenStream.LT(1).Type != NEWLINE) { $ctx.indentedIfNull = null; } }
             template
             elseifstat *
             elsestat ?
@@ -117,7 +117,7 @@ primary
     |   id=ID
     |   subtemplate
     |   list
-    |   LPAREN expr RPAREN ( hasArgs=LPAREN args RPAREN ) ?
+    |   LPAREN expr RPAREN ( LPAREN args RPAREN ) ?
     |   LPAREN conditional RPAREN
     ;
 

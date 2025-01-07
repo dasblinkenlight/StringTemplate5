@@ -379,10 +379,10 @@ public sealed class TemplateRuntimeContext {
     internal string RunTemplateByName(
         string name,
         TemplateArguments args,
-        bool noIndentation,
+        bool preserveIndentation,
         int iterationNumber) =>
         TemplateLookup.TryGetValue(name, out var template) ?
-            RunTemplate(template, args, noIndentation, iterationNumber) :
+            RunTemplate(template, args, preserveIndentation, iterationNumber) :
             string.Empty;
 
     internal string RunImportedTemplateByName(
@@ -446,7 +446,7 @@ public sealed class TemplateRuntimeContext {
                 return s;
         }
         var sw = new StringWriter();
-        WriteObject(sw, new NoIndentWritingController(), value, options: null);
+        WriteObject(sw, NoIndentController, value, options: null);
         return sw.ToString();
     }
 
