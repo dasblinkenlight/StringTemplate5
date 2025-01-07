@@ -1,13 +1,18 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
 
-internal class TemplateGroup : ITemplateGroup {
+internal partial class TemplateGroup : ITemplateGroup {
 
-    public static TemplateGroup InvariantGroup { get; } = new ();
+    public static TemplateGroup InvariantGroup { get; } = new ImmutableGroup();
+
+    private readonly IList<TemplateGroup> _importedGroups = [];
 
     public string Description {
         get {
@@ -27,9 +32,9 @@ internal class TemplateGroup : ITemplateGroup {
         }
     }
 
-    internal readonly Dictionary<string,CompiledTemplate> _templates;
+    internal readonly IReadOnlyDictionary<string,CompiledTemplate> _templates;
 
-    internal readonly Dictionary<string,TemplateDictionary> _dictionaries;
+    private readonly IReadOnlyDictionary<string,TemplateDictionary> _dictionaries;
 
     private TemplateGroup() {
         _templates = new Dictionary<string,CompiledTemplate>();
@@ -39,20 +44,66 @@ internal class TemplateGroup : ITemplateGroup {
     public TemplateGroup(
         Dictionary<string,CompiledTemplate> templates,
         Dictionary<string,TemplateDictionary> dictionaries) {
-        _templates = templates;
         _dictionaries = dictionaries;
-        foreach (var template in _templates.Values) {
+        _templates = templates;
+        foreach (var template in templates.Values) {
             template.NativeGroup = this;
         }
     }
 
-    public ITemplate? FindTemplate(string name) => _templates.GetValueOrDefault(name);
+    public virtual void ImportTemplates(TemplateGroup group) {
+        _importedGroups.Add(group);
+    }
+
+    public ITemplate? FindTemplate(string name) {
+        var res = _templates.GetValueOrDefault(name);
+        if (res != null) {
+            return res;
+        }
+        return TryLookUpImportedTemplate(name, out res) ? res : null;
+    }
 
     public TemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
+
+    public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
+        foreach (var group in _importedGroups) {
+            var res = group.FindTemplate(name);
+            if (res != null) {
+                template = (CompiledTemplate)res;
+                return true;
+            }
+        }
+        template = null;
+        return false;
+    }
 
     public static string MangledRegionName(string enclosingTemplateName, string name) {
         var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;
         return $"/region__{optionalSlash}{enclosingTemplateName}__{name}";
+    }
+
+    [GeneratedRegex("/region__/?(?<enclosingTemplate>(?:[^_]|_[^_])+)__(?<name>.+)")]
+    private static partial Regex UnmangleRegionRegex();
+
+    public static bool UnmangledRegionName(
+        string mangled,
+        [MaybeNullWhen(returnValue:false)] out string enclosingTemplateName,
+        [MaybeNullWhen(returnValue:false)] out string regionName) {
+        var match = UnmangleRegionRegex().Match(mangled);
+        if (!match.Success) {
+            enclosingTemplateName = null;
+            regionName = null;
+            return false;
+        }
+        enclosingTemplateName = match.Groups["enclosingTemplate"].Value;
+        regionName = match.Groups["name"].Value;
+        return true;
+    }
+
+    private sealed class ImmutableGroup : TemplateGroup {
+        public override void ImportTemplates(TemplateGroup _) {
+            throw new InvalidOperationException("Attempting to add an imported template to immutable group.");
+        }
     }
 
 }

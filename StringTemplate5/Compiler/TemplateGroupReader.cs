@@ -5,13 +5,14 @@ using System.IO;
 using System.Linq;
 using Antlr4.Runtime;
 using StringTemplate5.Runtime;
-using TemplateGroup = StringTemplate5.Compiler.TemplateGroup;
 
 namespace StringTemplate5.Compiler;
 
 internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReader.ReaderResult> {
 
-    private string _prefix;
+    private readonly string _prefix;
+
+    private readonly string _sourceName;
 
     private readonly ITemplateErrorListener _errorListener;
 
@@ -19,35 +20,58 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
 
     private string[] _imports = [];
 
-    private readonly Dictionary<string,CompiledTemplate> _templates = new();
+    private readonly Dictionary<string,(CompiledTemplate Template, IToken Token)> _templates = new();
 
     private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
 
     public static ITemplateGroup ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
-        ReadGroup(prefix, new StringReader(template), errorListener);
+        ReadGroup(prefix, new StringReader(template), "<str>", errorListener);
 
-    public static ITemplateGroup ReadGroup(string prefix, TextReader templateStr, ITemplateErrorListener errorListener) {
-        var stream = new AntlrInputStream(templateStr);
+    public static ITemplateGroup ReadGroup(string prefix, TextReader templateStr, string sourceName, ITemplateErrorListener errorListener) {
+        var stream = new AntlrInputStream(templateStr) {
+            name = sourceName
+        };
         var lexer = new TemplateGroupLexer(stream);
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateGroupParser(tokens);
-        return ReadGroup(prefix, parser.group(), errorListener);
+        parser.RemoveErrorListeners();
+        parser.AddErrorListener(new ParseErrorListener(errorListener));
+        return ReadGroup(prefix, parser, errorListener);
     }
 
-    public static ITemplateGroup ReadGroup(
+    private static ITemplateGroup ReadGroup(
         string prefix,
-        TemplateGroupParser.GroupContext groupCtx,
+        TemplateGroupParser parser,
         ITemplateErrorListener errorListener
     ) {
-        var visitor = new TemplateGroupReader(prefix, errorListener);
-        visitor.VisitGroup(groupCtx);
+        var visitor = new TemplateGroupReader(prefix, parser.SourceName, errorListener);
+        visitor.VisitGroup(parser.group());
         return visitor.Result;
     }
 
-    private ITemplateGroup Result => new TemplateGroup(_templates, _dictionaries);
+    private ITemplateGroup Result {
+        get {
+            // make region templates from templates in the group available for look-up in the group
+            var allTemplates = _templates.Values.ToArray();
+            foreach (var templateWithSource in allTemplates) {
+                foreach (var regionTemplate in templateWithSource.Template.RegionTemplates) {
+                    if (_templates.TryGetValue(regionTemplate.Name, out var existing)) {
+                        var unmangled =  TemplateGroup.UnmangledRegionName(regionTemplate.Name, out var t, out var r) ?
+                            $"{t}.{r}" : templateWithSource.Template.Name;
+                        _errorListener.CompileTimeError(
+                            TemplateErrorType.HiddenEmbeddedRegionDefinition, _sourceName, existing.Token, null, unmangled);
+                        continue;
+                    }
+                    _templates.Add(regionTemplate.Name, (regionTemplate, templateWithSource.Token));
+                }
+            }
+            return new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
+        }
+    }
 
-    private TemplateGroupReader(string prefix, ITemplateErrorListener errorListener) {
+    private TemplateGroupReader(string prefix, string sourceName, ITemplateErrorListener errorListener) {
         _prefix = prefix;
+        _sourceName = sourceName;
         _errorListener = errorListener;
     }
 
@@ -100,22 +124,24 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 var compiledTemplate = TemplateCompiler.Compile(
                     templateContent,
                     fullyQualifiedTemplateName,
+                    templateDef.Start.TokenSource.SourceName,
                     _errorListener,
                     _delimiters?.StartChar,
                     _delimiters?.StopChar,
                     args);
-                _templates.Add(fullyQualifiedTemplateName, compiledTemplate);
+                _templates.Add(fullyQualifiedTemplateName, (compiledTemplate, templateDef.name));
             } else {
                 // this is a definition of a region
                 var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
                 var templateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
                 var compiledTemplate = TemplateCompiler.Compile(
                     templateContent,
-                    templateName,
+                    templateDef.enclosing.Text,
+                    templateDef.Start.TokenSource.SourceName,
                     _errorListener,
                     _delimiters?.StartChar,
                     _delimiters?.StopChar);
-                _templates.Add(templateName, compiledTemplate);
+                _templates.Add(templateName, (compiledTemplate, templateDef.name));
             }
             return DefaultResult;
         }
@@ -170,7 +196,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
             var startDelim = _delimiters?.StartChar ?? '<';
             var stopDelim = _delimiters?.StopChar ?? '>';
             var templateAsExpr = $"{startDelim}{templateText}{stopDelim}";
-            return new FormalArgTemplateResult(name, Compile(templateAsExpr), templateText);
+            return new FormalArgTemplateResult(name, Compile(templateAsExpr, arg.Start.TokenSource.SourceName), templateText);
         }
         return new FormalArgResult(name);
     }
@@ -247,21 +273,32 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
             return new DictionaryValueResult(Array.Empty<object>());
         }
         if (kv.BIGSTRING() != null) {
-            return new DictionaryValueResult(Compile(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle()));
+            return new DictionaryValueResult(Compile(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start.TokenSource.SourceName));
         }
         if (kv.BIGSTRING_NO_NL() != null) {
-            return new DictionaryValueResult(Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2)));
+            return new DictionaryValueResult(Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start.TokenSource.SourceName));
         }
         if (kv.ANON_TEMPLATE() != null) {
-            return new DictionaryValueResult(Compile(kv.ANON_TEMPLATE().GetText().Unquote()));
+            return new DictionaryValueResult(Compile(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
         }
         return new DictionaryEmptyResult();
     }
 
     protected override ReaderResult DefaultResult { get; } = new NullResult();
 
-    private CompiledTemplate Compile(string template) =>
-        TemplateCompiler.CompileAnonymous(template, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
+    private CompiledTemplate Compile(string template, string sourceName) =>
+        TemplateCompiler.CompileAnonymous(template, sourceName, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
+
+    private class ParseErrorListener : BaseErrorListener {
+        private readonly ITemplateErrorListener _listener;
+        public ParseErrorListener(ITemplateErrorListener listener) {
+            _listener = listener;
+        }
+        public override void SyntaxError(TextWriter output, IRecognizer recognizer, IToken offendingSymbol, int line, int charPositionInLine,
+            string msg, RecognitionException? e) {
+            _listener.CompileTimeError(TemplateErrorType.SyntaxError, offendingSymbol.TokenSource.SourceName, offendingSymbol, e, msg);
+        }
+    }
 
     internal record ReaderResult;
     private record NullResult : ReaderResult;
@@ -277,5 +314,4 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
     private record DictionaryEmptyResult : DictionaryResult;
     private record DictionaryValueResult(object Value) : DictionaryResult;
     private record Delimiters(char StartChar, char StopChar);
-
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -291,7 +292,7 @@ public sealed class TemplateRuntimeContext {
             var numArgs = args.Arguments.Length + enumerators.Length;
             if (numArgs != template!.Parameters.Count) {
                 _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
-                    null, template!.Parameters.Count, enumerators.Length);
+                    null, template.Parameters.Count, enumerators.Length);
                 return [];
             }
         }
@@ -379,10 +380,21 @@ public sealed class TemplateRuntimeContext {
         string name,
         TemplateArguments args,
         bool noIndentation,
-        int iterationNumber
-    ) => TemplateLookup.TryGetValue(name, out var template) ?
-        RunTemplate(template, args, noIndentation, iterationNumber) :
-        string.Empty;
+        int iterationNumber) =>
+        TemplateLookup.TryGetValue(name, out var template) ?
+            RunTemplate(template, args, noIndentation, iterationNumber) :
+            string.Empty;
+
+    internal string RunImportedTemplateByName(
+        string name,
+        TemplateArguments args,
+        bool noIndentation,
+        int iterationNumber) {
+        if (_topFrame!.TryGetImportedTemplate(name, out var template)) {
+            return RunTemplate(template, args, noIndentation, iterationNumber);
+        }
+        return string.Empty;
+    }
 
     internal string RunTemplate(
         CompiledTemplate template,
@@ -897,6 +909,9 @@ public sealed class TemplateRuntimeContext {
             value = dictionary;
             return value != null;
         }
+
+        public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)]  out CompiledTemplate template) =>
+            _template.NativeGroup.TryLookUpImportedTemplate(name, out template);
 
         /** If an instance of x is enclosed in a y which is in a z, return
          *  a String of these instance names in order from topmost to lowest;

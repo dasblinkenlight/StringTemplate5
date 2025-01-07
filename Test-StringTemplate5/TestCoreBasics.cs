@@ -162,7 +162,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string template = "<u.id>: <u.name>";
         var ctx = MakeRuntimeContext();
         const string expected = ": ";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
     }
 
@@ -171,7 +171,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         const string template = "<u.qqq>";
         ctx.Add("u", new User(1, "parrt"));
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
         var msg = ErrorListener.Errors.First();
         Assert.Equal("no such property or can't access: User.qqq", msg);
@@ -183,7 +183,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string template = "<u.(qqq)>";
         ctx.Add("u", new User(1, "parrt"));
         ctx.Add("qqq", null);
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
         var msg = ErrorListener.Errors.First();
         Assert.Equal("no such property or can't access: User.null", msg);
@@ -195,7 +195,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string template = "<u.(name)>";
         ctx.Add("u", new User(1, "parrt"));
         ctx.Add("name", 100);
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
         var msg = ErrorListener.Errors.First();
         Assert.Equal("no such property or can't access: User.100", msg);

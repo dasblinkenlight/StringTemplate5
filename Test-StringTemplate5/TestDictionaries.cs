@@ -67,7 +67,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
         ctx.Add("w", "L");
-        ctx.Add("type", TemplateCompiler.Compile("int", "int", ErrorListener));
+        ctx.Add("type", TemplateCompiler.Compile("int", "int", "<anon>", ErrorListener));
         ctx.Add("name", "x");
         const string expected = "int x = 0L;";
         var result = Render(st, ctx);
@@ -146,7 +146,7 @@ public class TestDictionaries : AbstractGroupTester {
         ctx.Add("type", "int");
         ctx.Add("name", "x");
         const string expected = "int x = ;";
-        var result = Render(st, ctx);
+        var result = Render(st, ctx, expectErrors: true);
         Assert.Equal(expected, result);
     }
 
@@ -268,7 +268,7 @@ public class TestDictionaries : AbstractGroupTester {
             {"zip","99999"},
             {"city","San Francisco"},
         });
-        ctx.Add("line2", TemplateCompiler.CompileAnonymous("<adr.city>, <adr.zip>", ErrorListener));
+        ctx.Add("line2", TemplateCompiler.CompileAnonymous("<adr.city>, <adr.zip>", "<anon>", ErrorListener));
         const string expected = """
             Terence Parr
             San Francisco, 99999
@@ -406,7 +406,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Regions are not implemented yet")]
+    [Fact]
     public void TestAccessDictionaryFromAnonymousTemplateInRegion() {
         const string templates = """
             a() ::= <<[<@r()>]>>
@@ -499,7 +499,7 @@ public class TestDictionaries : AbstractGroupTester {
         const string templates = """
             d ::= [
                 "x" : true,
-                default : false,
+                default : false
             ]
 
             t() ::= <<
@@ -522,7 +522,7 @@ public class TestDictionaries : AbstractGroupTester {
         const string templates = """
             d ::= [
                 "x" : false,
-                default : false,
+                default : false
             ]
 
             t() ::= <<
@@ -545,7 +545,7 @@ public class TestDictionaries : AbstractGroupTester {
         const string templates = """
             d ::= [
                 "x" : {},
-                default : false,
+                default : false
             ]
 
             t() ::= <<
@@ -568,7 +568,7 @@ public class TestDictionaries : AbstractGroupTester {
         const string templates = """
             d ::= [
                 "x" : [],
-                default : false,
+                default : false
             ]
 
             t() ::= <<

@@ -31,20 +31,22 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
 
     public static CompiledTemplate CompileAnonymous(
         string template,
+        string sourceName,
         ITemplateErrorListener errorListener,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null
-    ) => Compile(template, "<anonymous>", errorListener, delimiterStartChar, delimiterStopChar, []);
+    ) => Compile(template, "<anonymous>", sourceName, errorListener, delimiterStartChar, delimiterStopChar, []);
 
     public static CompiledTemplate Compile(
         string template,
         string name,
+        string sourceName,
         ITemplateErrorListener errorListener,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null,
         FormalParameter[]? parameters = null
     ) {
-        var stream = new AntlrInputStream(new StringReader(template));
+        var stream = new AntlrInputStream(new StringReader(template)) { name = sourceName };
         var lexer = new TemplateLexer(
             errorListener,
             stream,
@@ -52,18 +54,20 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             delimiterStopChar: delimiterStopChar ?? '>');
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateParser(tokens);
-        return Compile(parser.fullTemplate(), name, template, errorListener, parameters);
+        parser.RemoveErrorListeners();
+        parser.AddErrorListener(new ParseErrorListener(errorListener));
+        return Compile(parser, name, template, errorListener, parameters);
     }
 
     private static CompiledTemplate Compile(
-        TemplateParser.FullTemplateContext template,
+        TemplateParser parser,
         string name,
         string fullText,
         ITemplateErrorListener errorListener,
         FormalParameter[]? parameters
     ) {
         var visitor = new TemplateCompiler(name, errorListener, parameters);
-        var expression = visitor.VisitFullTemplate(template);
+        var expression = visitor.VisitFullTemplate(parser.fullTemplate());
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression.Block, lambdaParams).Compile();
         var parametersInOrder = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
         return new CompiledTemplate(
@@ -139,6 +143,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo runTemplateByNameMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplateByName),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo runImportedTemplateByNameMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunImportedTemplateByName),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo runTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
@@ -275,11 +282,11 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             falseExpression,
             iterationCountParam);
 
-    private static MethodCallExpression RunTemplateSuperByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
-        Expression.Call( // TODO: This should invoke a different method
+    private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult) =>
+        Expression.Call(
             contextParam,
-            runTemplateByNameMethodInfo,
-            nameExpr,
+            runImportedTemplateByNameMethodInfo,
+            Expression.Constant(TemplateGroup.MangledRegionName(_templateName, name)),
             ConstructTemplateArgs(argsResult),
             falseExpression,
             iterationCountParam);
@@ -328,7 +335,9 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                 res.Add(ifExpr);
                 break;
             case RegionResult region:
-                // TODO: Implement this
+                res.Add(ExpressionWriteObject(
+                    RunTemplateByNameExpression(Expression.Constant(region.Name), EmptyArgs),
+                    nullStrArrayExpr));
                 break;
         }
         _isAfterIndent = oldIsAfterIndent;
@@ -367,20 +376,20 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         VisitRegion(indentedRegion.region());
 
     public override RegionResult VisitRegion(TemplateParser.RegionContext region) {
+        var mangledName = TemplateGroup.MangledRegionName(_templateName, region.ID().GetText());
         // preserve outer state
         var currentSymTable = _symbolTable;
         _symbolTable = new Dictionary<string,FormalParameter>();
         var expression = VisitTemplate(region.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
-        // store new subtemplate
+        // store new anonymous template for this region
         var regionTemplate = new CompiledTemplate(
-            TemplateGroup.MangledRegionName(_templateName, region.ID().GetText()),
-            region.template().GetText(),
-            [], impl, regionType:RegionType.Embedded);
-        _subTemplates.Add(regionTemplate);
+            mangledName,
+            region.template().GetText(), [], impl, regionType: RegionType.Embedded);
         // restore outer state
         _symbolTable = currentSymTable;
-        return new RegionResult(region.ID().GetText(), regionTemplate, region.indentedIfNull == null);
+        _subTemplates.Add(regionTemplate);
+        return new RegionResult(regionTemplate.Name, regionTemplate, region.indentedIfNull == null);
     }
 
     public override SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
@@ -556,11 +565,11 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     }
 
     public override ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
-        if (primary.FALSE() != null) {
-            return new ExpressionResult(falseExpression);
-        }
         if (primary.TRUE() != null) {
             return new ExpressionResult(trueExpression);
+        }
+        if (primary.FALSE() != null) {
+            return new ExpressionResult(falseExpression);
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
@@ -572,15 +581,14 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
             }
             return new ExpressionResult(Expression.Constant(textInQuotes.Unquote()));
         }
-        if (primary.ID() != null) {
-            var attrName = primary.ID().GetText();
-            var res = attrName switch  {
-                _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
-                SubtemplateArgI0 => iterationCountExpr,
-                SubtemplateArgI => iterationCountPlusOneExpr,
-                _ =>  ExpressionGetAttribute(attrName)
-            };
-            return new AttributeRefResult(res);
+        if (primary.includeRegion != null) {
+            var regionName = primary.includeRegion.Text;
+            var mangledName = TemplateGroup.MangledRegionName(_templateName, regionName);
+            // TODO: define blank region
+            Expression expr = primary.SUPER() != null ?
+                RunTemplateSuperByNameExpression(regionName, EmptyArgs) :
+                RunTemplateByNameExpression(Expression.Constant(mangledName), EmptyArgs);
+            return new ExpressionResult(expr);
         }
         if (primary.invoke() != null) {
             var invoke = VisitInvoke(primary.invoke());
@@ -593,11 +601,21 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
                 };
                 expr = Expression.Call(builtin, args);
             } else if (primary.invokeSuper != null) {
-                expr = RunTemplateSuperByNameExpression(Expression.Constant(invoke.Name), invoke.Args);
+                expr = RunTemplateSuperByNameExpression(invoke.Name, invoke.Args);
             } else {
                 expr = RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args);
             }
             return new ExpressionResult(expr);
+        }
+        if (primary.ID() != null) {
+            var attrName = primary.ID().GetText();
+            var res = attrName switch  {
+                _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
+                SubtemplateArgI0 => iterationCountExpr,
+                SubtemplateArgI => iterationCountPlusOneExpr,
+                _ =>  ExpressionGetAttribute(attrName)
+            };
+            return new AttributeRefResult(res);
         }
         if (primary.conditional() != null) {
             return VisitConditional(primary.conditional());
@@ -615,19 +633,6 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         }
         if (primary.list() != null) {
             return VisitList(primary.list());
-        }
-        if (primary.includeRegion != null) {
-            var regionName = primary.includeRegion.Text;
-            Expression expr;
-            if (primary.SUPER() != null) {
-                var mangled = TemplateGroup.MangledRegionName(_templateName, regionName);
-                expr = RunTemplateSuperByNameExpression(Expression.Constant(mangled), EmptyArgs);
-            } else {
-                // TODO: define blank region
-                CompiledTemplate theRegionTemplate = null; // TODO
-                expr = ToSubtemplateInvocation(theRegionTemplate);
-            }
-            return new ExpressionResult(expr);
         }
         _errorListener.InternalError(
             TemplateErrorType.InternalError, null,
@@ -685,6 +690,17 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         iterationCountParam);
 
     protected override CodeGenResult DefaultResult { get; } = new NullResult();
+
+    private class ParseErrorListener : BaseErrorListener {
+        private readonly ITemplateErrorListener _listener;
+        public ParseErrorListener(ITemplateErrorListener listener) {
+            _listener = listener;
+        }
+        public override void SyntaxError(TextWriter output, IRecognizer recognizer, IToken offendingSymbol, int line, int charPositionInLine,
+            string msg, RecognitionException? e) {
+            _listener.CompileTimeError(TemplateErrorType.SyntaxError, offendingSymbol.TokenSource.SourceName, offendingSymbol, e, msg);
+        }
+    }
 
     internal record CodeGenResult;
     private record NullResult : CodeGenResult;

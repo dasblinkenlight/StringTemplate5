@@ -35,7 +35,7 @@ internal class CompiledTemplate : ITemplate {
 
     public bool TryGetFrameVariableIndex(string name, out int index) => _argLookup.TryGetValue(name, out index);
 
-    public static CompiledTemplate Empty { get; } = new CompiledTemplate("#EMPTY#", string.Empty, [], (_,_,_) => 0);
+    public static CompiledTemplate Empty { get; } = new ("#EMPTY#", string.Empty, [], (_,_,_) => 0);
 
     public CompiledTemplate(
         string name,
@@ -56,5 +56,7 @@ internal class CompiledTemplate : ITemplate {
 
     internal int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>
         _impl(writer, ctx, iterationCount);
+
+    internal IEnumerable<CompiledTemplate> RegionTemplates => _subTemplates.Where(r => r.Name.StartsWith("/region__"));
 
 }

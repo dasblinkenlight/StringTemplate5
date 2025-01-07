@@ -27,7 +27,7 @@ public class AbstractParserTester {
             new AutoIndentWritingController(newLine ?? Environment.NewLine);
         var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
         if (group is TemplateGroup templateGroup) {
-            res.TemplateLookup = templateGroup._templates;
+            res.TemplateLookup = new Dictionary<string,CompiledTemplate>(templateGroup._templates);
         }
         return res;
     }
@@ -36,13 +36,27 @@ public class AbstractParserTester {
         string template,
         TemplateRuntimeContext context,
         params (string name, string template, string[] paramNames)[] other
+    ) => Render(template, context, expectErrors: false, other);
+
+    protected string Render(
+        string template,
+        TemplateRuntimeContext context,
+        bool expectErrors
+    ) => Render(template, context, expectErrors, []);
+
+    private string Render(
+        string template,
+        TemplateRuntimeContext context,
+        bool expectErrors,
+        (string name, string template, string[] paramNames)[] other
     ) {
-        var compiledTemplate = TemplateCompiler.Compile(template, "<anonymous>", ErrorListener);
+        var compiledTemplate = TemplateCompiler.Compile(template, "<anonymous>", "<anonymous>", ErrorListener);
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
             t => TemplateCompiler.Compile(
                 t.template,
+                t.name,
                 t.name,
                 ErrorListener,
                 parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()));
@@ -51,6 +65,9 @@ public class AbstractParserTester {
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");
+        if (!expectErrors) {
+            Assert.Empty(ErrorListener.Errors);
+        }
         return res;
     }
 

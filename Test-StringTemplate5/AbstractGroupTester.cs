@@ -29,16 +29,24 @@ public class AbstractGroupTester : AbstractParserTester {
     protected ITemplateGroup ParseGroup(string path) {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var reader = new StreamReader(stream);
-        return TemplateGroupReader.ReadGroup(string.Empty, reader, ErrorListener);
+        return TemplateGroupReader.ReadGroup(string.Empty, reader, Path.GetFileName(path), ErrorListener);
     }
 
-    protected string Render(ITemplate template, TemplateRuntimeContext context) {
+    protected ITemplateGroup ParseStringGroup(string group) {
+        using var reader = new StringReader(group);
+        return TemplateGroupReader.ReadGroup(string.Empty, reader, "<str>", ErrorListener);
+    }
+
+    protected string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
         var compiledTemplate = template as CompiledTemplate;
         Assert.NotNull(compiledTemplate);
         var res = context.RunTemplate(compiledTemplate, TemplateArguments.Empty, preserveIndentation: true);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");
+        if (!expectErrors) {
+            Assert.Empty(ErrorListener.Errors);
+        }
         return res;
     }
 

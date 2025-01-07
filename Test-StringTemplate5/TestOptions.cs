@@ -156,7 +156,7 @@ public class TestOptions : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         const string expected1 = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected1, result);
         Assert.Equal(["bad 0:7: no such option: bad"], ErrorListener.Errors);
     }
