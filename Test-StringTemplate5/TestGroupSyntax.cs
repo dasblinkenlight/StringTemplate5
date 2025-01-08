@@ -72,10 +72,9 @@ public class TestGroupSyntax : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:("x", "hi"));
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
-        ctx.Add("x", "hi");
         const string expected = "[hi]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -89,10 +88,9 @@ public class TestGroupSyntax : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:("x", "hi"));
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
-        ctx.Add("x", "hi");
         const string expected = "[hi]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -311,17 +309,11 @@ public class TestGroupSyntax : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("x", "1");
-        ctx.Add("x", "2");
-        ctx.Add("x", "3");
-        ctx.Add("x", "4");
-        ctx.Add("x", "5");
-        ctx.Add("x", "6");
-        ctx.Add("y", "a");
-        ctx.Add("y", "s");
-        ctx.Add("y", "d");
-        ctx.Add("y", "f");
+        var ctx = MakeRuntimeContext(group: group,
+            attr: [
+                ("x", "1"), ("x", "2"), ("x", "3"), ("x", "4"), ("x", "5"), ("x", "6"),
+                ("y", "a"), ("y", "s"), ("y", "d"), ("y", "f")
+            ]);
         const string expected = """
             D(A(1~a~#)|RRR)
             D(B(2+s+@)|RRR)

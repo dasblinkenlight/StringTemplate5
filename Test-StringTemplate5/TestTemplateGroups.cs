@@ -15,11 +15,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"), ("y", "y")]);
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
-        ctx.Add("x", "x");
-        ctx.Add("y", "y");
         const string expected = "xy";
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
@@ -33,10 +31,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
-        ctx.Add("x", "x");
         const string expected = "x99";
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
@@ -51,10 +48,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
-        ctx.Add("x", "x");
         const string expected = "x99";
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
@@ -68,11 +64,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"),("y", "y")]);
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
-        ctx.Add("x", "x");
-        ctx.Add("y", "y");
         const string expected= "x99";
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
@@ -86,11 +80,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"),("y", "y")]);
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
-        ctx.Add("x", "x");
-        ctx.Add("y", "y");
         const string expected = "199";
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
@@ -105,12 +97,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:[("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        ctx.Add("name", "Ter");
-        ctx.Add("name", "Tom");
-        ctx.Add("name", "Sumana");
         const string expected = "*Ter**Tom**Sumana*";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -205,14 +194,13 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group, noIndent:true);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         List<string> names = [
             "Ter",
             "Tom"
         ];
-        ctx.Add("names", names);
+        var ctx = MakeRuntimeContext(group:group, noIndent:true, attr: ("names", names));
         var result = Render(st, ctx);
         const string expected = "Tom, Tom";
         Assert.Equal(expected, result);
@@ -226,10 +214,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group, noIndent:true);
+        var ctx = MakeRuntimeContext(group:group, noIndent:true, attr:("names", new[] { 0, 1 }));
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        ctx.Add("names", new[] { 0, 1 });
         var result = Render(st, ctx);
         const string expected = "1, 1";
         Assert.Equal(expected, result);
@@ -243,16 +230,14 @@ public class TestTemplateGroups : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "t.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
-        var ctx = MakeRuntimeContext(group:group, noIndent:true);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         List<string> mine = [
             "Ter",
             "Tom"
         ];
-        ctx.Add("mine", mine);
         List<string> yours = ["Foo"];
-        ctx.Add("yours", yours);
+        var ctx = MakeRuntimeContext(group:group, noIndent:true, attr:[("mine", mine), ("yours", yours)]);
         const string expected = "TerTomFoo, TerTomFoo";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);

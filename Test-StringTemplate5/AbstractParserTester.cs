@@ -21,7 +21,8 @@ public class AbstractParserTester {
         string? newLine = null,
         CultureInfo? culture = null,
         ITemplateGroup? group = null,
-        bool noIndent = false) {
+        bool noIndent = false,
+        params (string Attr, object? Val)[] attr) {
         var ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
             new AutoIndentWritingController(newLine ?? Environment.NewLine);
@@ -29,10 +30,13 @@ public class AbstractParserTester {
         if (group is TemplateGroup templateGroup) {
             res.TemplateLookup = new Dictionary<string,CompiledTemplate>(templateGroup._templates);
         }
+        foreach (var (name, val) in attr) {
+            res.Add(name, val);
+        }
         return res;
     }
 
-    internal CompiledTemplate CompileTemplate(string template, string name, FormalParameter[] parameters) =>
+    internal CompiledTemplate CompileTemplate(string template, string name, params FormalParameter[] parameters) =>
         TemplateCompiler.Compile(template, name, name, ErrorListener, parameters: parameters);
 
     protected string Render(

@@ -1,4 +1,3 @@
-using StringTemplate5.Compiler;
 using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
@@ -16,11 +15,9 @@ public class TestDictionaries : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "test.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x")]);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        ctx.Add("type", "int");
-        ctx.Add("name", "x");
         const string expected = "int x = 0;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -45,10 +42,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("w", "L");
-        ctx.Add("type", "int");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("w", "L"), ("type", "int"), ("name", "x")]);
         const string expected = "int x = 0L;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -65,10 +59,10 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("w", "L");
-        ctx.Add("type", TemplateCompiler.Compile("int", "int", "<anon>", ErrorListener));
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[
+            ("w", "L"),
+            ("type", CompileTemplate("int", "int")),
+            ("name", "x")]);
         const string expected = "int x = 0L;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -82,13 +76,11 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
         IDictionary<HashableUser,string> m = new Dictionary<HashableUser,string>();
         m[new HashableUser(99, "parrt")] = "first";
         m[new HashableUser(172036, "tombu")] = "second";
         m[new HashableUser(391, "sriram")] = "third";
-        ctx.Add("m", m);
-        ctx.Add("k", new HashableUser(172036, "tombu"));
+        var ctx = MakeRuntimeContext(group:group, attr:[("m", m), ("k", new HashableUser(172036, "tombu"))]);
         const string expected = "second";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -104,10 +96,8 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("w", "L");
-        ctx.Add("type", "double"); // double not in typeInit map
-        ctx.Add("name", "x");
+        // double is not in typeInit map
+        var ctx = MakeRuntimeContext(group:group, attr:[("w", "L"), ("type", "double"), ("name", "x")]);
         const string expected = "double x = ;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -123,10 +113,8 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("w", "L");
-        ctx.Add("type", null); // double not in typeInit map
-        ctx.Add("name", "x");
+        // double is not in typeInit map
+        var ctx = MakeRuntimeContext(group:group, attr:[("w", "L"), ("type", null), ("name", "x")]);
         const string expected = " x = ;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -142,9 +130,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("type", "int");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x")]);
         const string expected = "int x = ;";
         var result = Render(st, ctx, expectErrors: true);
         Assert.Equal(expected, result);
@@ -160,9 +146,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("type", "float");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "float"), ("name", "x")]);
         const string expected = "float x = ;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -178,9 +162,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("type", "UserRecord");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "UserRecord"), ("name", "x")]);
         const string expected = "UserRecord x = null;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -196,9 +178,8 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext(group:group, attr:("name", "x"));
         // missing or set to null: ctx.Add("type", null);
-        ctx.Add("name", "x");
         const string expected = " x = null;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -214,9 +195,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("type", "UserRecord");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "UserRecord"), ("name", "x")]);
         const string expected = "UserRecord x = UserRecord;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -234,13 +213,13 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("t2");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("adr", new Dictionary<string,string> {
-            {"firstname", "Terence"},
-            {"lastname", "Parr"},
-            {"zip", "99999"},
-            {"city", "San Francisco"}
-        });
+        var ctx = MakeRuntimeContext(group:group,
+            attr:("adr", new Dictionary<string,string> {
+                {"firstname", "Terence"},
+                {"lastname", "Parr"},
+                {"zip", "99999"},
+                {"city", "San Francisco"}
+            }));
         const string expected = """
             Terence Parr
             99999 San Francisco
@@ -261,14 +240,14 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("t2");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("adr", new Dictionary<string, string> {
-            {"firstname","Terence"},
-            {"lastname","Parr"},
-            {"zip","99999"},
-            {"city","San Francisco"},
-        });
-        ctx.Add("line2", TemplateCompiler.CompileAnonymous("<adr.city>, <adr.zip>", "<anon>", ErrorListener));
+        var ctx = MakeRuntimeContext(group:group, attr:[
+            ("adr", new Dictionary<string, string> {
+                {"firstname","Terence"},
+                {"lastname","Parr"},
+                {"zip","99999"},
+                {"city","San Francisco"},
+            }),
+            ("line2", CompileTemplate("<adr.city>, <adr.zip>", "<anon>"))]);
         const string expected = """
             Terence Parr
             San Francisco, 99999
@@ -292,13 +271,13 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("t3");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("adr", new Dictionary<string, string> {
-            {"firstname","Terence"},
-            {"lastname","Parr"},
-            {"zip","99999"},
-            {"city","San Francisco"},
-        });
+        var ctx = MakeRuntimeContext(group:group,
+            attr:("adr", new Dictionary<string, string> {
+                {"firstname","Terence"},
+                {"lastname","Parr"},
+                {"zip","99999"},
+                {"city","San Francisco"},
+            }));
         const string expected = """
             Terence Parr
             San Francisco, 99999
@@ -320,9 +299,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("type", "default");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "default"), ("name", "x")]);
         const string expected = "default x = foo;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -358,9 +335,7 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("intermediate");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
-        ctx.Add("type", "int");
-        ctx.Add("name", "x");
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x")]);
         const string expected = "int x = 0;";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -377,11 +352,8 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var intermediate = group.FindTemplate("intermediate");
         Assert.NotNull(intermediate);
-        var ctx = MakeRuntimeContext(group:group);
         var var = group.FindTemplate("var");
-        ctx.Add("type", "int");
-        ctx.Add("name", "x");
-        ctx.Add("stuff", var);
+        var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x"), ("stuff", var)]);
         const string expected = "int x = 0;";
         var result = Render(intermediate, ctx);
         Assert.Equal(expected, result);
@@ -634,28 +606,23 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
 
         // try with mapped values
-        ctx.Add("id", "keyword");
+        var ctx = MakeRuntimeContext(group:group, attr:("id", "keyword"));
         Assert.Equal("@keyword", Render(st, ctx));
 
         // try with non-mapped values
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "nonkeyword");
+        ctx = MakeRuntimeContext(group:group, attr:("id", "nonkeyword"));
         Assert.Equal("nonkeyword", Render(st, ctx));
 
         // try with non-mapped values that might break (Substring here guarantees unique instances)
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "_default".Substring(1));
+        ctx = MakeRuntimeContext(group:group, attr:("id", "_default".Substring(1)));
         Assert.Equal("default", Render(st, ctx));
 
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "_keys".Substring(1));
+        ctx = MakeRuntimeContext(group:group, attr:("id", "_keys".Substring(1)));
         Assert.Equal("keywordMonkeyDonkey", Render(st, ctx));
 
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "_values".Substring(1));
+        ctx = MakeRuntimeContext(group:group, attr:("id", "_values".Substring(1)));
         Assert.Equal("@keywordTigerZebra", Render(st, ctx));
     }
 
@@ -680,28 +647,23 @@ public class TestDictionaries : AbstractGroupTester {
         var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
 
         // try with mapped values
-        ctx.Add("id", "keyword");
+        var ctx = MakeRuntimeContext(group:group, attr:("id", "keyword"));
         Assert.Equal("@keyword",  Render(st, ctx));
 
         // try with non-mapped values
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "nonkeyword");
+        ctx = MakeRuntimeContext(group:group, attr:("id", "nonkeyword"));
         Assert.Equal("nonkeyword",  Render(st, ctx));
 
         // try with non-mapped values that might break (Substring here guarantees unique instances)
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "_default".Substring(1));
+        ctx = MakeRuntimeContext(group:group, attr:("id", "_default".Substring(1)));
         Assert.Equal("default",  Render(st, ctx));
 
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "_keys".Substring(1));
+        ctx = MakeRuntimeContext(group:group, attr:("id", "_keys".Substring(1)));
         Assert.Equal("keys",  Render(st, ctx));
 
-        ctx = MakeRuntimeContext(group:group);
-        ctx.Add("id", "_values".Substring(1));
+        ctx = MakeRuntimeContext(group:group, attr:("id", "_values".Substring(1)));
         Assert.Equal("values",  Render(st, ctx));
     }
 

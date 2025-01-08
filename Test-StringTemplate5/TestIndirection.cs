@@ -10,8 +10,7 @@ public class TestIndirection : AbstractGroupTester {
     [Fact]
     public void TestEarlyEval() {
         const string template = "<(name)>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "Ter");
+        var ctx = MakeRuntimeContext(attr:("name", "Ter"));
         const string expected = "Ter";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -20,8 +19,7 @@ public class TestIndirection : AbstractGroupTester {
     [Fact]
     public void TestIndirectTemplateInclude() {
         const string template = "<(name)()>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "foo");
+        var ctx = MakeRuntimeContext(attr:("name", "foo"));
         const string expected = "bar";
         var result = Render(template, ctx, ("foo", "bar", []));
         Assert.Equal(expected, result);
@@ -30,8 +28,7 @@ public class TestIndirection : AbstractGroupTester {
     [Fact]
     public void TestIndirectTemplateIncludeWithArgs() {
         const string template = "<(name)({1},{2})>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "foo");
+        var ctx = MakeRuntimeContext(attr:("name", "foo"));
         const string expected = "12";
         var result = Render(template, ctx, ("foo", "<x><y>", ["x", "y"]));
         Assert.Equal(expected, result);
@@ -69,9 +66,7 @@ public class TestIndirection : AbstractGroupTester {
     [Fact]
     public void TestIndirectProp() {
         const string template = "<u.(propname)>: <u.name>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("u", new User(1, "parrt"));
-        ctx.Add("propname", "id");
+        var ctx = MakeRuntimeContext(attr:[("u", new User(1, "parrt")), ("propname", "id")]);
         const string expected = "1: parrt";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -80,11 +75,9 @@ public class TestIndirection : AbstractGroupTester {
     [Fact]
     public void TestIndirectMap() {
         const string template = "hi <names:(templateName)()>!";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("names", "Ter");
-        ctx.Add("names", "Tom");
-        ctx.Add("names", "Sumana");
-        ctx.Add("templateName", "a");
+        var ctx = MakeRuntimeContext(attr:[
+            ("names", "Ter"), ("names", "Tom"), ("names", "Sumana"),
+            ("templateName", "a")]);
         const string expected = "hi [Ter][Tom][Sumana]!";
         var result = Render(template, ctx, ("a", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
@@ -93,12 +86,10 @@ public class TestIndirection : AbstractGroupTester {
     [Fact]
     public void TestNonStringDictLookup() {
         const string template = "<m.(intkey)>";
-        var ctx = MakeRuntimeContext();
         var m = new Dictionary<int,string> {
             [36] = "foo"
         };
-        ctx.Add("m", m);
-        ctx.Add("intkey", 36);
+        var ctx = MakeRuntimeContext(attr:[("m", m), ("intkey", 36)]);
         const string expected = "foo";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);

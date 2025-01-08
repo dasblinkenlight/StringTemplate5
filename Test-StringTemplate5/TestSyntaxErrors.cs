@@ -182,10 +182,11 @@ public class TestSyntaxErrors : AbstractGroupTester {
             """;
         WriteFile(TmpDir, "g.stg", templates);
         var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
-        var ctx = MakeRuntimeContext(group: group);
-        ctx.Add("a", new [] {"quick", "brown", "fox"});
-        ctx.Add("b", new [] {"jumps", "over", "lazy", "dog"});
-        ctx.Add("c", new [] {"my", "sphinx", "of", "quartz"});
+        var ctx = MakeRuntimeContext(group: group, attr:[
+            ("a", new [] {"quick", "brown", "fox"}),
+            ("b", new [] {"jumps", "over", "lazy", "dog"}),
+            ("c", new [] {"my", "sphinx", "of", "quartz"})
+        ]);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "[quick~jumps~my]{brown:over:sphinx}[fox~lazy~of]{:dog:quartz}";

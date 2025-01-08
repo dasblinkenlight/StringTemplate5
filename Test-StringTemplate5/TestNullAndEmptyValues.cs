@@ -171,11 +171,9 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestSeparatorWithNullFirstValue() {
         const string template = "hi <name; separator=\", \">!";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", null); // null is added to list, but ignored in iteration
-        ctx.Add("name", "Tom");
-        ctx.Add("name", "Sumana");
-        var expected = "hi Tom, Sumana!";
+        // null is added to list, but ignored in iteration
+        var ctx = MakeRuntimeContext(attr:[("name", null), ("name", "Tom"), ("name", "Sumana")]);
+        const string expected = "hi Tom, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -183,11 +181,10 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestTemplateAppliedToNullIsEmpty() {
         const string template = "<name:t()>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", null); // null is added to list, but ignored in iteration
-        var expected = "";
+        // null is added to list, but ignored in iteration
+        var ctx = MakeRuntimeContext(attr:("name", null));
         var result = Render(template, ctx, ("t", "<x>", ["x"]));
-        Assert.Equal(expected, result);
+        Assert.Equal(string.Empty, result);
     }
 
     [Fact]
@@ -202,11 +199,8 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestSeparatorWithNull2ndValue() {
         const string template = "hi <name; separator=\", \">!";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "Ter");
-        ctx.Add("name", null);
-        ctx.Add("name", "Sumana");
-        var expected = "hi Ter, Sumana!";
+        var ctx = MakeRuntimeContext(attr:[("name", "Ter"), ("name", null), ("name", "Sumana")]);
+        const string expected = "hi Ter, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -214,11 +208,8 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestSeparatorWithNullLastValue() {
         const string template = "hi <name; separator=\", \">!";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "Ter");
-        ctx.Add("name", "Tom");
-        ctx.Add("name", null);
-        var expected = "hi Ter, Tom!";
+        var ctx = MakeRuntimeContext(attr:[("name", "Ter"), ("name", "Tom"), ("name", null)]);
+        const string expected = "hi Ter, Tom!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -226,13 +217,13 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestSeparatorWithTwoNullValuesInRow() {
         const string template = "hi <name; separator=\", \">!";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "Ter");
-        ctx.Add("name", "Tom");
-        ctx.Add("name", null);
-        ctx.Add("name", null);
-        ctx.Add("name", "Sri");
-        var expected = "hi Ter, Tom, Sri!";
+        var ctx = MakeRuntimeContext(attr:[
+            ("name", "Ter"),
+            ("name", "Tom"),
+            ("name", null),
+            ("name", null),
+            ("name", "Sri")]);
+        const string expected = "hi Ter, Tom, Sri!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -240,10 +231,8 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestTwoNullValues() {
         const string template = "hi <name; null=\"x\">!";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", null);
-        ctx.Add("name", null);
-        var expected = "hi xx!";
+        var ctx = MakeRuntimeContext(attr:[("name", null), ("name", null)]);
+        const string expected = "hi xx!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -251,12 +240,8 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestNullListItemNotCountedForIteratorIndex() {
         const string template = "<name:{n | <i>:<n>}>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("name", "Ter");
-        ctx.Add("name", null);
-        ctx.Add("name", null);
-        ctx.Add("name", "Jesse");
-        var expected = "1:Ter2:Jesse";
+        var ctx = MakeRuntimeContext(attr:[("name", "Ter"), ("name", null), ("name", null), ("name", "Jesse")]);
+        const string expected = "1:Ter2:Jesse";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
@@ -268,8 +253,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
             <users>
             end
             """;
-        var ctx = MakeRuntimeContext();
-        ctx.Add("users", null);
+        var ctx = MakeRuntimeContext(attr:("users", null));
         var expecting = "begin" + Environment.NewLine + "end";
         var result = Render(template, ctx);
         Assert.Equal(expecting, result);
@@ -296,8 +280,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
             <users:{u | name: <u>}; separator=", ">
             end
             """;
-        var ctx = MakeRuntimeContext();
-        ctx.Add("users", new List<string>());
+        var ctx = MakeRuntimeContext(attr:("users", new List<string>()));
         var expecting = "begin" + Environment.NewLine + "end";
         var result = Render(template, ctx);
         Assert.Equal(expecting, result);
@@ -306,8 +289,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestMissingDictionaryValue() {
         const string template = "<m.foo>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("m", new Dictionary<string, string>());
+        var ctx = MakeRuntimeContext(attr:("m", new Dictionary<string,string>()));
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
     }
@@ -315,8 +297,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestMissingDictionaryValue2() {
         const string template = "<if(m.foo)>[<m.foo>]<endif>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("m", new Dictionary<string, string>());
+        var ctx = MakeRuntimeContext(attr:("m", new Dictionary<string,string>()));
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
     }
@@ -324,8 +305,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestMissingDictionaryValue3() {
         const string template = "<if(m.foo)>[<m.foo>]<endif>";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("m", new Dictionary<string,string?> { { "foo", null } });
+        var ctx = MakeRuntimeContext(attr:("m", new Dictionary<string,string?> { { "foo", null } }));
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
     }
@@ -333,8 +313,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestSeparatorEmittedForEmptyIteratorValue() {
         const string template = "<values:{v|<if(v)>x<endif>}; separator=\" \">";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("values", new[] { true, false, true });
+        var ctx = MakeRuntimeContext(attr:("values", new[] { true, false, true }));
         const string expecting = "x  x";
         var result = Render(template, ctx);
         Assert.Equal(expecting, result);
@@ -359,8 +338,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     [Fact]
     public void TestSeparatorEmittedForEmptyIteratorValue2() {
         const string template = "<values; separator=\" \">";
-        var ctx = MakeRuntimeContext();
-        ctx.Add("values", new[] { "x", string.Empty, "y" });
+        var ctx = MakeRuntimeContext(attr:("values", new[] { "x", string.Empty, "y" }));
         const string expecting = "x  y";
         var result = Render(template, ctx);
         Assert.Equal(expecting, result);
