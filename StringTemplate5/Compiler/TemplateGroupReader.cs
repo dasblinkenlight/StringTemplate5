@@ -113,9 +113,10 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                 templateContent = templateDef.STRING().GetText().Unquote();
             } else if (templateDef.BIGSTRING_NO_NL() != null) {
                 templateContent = templateDef.BIGSTRING_NO_NL().GetText().Unquote(2).Replace(@"\%\>", "\\%>");
-            } else {
-                Debug.Assert(templateDef.BIGSTRING() != null);
+            } else if (templateDef.BIGSTRING() != null) {
                 templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
+            } else {
+                return DefaultResult;
             }
             if (templateDef.enclosing == null) {
                 // this is a definition of a template

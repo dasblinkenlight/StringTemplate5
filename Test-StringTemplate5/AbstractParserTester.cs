@@ -32,6 +32,9 @@ public class AbstractParserTester {
         return res;
     }
 
+    internal CompiledTemplate CompileTemplate(string template, string name, FormalParameter[] parameters) =>
+        TemplateCompiler.Compile(template, name, name, ErrorListener, parameters: parameters);
+
     protected string Render(
         string template,
         TemplateRuntimeContext context,
@@ -50,7 +53,7 @@ public class AbstractParserTester {
         bool expectErrors,
         (string name, string template, string[] paramNames)[] other
     ) {
-        var compiledTemplate = TemplateCompiler.Compile(template, "<anonymous>", "<anonymous>", ErrorListener);
+        var compiledTemplate = CompileTemplate(template, "<anonymous>", []);
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,

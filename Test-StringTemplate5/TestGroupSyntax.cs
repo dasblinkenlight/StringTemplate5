@@ -256,7 +256,7 @@ public class TestGroupSyntax : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Fix this")]
+    [Fact]
     public void TestNestedDefaultValueTemplateWithEscapes() {
         const string templates = """
             t(a={x | \< <x:{y|<y>\}}>}) ::= "[<a>]"

@@ -292,16 +292,15 @@ public sealed class TemplateRuntimeContext {
             var numArgs = args.Arguments.Length + enumerators.Length;
             if (numArgs != template!.Parameters.Count) {
                 _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
-                    null, template.Parameters.Count, enumerators.Length);
+                    null, enumerators.Length, template.Parameters.Count);
                 return [];
             }
         }
         var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
-        }
-        var commonNumArguments = numParams.Single();
-        if (commonNumArguments != enumerators.Length) {
-
+            _errorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
+                null, string.Join(", ", numParams));
+            return [];
         }
         // iterate until none of the iterators can produce a value
         var iterationCount = 0;

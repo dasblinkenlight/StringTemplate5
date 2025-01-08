@@ -131,7 +131,7 @@ BIGSTRING_NO_NL // same as BIGSTRING but means ignore newlines later
     ;
 
 ANON_TEMPLATE
-    :   '{'  ( ANON_TEMPLATE | ~[{}] )*  '}'
+    :   '{'  ( '\\{' | '\\}' | ANON_TEMPLATE | ~[{}] )*  '}'
     ;
 
 ID  :   ('a'..'z'|'A'..'Z'|'_') ('a'..'z'|'A'..'Z'|'0'..'9'|'-'|'_')*
