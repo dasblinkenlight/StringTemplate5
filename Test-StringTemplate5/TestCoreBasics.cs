@@ -11,6 +11,7 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestNullAttr() {
         const string template = "hi <name>!";
         var ctx = MakeRuntimeContext();
+        ctx.Add("name", null);
         const string expected = "hi !";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -91,9 +92,9 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestPropWithNoAttr() {
         const string template = "<foo.a>: <ick>";
         var ctx = MakeRuntimeContext();
-        ctx.Add("foo", new Dictionary<string, string>() { { "a", "b" } });
+        ctx.Add("foo", new Dictionary<string,string> { { "a", "b" } });
         const string expected = "b: ";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
     }
 
@@ -390,6 +391,7 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestMapNullValue() {
         const string template = "hi <name:a()>!";
         var ctx = MakeRuntimeContext();
+        ctx.Add("name", null);
         const string expected = "hi !";
         var result = Render(template, ctx, ("a", "[<x>]", ["x"]));
         Assert.Equal(expected, result);
@@ -479,6 +481,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string template = "<if(x)>fail<elseif(name)><endif>";
         var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
+        ctx.Add("x", null);
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
     }
@@ -487,6 +490,9 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestCondParens() {
         const string template = "<if(!(x||y)&&!z)>works<endif>";
         var ctx = MakeRuntimeContext();
+        ctx.Add("x", null);
+        ctx.Add("y", null);
+        ctx.Add("z", null);
         const string expected = "works";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -496,8 +502,9 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestFalseCond() {
         const string template = "<if(name)>works<endif>";
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
+        Assert.Equal(["attribute name isn't defined"], ErrorListener.Errors);
     }
 
     [Fact]
@@ -515,6 +522,8 @@ public class TestCoreBasics : AbstractParserTester {
             "<if(x)>fail1<elseif(y)>fail2<elseif(z)>works<else>fail3<endif>";
         var ctx = MakeRuntimeContext();
         ctx.Add("z", "blort");
+        ctx.Add("x", null);
+        ctx.Add("y", null);
         const string expected = "works";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -526,6 +535,8 @@ public class TestCoreBasics : AbstractParserTester {
             "<if(x)><elseif(y)><elseif(z)>works<else><endif>";
         var ctx = MakeRuntimeContext();
         ctx.Add("z", "blort");
+        ctx.Add("x", null);
+        ctx.Add("y", null);
         const string expected = "works";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -544,6 +555,7 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestNotFalseCond() {
         const string template = "<if(!name)>works<endif>";
         var ctx = MakeRuntimeContext();
+        ctx.Add("name", null);
         const string expected = "works";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -589,6 +601,7 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestFalseCondWithElse() {
         const string template = "<if(name)>fail<else>works<endif>";
         var ctx = MakeRuntimeContext();
+        ctx.Add("name", null);
         const string expected = "works";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -600,7 +613,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         ctx.Add("id", "2DF3DF");
         const string expected = "works";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
     }
 
@@ -608,6 +621,8 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestElseIfNoElseAllFalse() {
         const string template = "<if(name)>fail<elseif(id)>fail<endif>";
         var ctx = MakeRuntimeContext();
+        ctx.Add("name", null);
+        ctx.Add("id", null);
         var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
     }
@@ -616,6 +631,8 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestElseIfAllExprFalse() {
         const string template = "<if(name)>fail<elseif(id)>fail<else>works<endif>";
         var ctx = MakeRuntimeContext();
+        ctx.Add("name", null);
+        ctx.Add("id", null);
         const string expected = "works";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -649,7 +666,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         const string expected= "works";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
     }
 
@@ -659,7 +676,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         ctx.Add("name", "Ter");
         const string expected= "works";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
     }
 

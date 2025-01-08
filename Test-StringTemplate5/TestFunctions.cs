@@ -422,8 +422,14 @@ public class TestFunctions : AbstractParserTester {
         ctx.Add("mine", "3");
         ctx.Add("yours", "a");
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
+        string[] expectErrors = [
+            "attribute x isn't defined",
+            "attribute y isn't defined",
+            "attribute z isn't defined"
+        ];
+        Assert.Equal(expectErrors, ErrorListener.Errors);
     }
 
     [Fact]
@@ -437,8 +443,14 @@ public class TestFunctions : AbstractParserTester {
         ctx.Add("mine", new List<string>(["1", "2", "3"]));
         ctx.Add("yours", "a");
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
+        string[] expectErrors = [
+            "attribute x isn't defined",
+            "attribute y isn't defined",
+            "attribute z isn't defined"
+        ];
+        Assert.Equal(expectErrors, ErrorListener.Errors);
     }
 
     [Fact]
@@ -452,8 +464,14 @@ public class TestFunctions : AbstractParserTester {
         ctx.Add("mine", new[] { "1", "2", "3" });
         ctx.Add("yours", "a");
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
+        string[] expectErrors = [
+            "attribute x isn't defined",
+            "attribute y isn't defined",
+            "attribute z isn't defined"
+        ];
+        Assert.Equal(expectErrors, ErrorListener.Errors);
     }
 
     [Fact]
@@ -467,8 +485,14 @@ public class TestFunctions : AbstractParserTester {
         ctx.Add("mine", new[] { 1, 2, 3 });
         ctx.Add("yours", "a");
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
+        string[] expectErrors = [
+            "attribute x isn't defined",
+            "attribute y isn't defined",
+            "attribute z isn't defined"
+        ];
+        Assert.Equal(expectErrors, ErrorListener.Errors);
     }
 
     [Fact]

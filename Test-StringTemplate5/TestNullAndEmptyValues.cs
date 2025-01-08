@@ -164,7 +164,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
         if (obj != Undefined) {
             ctx.Add("x", obj);
         }
-        var result = Render(template, ctx, ("t", "<x>", ["x"]), ("u", "<x>", ["x"]));
+        var result = Render(template, ctx, expectErrors: true, ("t", "<x>", ["x"]), ("u", "<x>", ["x"]));
         Assert.Equal(expected, result);
     }
 
@@ -194,8 +194,9 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
     public void TestTemplateAppliedToMissingValueIsEmpty() {
         const string template = "<name:t()>";
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, ("t", "<x>", ["x"]));
+        var result = Render(template, ctx, expectErrors: true, ("t", "<x>", ["x"]));
         Assert.Equal(string.Empty, result);
+        Assert.Equal(["attribute name isn't defined"], ErrorListener.Errors);
     }
 
     [Fact]
@@ -283,8 +284,9 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
             """;
         var ctx = MakeRuntimeContext();
         var expecting = $"begin{Environment.NewLine}end";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expecting, result);
+        Assert.Equal(["attribute users isn't defined"], ErrorListener.Errors);
     }
 
     [Fact]

@@ -344,7 +344,11 @@ public sealed class TemplateRuntimeContext {
         if (_topFrame?.TryGetValue(name, skipDictionaries, out var res) == true) {
             return res;
         }
-        return _ctxVars.GetValueOrDefault(name);
+        if (_ctxVars.TryGetValue(name, out res)) {
+            return res;
+        }
+        _errorListener.RuntimeError(TemplateErrorType.NoSuchAttribute, null, name);
+        return null;
     }
 
     private bool TryGetFrameAttribute(string name, out object? res) {

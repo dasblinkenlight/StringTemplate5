@@ -145,7 +145,7 @@ public class TestTemplateGroups : AbstractGroupTester {
      * but you had called render() with a no-indent-writer?  now *part* of your
      * input is indented!
      */
-    [Fact (Skip = "Early eval mismatch, fix this")]
+    [Fact]
     public void TestEarlyEvalIndent() {
         // early eval ignores indents; mostly for simply strings
         const string templates = """

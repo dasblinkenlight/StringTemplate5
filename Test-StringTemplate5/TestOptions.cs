@@ -137,8 +137,9 @@ public class TestOptions : AbstractParserTester {
         const string template = "<name; null=\"n/a\">";
         var ctx = MakeRuntimeContext();
         const string expected = "n/a";
-        var result = Render(template, ctx);
+        var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected, result);
+        Assert.Equal(["attribute name isn't defined"], ErrorListener.Errors);
     }
 
     [Fact]
