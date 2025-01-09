@@ -57,7 +57,7 @@ public class AbstractParserTester {
         bool expectErrors,
         params (string name, string template, string[] paramNames)[] other
     ) {
-        var compiledTemplate = CompileTemplate(template, "<anonymous>", []);
+        var compiledTemplate = CompileTemplate(template, "<anonymous>");
         var oldOtherTemplates = context.TemplateLookup;
         context.TemplateLookup = other.ToDictionary(
             t => t.name,
