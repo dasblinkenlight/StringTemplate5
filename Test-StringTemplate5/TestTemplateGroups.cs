@@ -13,8 +13,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(x,y) ::= "<b(...)>"
             b(x,y) ::= "<x><y>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"), ("y", "y")]);
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -29,8 +28,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(x,y) ::= "<b(...)>"
             b(x,y={99}) ::= "<x><y>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -46,8 +44,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(x) ::= "<b(...)>"
             b(x,y={99}) ::= "<x><y>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -62,8 +59,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(x,y) ::= "<b(y={99},...)>"
             b(x,y) ::= "<x><y>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"),("y", "y")]);
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -78,8 +74,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(x,y) ::= "<b(y={99},x={1},...)>"
             b(x,y) ::= "<x><y>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"),("y", "y")]);
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -95,8 +90,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             test(name) ::= "<name:(d.foo)()>"
             bold(x) ::= <<*<x>*>>
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:[("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
@@ -115,8 +109,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             bar
             >>
             """;
-        WriteFile(TmpDir, "group.stg", groupFile);
-        var group = ParseGroup(Path.Combine(TmpDir, "group.stg"));
+        var group = ParseGroup("group.stg", groupFile);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -146,8 +139,7 @@ public class TestTemplateGroups : AbstractGroupTester {
               <(t())>
             >>
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
@@ -172,8 +164,7 @@ public class TestTemplateGroups : AbstractGroupTester {
               <(t())>
             >>
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, noIndent:true);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
@@ -192,8 +183,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(names) ::= "<b(rest(names))>"
             b(x) ::= "<x>, <x>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         List<string> names = [
@@ -212,8 +202,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(names) ::= "<b(rest(names))>"
             b(x) ::= "<x>, <x>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext(group:group, noIndent:true, attr:("names", new[] { 0, 1 }));
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -228,8 +217,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             a(mine,yours) ::= "<b([mine,yours])>"
             b(x) ::= "<x>, <x>"
             """;
-        WriteFile(TmpDir, "t.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "t.stg"));
+        var group = ParseGroup("t.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         List<string> mine = [

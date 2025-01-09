@@ -325,8 +325,7 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
             filter ::= ["b":, default: key]
             t() ::= <%<["a", "b", "c", "b"]:{it | <filter.(it)>}; separator=",">%>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);

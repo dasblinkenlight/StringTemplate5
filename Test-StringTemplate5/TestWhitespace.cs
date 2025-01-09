@@ -12,8 +12,7 @@ public class TestWhitespace : AbstractGroupTester {
         const string templates = """
             test(names) ::= "<names:{n | <n>}>!"
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
@@ -31,8 +30,7 @@ public class TestWhitespace : AbstractGroupTester {
             >>
 
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group);
@@ -47,8 +45,7 @@ public class TestWhitespace : AbstractGroupTester {
             a(x) ::= << foo >>
 
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group);
@@ -63,8 +60,7 @@ public class TestWhitespace : AbstractGroupTester {
             test() ::= "[<foo({ foo })>]"
             foo(x) ::= "<x>"
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         const string expected = "[ foo ]";
@@ -78,8 +74,7 @@ public class TestWhitespace : AbstractGroupTester {
         const string templates = """
             test(names) ::= "<names:{x|  foo }>"
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
@@ -93,8 +88,7 @@ public class TestWhitespace : AbstractGroupTester {
         const string templates = """
             test(names) ::= "<names:{n |  <n> }>!"
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
@@ -110,8 +104,7 @@ public class TestWhitespace : AbstractGroupTester {
             <names:{n |
             <n>}>!>>
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
@@ -128,8 +121,7 @@ public class TestWhitespace : AbstractGroupTester {
             <n>
             }>!>>
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
@@ -152,8 +144,7 @@ public class TestWhitespace : AbstractGroupTester {
               }>!
             >>
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);

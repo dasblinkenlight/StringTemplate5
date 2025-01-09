@@ -23,8 +23,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
             <@r()>
             >>
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var ctx = MakeRuntimeContext(group: group);
         Assert.Empty(ErrorListener.Errors);
 
@@ -80,8 +79,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
     [Fact]
     public void TestValidButOutOfPlaceChar() {
         const string templates = "foo() ::= <<hi <.> mom>>\n";
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         const string expected = "g.stg 0:3: mismatched input '<' expecting <EOF>";
         Assert.Equal([expected], ErrorListener.Errors);
     }
@@ -93,8 +91,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
             .> mom
 
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         const string expected = "g.stg 3:0: missing {STRING, BIGSTRING, BIGSTRING_NO_NL} at '<EOF>'";
         Assert.Equal([expected], ErrorListener.Errors);
     }
@@ -105,8 +102,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
             foo() ::= "hi <name:{[<aaa.bb!>]}> mom"
 
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         string[] expected = [
             "g.stg 0:18: no viable alternative at input ':{[<aaa.bb!'",
             "g.stg 0:18: extraneous input '!' expecting {SEMI, RDELIM}",
@@ -121,8 +117,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
            foo() ::= "hi <name:{x|[<aaa.bb>]}"
 
            """;
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         string[] expected = [
             "g.stg 0:23: no viable alternative at input ':{x|[<aaa.bb>]}'",
             "g.stg 0:22: extraneous input '}' expecting <EOF>"
@@ -133,8 +128,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
     [Fact]
     public void TestEOFInExpr2() {
         const string templates = "foo() ::= \"hi <name:{x|[<aaa.bb>]}\"\n";
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         string[] expected = [
             "g.stg 0:23: no viable alternative at input ':{x|[<aaa.bb>]}'",
             "g.stg 0:22: extraneous input '}' expecting <EOF>"
@@ -145,8 +139,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
     [Fact]
     public void TestEOFInString() {
         const string templates = "foo() ::= << <f(\"foo>>\n";
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         string[] expected = [
             "g.stg 0:-1: invalid character '<EOF>'",
             "g.stg 0:8: mismatched input '<EOF>' expecting RPAREN"
@@ -157,8 +150,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
     [Fact]
     public void TestNonTerminatedComment() {
         const string templates = "foo() ::= << <!foo> >>";
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         const string expected =
             "g.stg 0:-1: non-terminated comment starting at 0:1: '!>' is missing";
         Assert.Equal([expected], ErrorListener.Errors);
@@ -167,8 +159,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
     [Fact]
     public void TestMissingRPAREN() {
         const string templates = "foo() ::= \"hi <foo(>\"\n";
-        WriteFile(TmpDir, "g.stg", templates);
-        ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        ParseGroup("g.stg", templates);
         const string expected = "g.stg 0:8: missing RPAREN at '>'";
         Assert.Equal([expected], ErrorListener.Errors);
     }
@@ -180,8 +171,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
             t(x,y,z) ::= "[<x>~<y>~<z>]"
             u(x,y,z) ::= "{<x>:<y>:<z>}"
             """;
-        WriteFile(TmpDir, "g.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", templates);
         var ctx = MakeRuntimeContext(group: group, attr:[
             ("a", new [] {"quick", "brown", "fox"}),
             ("b", new [] {"jumps", "over", "lazy", "dog"}),

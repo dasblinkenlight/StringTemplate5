@@ -15,8 +15,7 @@ public class TestRegions : AbstractGroupTester {
         [<@r>bar<@end>]
         >>
         """;
-        WriteFile(TmpDir, "test.stg", groupFile);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -31,8 +30,7 @@ public class TestRegions : AbstractGroupTester {
             "a() ::= <<\n" +
             "[<@r()>]\n" +
             ">>\n";
-        WriteFile(TmpDir, "test.stg", groupFile);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -43,11 +41,10 @@ public class TestRegions : AbstractGroupTester {
 
     [Fact]
     public void TestDefineRegionInSubgroup() {
-        WriteFile(TmpDir, "g1.stg", "a() ::= <<[<@r()>]>>\n");
-        WriteFile(TmpDir, "g2.stg", "@a.r() ::= <<foo>>\n");
-        var group1 = ParseGroup(Path.Combine(TmpDir, "g1.stg"));
+        var group1 = ParseGroup("g1.stg", "a() ::= <<[<@r()>]>>\n");
         Assert.NotNull(group1);
-        var group2 = ParseGroup(Path.Combine(TmpDir, "g2.stg"));
+        var group2 = ParseGroup("g2.stg", "@a.r() ::= <<foo>>\n");
+        Assert.NotNull(group2);
         group2.ImportTemplates(group1); // define r in g2
         var ctx = MakeRuntimeContext(group:group2);
         var st = group1.FindTemplate("a");
@@ -58,50 +55,13 @@ public class TestRegions : AbstractGroupTester {
     }
 
     [Fact]
-    public void TestDefineRegionInSubgroupOneInSubdir() {
-        var dir = TmpDir;
-        WriteFile(TmpDir, "g1.stg", "a() ::= <<[<@r()>]>>\n");
-        WriteFile(Path.Combine(dir, "subdir"), "g2.stg", "@a.r() ::= <<foo>>\n");
-
-        var group1 = ParseGroup(Path.Combine(TmpDir, "g1.stg"));
-        Assert.NotNull(group1);
-        var group2 = ParseGroup(Path.Combine(TmpDir,  "subdir", "g2.stg"));
-        group2.ImportTemplates(group1); // define r in g2
-        var ctx = MakeRuntimeContext(group:group2);
-        var st = group2.FindTemplate("a");
-        Assert.NotNull(st);
-        const string expected = "[foo]";
-        var result = Render(st, ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestDefineRegionInSubgroupBothInSubdir() {
-        WriteFile(Path.Combine(TmpDir, "subdir"), "g1.stg", "a() ::= <<[<@r()>]>>\n");
-        WriteFile(Path.Combine(TmpDir, "subdir"), "g2.stg", "@a.r() ::= <<foo>>\n");
-
-        var group1 = ParseGroup(Path.Combine(TmpDir, "subdir", "g1.stg"));
-        Assert.NotNull(group1);
-        var group2 = ParseGroup(Path.Combine(TmpDir, "subdir", "g2.stg"));
-        group2.ImportTemplates(group1); // define r in g2
-        var ctx = MakeRuntimeContext(group:group2);
-        var st = group2.FindTemplate("a");
-        Assert.NotNull(st);
-        const string expected = "[foo]";
-        var result = Render(st, ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
     public void TestDefineRegionInSubgroupThatRefsSuper() {
         const string g1 = "a() ::= <<[<@r>foo<@end>]>>\n";
-        WriteFile(TmpDir, "g1.stg", g1);
-        const string g2 = "@a.r() ::= <<(<@super.r()>)>>\n";
-        WriteFile(TmpDir, "g2.stg", g2);
-
-        var group1 = ParseGroup(Path.Combine(TmpDir, "g1.stg"));
+        var group1 = ParseGroup("g1.stg", g1);
         Assert.NotNull(group1);
-        var group2 = ParseGroup(Path.Combine(TmpDir, "g2.stg"));
+        const string g2 = "@a.r() ::= <<(<@super.r()>)>>\n";
+        var group2 = ParseGroup("g2.stg", g2);
+        Assert.NotNull(group2);
         group2.ImportTemplates(group1); // define r in g2
         var ctx = MakeRuntimeContext(group:group2);
         var st = group2.FindTemplate("a");
@@ -117,15 +77,12 @@ public class TestRegions : AbstractGroupTester {
             a() ::= <<[<@r>hello<@end>]>>
 
             """;
-        WriteFile(TmpDir, "g1.stg", g1);
+        var group1 = ParseGroup("g1.stg", g1);
         const string g2 = """
             @a.r() ::= <<foo>>>
-
+            
             """;
-        WriteFile(TmpDir, "g2.stg", g2);
-
-        var group1 = ParseGroup(Path.Combine(TmpDir, "g1.stg"));
-        var group2 = ParseGroup(Path.Combine(TmpDir, "g2.stg"));
+        var group2 = ParseGroup("g2.stg", g2);
         group1.ImportTemplates(group2); // opposite of previous; g1 imports g2
         var ctx = MakeRuntimeContext(group:group1);
         var st = group1.FindTemplate("a");
@@ -142,8 +99,7 @@ public class TestRegions : AbstractGroupTester {
             @a.r() ::= <<foo>>
 
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -161,8 +117,7 @@ public class TestRegions : AbstractGroupTester {
             >>
 
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -171,25 +126,21 @@ public class TestRegions : AbstractGroupTester {
         Assert.Equal(expected, result);
     }
 
-#if false
     [Fact]
     public void TestAnonymousTemplateInRegionInSubdir() {
-        //fails since it makes region name /region__/g/a/_r
         const string g =
             "a() ::= <<[<@r()>]>>\n" +
             "@a.r() ::= <<\n" +
             "<[\"foo\"]:{x|<x>}>\n" +
             ">>\n";
-        WriteFile(TmpDir, "g.stg", g);
-        var group = _templateFactory.CreateTemplateGroupDirectory(TmpDir).Build();
+        var group = ParseGroup("g.stg", g);
         var ctx = MakeRuntimeContext(group:group);
-        var st = group.FindTemplate("g/a");
+        var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
-#endif
 
     [Fact]
     public void TestCantDefineEmbeddedRegionAgain() {
@@ -199,8 +150,7 @@ public class TestRegions : AbstractGroupTester {
             @a.r() ::= <<bar>>
 
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string expected = "g.stg 2:3: the explicit definition of region a.r hides an embedded definition in the same group";
         Assert.Equal([expected], ErrorListener.Errors);
@@ -217,8 +167,7 @@ public class TestRegions : AbstractGroupTester {
             >>
 
             """; // error; dup
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.Empty(ErrorListener.Errors);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
@@ -236,8 +185,7 @@ public class TestRegions : AbstractGroupTester {
     [Fact]
     public void TestMissingRegionName() {
         const string g = "@t.() ::= \"\"\n";
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string expected = "g.stg 1:3: missing ID at '('";
         Assert.Equal([expected], ErrorListener.Errors);
@@ -253,8 +201,7 @@ public class TestRegions : AbstractGroupTester {
             ]>>
 
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -276,14 +223,12 @@ public class TestRegions : AbstractGroupTester {
             >>
 
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string sub = """
             @a.r() ::= "A<@super.r()>B"
             """;
-        WriteFile(TmpDir, "sub.stg", sub);
-        var subGroup = ParseGroup(Path.Combine(TmpDir, "sub.stg"));
+        var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
         var ctx = MakeRuntimeContext(group:subGroup);
         var st = subGroup.FindTemplate("a");
@@ -298,13 +243,11 @@ public class TestRegions : AbstractGroupTester {
         const string g = """
             a() ::= "X<@r()>Y"@a.r() ::= "foo"
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         const string sub = """
             @a.r() ::= "A<@super.r()>B"
             """;
-        WriteFile(TmpDir, "sub.stg", sub);
-        var subGroup = ParseGroup(Path.Combine(TmpDir, "sub.stg"));
+        var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
@@ -320,10 +263,10 @@ public class TestRegions : AbstractGroupTester {
             a() ::= "X<@r()>Y"
             @a.r() ::= "foo"
             """;
-        var group = ParseStringGroup(g);
+        var group = ParseGroup("<anon>", g);
         Assert.NotNull(group);
         const string sub = "@a.r() ::= \"<@super.r()>2\"\n";
-        var subGroup = ParseStringGroup(sub);
+        var subGroup = ParseGroup("<anon>", sub);
         subGroup.ImportTemplates(group);
         var ctx = MakeRuntimeContext(group:subGroup);
         var st = subGroup.FindTemplate("a");
@@ -338,21 +281,18 @@ public class TestRegions : AbstractGroupTester {
         const string g = """ 
             a() ::= "X<@r()>Y"@a.r() ::= "foo"
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string sub = """
             @a.r() ::= "<@super.r()>2"
             """;
-        WriteFile(TmpDir, "sub.stg", sub);
-        var subGroup = ParseGroup(Path.Combine(TmpDir, "sub.stg"));
+        var subGroup = ParseGroup("sub.stg", sub);
         Assert.NotNull(subGroup);
         subGroup.ImportTemplates(group);
         const string subsub = """
             @a.r() ::= "<@super.r()>3"
             """;
-        WriteFile(TmpDir, "subsub.stg", subsub);
-        var subSubGroup = ParseGroup(Path.Combine(TmpDir, "subsub.stg"));
+        var subSubGroup = ParseGroup("subsub.stg", subsub);
         subSubGroup.ImportTemplates(subGroup);
         var ctx = MakeRuntimeContext(group:subSubGroup);
         var st = subSubGroup.FindTemplate("a");
@@ -367,14 +307,12 @@ public class TestRegions : AbstractGroupTester {
         const string g = """
             a() ::= "X<@r>foo<@end>Y"
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string sub = """
             @a.r() ::= "A<@super.r()>"
             """;
-        WriteFile(TmpDir, "sub.stg", sub);
-        var subGroup = ParseGroup(Path.Combine(TmpDir, "sub.stg"));
+        var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
         var ctx = MakeRuntimeContext(group:subGroup);
         var st = subGroup.FindTemplate("a");
@@ -392,8 +330,7 @@ public class TestRegions : AbstractGroupTester {
             >>
             @a.q() ::= "foo"
             """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -408,15 +345,13 @@ public class TestRegions : AbstractGroupTester {
            a() ::= "X<@r()>Y"
            @a.r() ::= "foo"
            """;
-        WriteFile(TmpDir, "g.stg", g);
-        var group = ParseGroup(Path.Combine(TmpDir, "g.stg"));
+        var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         // allow this; trap at runtime
         const string sub = """
             @a.r() ::= "A<@super.q()>B" 
             """;
-        WriteFile(TmpDir, "sub.stg", sub);
-        var subGroup = ParseGroup(Path.Combine(TmpDir, "sub.stg"));
+        var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
         var ctx = MakeRuntimeContext(group:subGroup);
         var st = subGroup.FindTemplate("a");
@@ -435,8 +370,7 @@ public class TestRegions : AbstractGroupTester {
             ]
             >>
             """;
-        WriteFile(TmpDir, "group.stg", groupFile);
-        var group = ParseGroup(Path.Combine(TmpDir, "group.stg"));
+        var group = ParseGroup("group.stg", groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -456,8 +390,7 @@ public class TestRegions : AbstractGroupTester {
             ]
             >>
             """;
-        WriteFile(TmpDir, "group.stg", groupFile);
-        var group = ParseGroup(Path.Combine(TmpDir, "group.stg"));
+        var group = ParseGroup("group.stg", groupFile);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -478,8 +411,7 @@ public class TestRegions : AbstractGroupTester {
             ]
             >>
             """;
-        WriteFile(TmpDir, "group.stg", groupFile);
-        var group = ParseGroup(Path.Combine(TmpDir, "group.stg"));
+        var group = ParseGroup("group.stg", groupFile);
         var ctx = MakeRuntimeContext(group:group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);

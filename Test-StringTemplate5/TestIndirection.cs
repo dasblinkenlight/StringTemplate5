@@ -44,8 +44,7 @@ public class TestIndirection : AbstractGroupTester {
             <(t)(...)>
             >>")
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);

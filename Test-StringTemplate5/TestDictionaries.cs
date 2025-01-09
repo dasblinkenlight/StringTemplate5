@@ -13,8 +13,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x")]);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
@@ -26,8 +25,7 @@ public class TestDictionaries : AbstractGroupTester {
     [Fact]
     public void TestEmptyDictionary() {
         const string templates = "d ::= []\n";
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         Assert.NotNull(group);
         Assert.Empty(ErrorListener.Errors);
     }
@@ -38,8 +36,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":{0<w>}, "float":{0.0<w>}]
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
         """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("w", "L"), ("type", "int"), ("name", "x")]);
@@ -55,8 +52,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":{0<w>}, "float":{0.0<w>}] 
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
         """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[
@@ -72,8 +68,7 @@ public class TestDictionaries : AbstractGroupTester {
     public void TestDictKeyLookupAsNonToStringableObject() {
         // Make sure we try rendering stuff to string if not found as regular object
         const string templates = "foo(m,k) ::= \"<m.(k)>\"";
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         IDictionary<HashableUser,string> m = new Dictionary<HashableUser,string>();
@@ -92,8 +87,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         // double is not in typeInit map
@@ -109,8 +103,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         // double is not in typeInit map
@@ -126,8 +119,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(typeInit,type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x")]);
@@ -142,8 +134,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", "float":, "double":<<0.0L>>]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "float"), ("name", "x")]);
@@ -158,8 +149,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", default:"null"]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "UserRecord"), ("name", "x")]);
@@ -174,8 +164,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", default:"null"]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:("name", "x"));
@@ -191,8 +180,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["int":"0", default:key]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "UserRecord"), ("name", "x")]);
@@ -209,8 +197,7 @@ public class TestDictionaries : AbstractGroupTester {
             <line2>
             >>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t2");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group,
@@ -236,8 +223,7 @@ public class TestDictionaries : AbstractGroupTester {
             <line2>
             >>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t2");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[
@@ -267,8 +253,7 @@ public class TestDictionaries : AbstractGroupTester {
             <t2(adr=adr,line2={<adr.city>, <adr.zip>})>
             >>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t3");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group,
@@ -295,8 +280,7 @@ public class TestDictionaries : AbstractGroupTester {
             typeInit ::= ["default":"foo"]  
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "default"), ("name", "x")]);
@@ -314,8 +298,7 @@ public class TestDictionaries : AbstractGroupTester {
             map ::= [default: "default"]
             t() ::= << <map.("1")> >>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -331,8 +314,7 @@ public class TestDictionaries : AbstractGroupTester {
             intermediate(type,name) ::= "<var(type,name)>" 
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("intermediate");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group, attr:[("type", "int"), ("name", "x")]);
@@ -348,8 +330,7 @@ public class TestDictionaries : AbstractGroupTester {
             intermediate(stuff) ::= "<stuff>" 
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var intermediate = group.FindTemplate("intermediate");
         Assert.NotNull(intermediate);
         var var = group.FindTemplate("var");
@@ -368,8 +349,7 @@ public class TestDictionaries : AbstractGroupTester {
                 default:true
             ]
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -390,8 +370,7 @@ public class TestDictionaries : AbstractGroupTester {
                 default:true
             ]
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -420,8 +399,7 @@ public class TestDictionaries : AbstractGroupTester {
               <makeTmpl("I", "foo")>
             >>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -453,8 +431,7 @@ public class TestDictionaries : AbstractGroupTester {
               <makeTmpl("I", "foo")>
             >>
             """;
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -479,8 +456,7 @@ public class TestDictionaries : AbstractGroupTester {
             >>
             """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -502,8 +478,7 @@ public class TestDictionaries : AbstractGroupTester {
             >>
             """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -525,8 +500,7 @@ public class TestDictionaries : AbstractGroupTester {
             >>
             """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -548,8 +522,7 @@ public class TestDictionaries : AbstractGroupTester {
             >>
             """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -575,8 +548,7 @@ public class TestDictionaries : AbstractGroupTester {
             >>
             """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(group:group);
@@ -602,8 +574,7 @@ public class TestDictionaries : AbstractGroupTester {
 
              """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
 
@@ -643,8 +614,7 @@ public class TestDictionaries : AbstractGroupTester {
 
              """;
 
-        WriteFile(TmpDir, "test.stg", templates);
-        var group = ParseGroup(Path.Combine(TmpDir, "test.stg"));
+        var group = ParseGroup("test.stg", templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
 
