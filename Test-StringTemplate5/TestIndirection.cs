@@ -12,7 +12,7 @@ public class TestIndirection : AbstractGroupTester {
         const string template = "<(name)>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -21,7 +21,7 @@ public class TestIndirection : AbstractGroupTester {
         const string template = "<(name)()>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "foo")).WithTemplates(("foo", "bar", []));
         const string expected = "bar";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -30,7 +30,7 @@ public class TestIndirection : AbstractGroupTester {
         const string template = "<(name)({1},{2})>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "foo")).WithTemplates(("foo", "<x><y>", ["x", "y"]));
         const string expected = "12";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -58,7 +58,7 @@ public class TestIndirection : AbstractGroupTester {
         const string template = "<(tname())()>";
         var ctx = MakeRuntimeContext().WithTemplates(("tname", "foo", []), ("foo", "bar", []));
         const string expected = "bar";
-        var result = Render(template, ctx);
+        var result = Render(template, [], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -67,7 +67,7 @@ public class TestIndirection : AbstractGroupTester {
         const string template = "<u.(propname)>: <u.name>";
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")), ("propname", "id"));
         const string expected = "1: parrt";
-        var result = Render(template, ctx);
+        var result = Render(template, ["u", "propname"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -80,7 +80,7 @@ public class TestIndirection : AbstractGroupTester {
                 ("templateName", "a"))
             .WithTemplates(("a", "[<x>]", ["x"]));
         const string expected = "hi [Ter][Tom][Sumana]!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names", "templateName"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -92,7 +92,7 @@ public class TestIndirection : AbstractGroupTester {
         };
         var ctx = MakeRuntimeContext().WithAttributes(("m", m), ("intkey", 36));
         const string expected = "foo";
-        var result = Render(template, ctx);
+        var result = Render(template, ["m", "intkey"], ctx);
         Assert.Equal(expected, result);
     }
 

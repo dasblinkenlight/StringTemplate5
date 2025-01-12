@@ -183,7 +183,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -203,7 +203,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -218,7 +218,7 @@ public class TestWhitespace : AbstractGroupTester {
             """;
         const string expecting = "begin\n\nend\n";
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -238,7 +238,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["name", "users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -258,7 +258,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["name", "users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -277,7 +277,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["name", "users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -295,7 +295,7 @@ public class TestWhitespace : AbstractGroupTester {
 
              """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -313,7 +313,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -331,7 +331,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -352,7 +352,7 @@ public class TestWhitespace : AbstractGroupTester {
             end
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -372,7 +372,7 @@ public class TestWhitespace : AbstractGroupTester {
             end
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["a", "b"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -393,7 +393,7 @@ public class TestWhitespace : AbstractGroupTester {
             bar
             end
             """;
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["a", "b"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -414,7 +414,7 @@ public class TestWhitespace : AbstractGroupTester {
             end
             """;
         var ctx = MakeRuntimeContext().WithAttributes(("a", true));
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["a", "b"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -436,7 +436,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["users"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -461,7 +461,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -484,7 +484,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -497,7 +497,7 @@ public class TestWhitespace : AbstractGroupTester {
             """;
         var ctx = MakeRuntimeContext(newLine:"\n"); // force \n as newline
         const string expecting = "Foo bar\n";       // expect \n in the output
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -510,7 +510,7 @@ public class TestWhitespace : AbstractGroupTester {
             """;
         var ctx = MakeRuntimeContext(newLine:"\n"); // force \n as newline
         const string expecting = "Foo bar\n";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -523,7 +523,7 @@ public class TestWhitespace : AbstractGroupTester {
             """;
         const string expecting = "Foo bar\n";
         var ctx = MakeRuntimeContext(newLine:"\n");
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -534,7 +534,7 @@ public class TestWhitespace : AbstractGroupTester {
             "Bar\n";
         var ctx = MakeRuntimeContext(newLine:"\n"); // force \n as newline
         const string expecting = "Foo\nBar\n";     // expect \n in output
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -545,7 +545,7 @@ public class TestWhitespace : AbstractGroupTester {
             "Bar\n";
         var ctx = MakeRuntimeContext(newLine:"\r\n"); // force \r\n as newline
         const string expecting = "Foo\r\nBar\r\n";     // expect \r\n in output
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -556,7 +556,7 @@ public class TestWhitespace : AbstractGroupTester {
             "<name>\n";
         var ctx = MakeRuntimeContext(newLine:"\n").WithAttributes(("name", "a\nb\r\nc")); // force \n as newline
         const string expecting = "Foo\na\nb\nc\n";     // expect \n in output
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -574,7 +574,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["items"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -592,7 +592,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext().WithAttributes(("items", new List<object>()));
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["items"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -610,7 +610,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -628,7 +628,7 @@ public class TestWhitespace : AbstractGroupTester {
 
             """;
         var ctx = MakeRuntimeContext();
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 

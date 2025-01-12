@@ -16,7 +16,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = "datetime: 07/05/2005 00:00";
-        var result = Render(template, ctx);
+        var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -27,7 +27,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = " date: 2005.07.05 ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -38,7 +38,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = " datetime: 07/05/2005 00:00 ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -49,7 +49,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = " datetime: Tuesday, 05 July 2005 00:00:00 ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -59,7 +59,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("x", "hi"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "     hi ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -69,7 +69,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("names", "ter"), ("names", "tom"), ("names", "sriram"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "The names: TERTOMSRIRAM";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -80,7 +80,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("names", "ter"), ("names", "tom"), ("names", "sriram"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "The names: TER and TOM and SRIRAM";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -92,7 +92,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("names", names));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "The names: TER and N/A and SRIRAM";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -102,7 +102,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("x", "hi"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " Hi ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -113,7 +113,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithTemplates(("t", "ack", []));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " Ack ";
-        var result = Render(template, ctx);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -124,7 +124,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " Ack ";
-        var result = Render(template, ctx);
+        var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -134,7 +134,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("x", ""));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " "; //FIXME: why not two spaces?
-        var result = Render(template, ctx);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -144,7 +144,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("x", "a b"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " a+b ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -154,7 +154,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("x", "a<b> &\t\b"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " a&lt;b&gt; &amp;\t\b ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -164,7 +164,7 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("x", null));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -176,7 +176,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(int), new NumberRenderer());
         ctx.RegisterRenderer(typeof(double), new NumberRenderer());
         const string expecting = " -2100 3.142 ";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -187,7 +187,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(int), new NumberRenderer());
         ctx.RegisterRenderer(typeof(double), new NumberRenderer());
         const string expecting = "numbers: -2100, 3.14159; hi";
-        var result = Render(template, ctx);
+        var result = Render(template, ["x", "y", "z"], ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -199,7 +199,7 @@ public class TestRenderers : AbstractParserTester {
         ctx.RegisterRenderer(typeof(double), new NumberRenderer());
         // Polish uses ' ' (ASCII 160) for ',' and ',' for '.'
         const string expecting = " -2 100 3,142 "; // Ê
-        var result = Render(template, ctx);
+        var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
     }
 

@@ -13,7 +13,7 @@ public class TestFunctions : AbstractParserTester {
         List<string> names = ["Ter", "Tom"];
         var ctx = MakeRuntimeContext().WithAttributes(("names", names));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -23,7 +23,7 @@ public class TestFunctions : AbstractParserTester {
         List<string> names = ["Ter", "Tom"];
         var ctx = MakeRuntimeContext().WithAttributes(("names", names));
         const string expected = "2";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -33,7 +33,7 @@ public class TestFunctions : AbstractParserTester {
         List<string?> names = ["Ter", null, "Tom", null];
         var ctx = MakeRuntimeContext().WithAttributes(("names", names));
         const string expected = "4";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -42,7 +42,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"),("names", "Tom"),("names", "Sriram"));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -51,7 +51,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -60,7 +60,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -69,7 +69,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
         const string expected = "0";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -78,7 +78,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<trunc(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
         const string expected = "Ter, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -87,7 +87,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<trunc(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
         const string expected = "Ter, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -96,7 +96,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<trunc(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
         const string expected = "Ter, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -105,7 +105,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<trunc(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
         const string expected = "0, 1";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -114,7 +114,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
         const string expected = "Tom, Sriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -123,7 +123,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
         const string expected = "Tom, Sriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -132,7 +132,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
         const string expected = "Tom, Sriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -141,7 +141,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
         const string expected = "1, 2";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -149,7 +149,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestOpEmptyList() {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>()));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -157,7 +157,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestOpEmptyArray() {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", Array.Empty<string>()));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -165,7 +165,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestOpEmptyPrimitiveArray() {
         const string template = "<rest(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", Array.Empty<int>()));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -174,7 +174,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
         const string expected = "Sriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -183,7 +183,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
         const string expected = "Sriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -192,7 +192,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
         const string expected = "Sriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -201,7 +201,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
         const string expected = "2";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -216,7 +216,7 @@ public class TestFunctions : AbstractParserTester {
             ("names", "Sriram"),
             ("names", null));
         const string expected = "TomSriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -226,7 +226,7 @@ public class TestFunctions : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithAttributes(("names", new List<string?>([null, "Tom", null, null, "Sriram", null])));
         const string expected = "TomSriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -235,7 +235,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<strip(names); null=\"n/a\">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { null, "Tom", null, null, "Sriram", null }));
         const string expected = "TomSriram";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -250,7 +250,7 @@ public class TestFunctions : AbstractParserTester {
             ("names", "Sriram"),
             ("names", null));
         const string expected = "2";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -260,7 +260,7 @@ public class TestFunctions : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithAttributes(("names", new List<string?>([null, "Tom", null, null, "Sriram", null])));
         const string expected = "2";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -269,7 +269,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<length(strip(names))>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { null, "Tom", null, null, "Sriram", null }));
         const string expected = "2";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -284,7 +284,7 @@ public class TestFunctions : AbstractParserTester {
             ("yours", "a"),
             ("yours", "b"));
         const string expected = "1, b";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -297,7 +297,7 @@ public class TestFunctions : AbstractParserTester {
             ("yours", "a"),
             ("yours", "b"));
         const string expected = "1, b";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -311,7 +311,7 @@ public class TestFunctions : AbstractParserTester {
             ("yours", "b")
         );
         const string expected = "1, b";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -325,7 +325,7 @@ public class TestFunctions : AbstractParserTester {
             ("yours", "b")
         );
         const string expected = "1, b";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -339,7 +339,7 @@ public class TestFunctions : AbstractParserTester {
             ("mine", "3"),
             ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -349,7 +349,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<[mine,yours]; separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("mine", new List<string>(["1", "2", "3"])), ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -359,7 +359,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<[mine,yours]; separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("mine", new[] { "1", "2", "3" }), ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -369,7 +369,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<[mine,yours]; separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("mine", new[] { 1, 2, 3 }), ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx);
+        var result = Render(template, ["mine", "yours"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -387,14 +387,14 @@ public class TestFunctions : AbstractParserTester {
             ("yours", "a")
         );
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["mine", "yours"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
-        string[] expectErrors = [
+        string[] expectedErrors = [
             "attribute x isn't defined",
             "attribute y isn't defined",
             "attribute z isn't defined"
         ];
-        Assert.Equal(expectErrors, ErrorListener.Errors);
+        Assert.Equal(expectedErrors, ErrorListener.Errors);
     }
 
     [Fact]
@@ -406,7 +406,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<[x,mine,y,yours,z]; separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("mine", new List<string>(["1", "2", "3"])), ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["mine", "yours"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
         string[] expectErrors = [
             "attribute x isn't defined",
@@ -425,7 +425,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<[x,mine,y,yours,z]; separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("mine", new[] { "1", "2", "3" }), ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["mine", "yours"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
         string[] expectErrors = [
             "attribute x isn't defined",
@@ -444,7 +444,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<[x,mine,y,yours,z]; separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("mine", new[] { 1, 2, 3 }), ("yours", "a"));
         const string expected = "1, 2, 3, a";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["mine", "yours"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
         string[] expectErrors = [
             "attribute x isn't defined",
@@ -459,7 +459,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(rest(names))>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
         const string expected = "Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -468,7 +468,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(rest(names))>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
         const string expected = "Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -477,7 +477,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(rest(names))>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
         const string expected = "Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -486,7 +486,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(rest(names))>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
         const string expected = "1";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -495,7 +495,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<first(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -504,7 +504,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -513,7 +513,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>{ "Ter" }));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -522,7 +522,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter" }));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -531,7 +531,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<last(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0 }));
         const string expected = "0";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -539,7 +539,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestWithOneAttributeOp() {
         const string template = "<rest(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -547,7 +547,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestWithLengthOneListAttributeOp() {
         const string template = "<rest(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>{ "Ter" }));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -555,7 +555,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestWithLengthOneArrayAttributeOp() {
         const string template = "<rest(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter" }));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -563,7 +563,7 @@ public class TestFunctions : AbstractParserTester {
     public void TestRestWithLengthOnePrimitiveArrayAttributeOp() {
         const string template = "<rest(names)>";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0 }));
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -572,7 +572,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names)>, <rest(names)>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"));
         const string expected = "Tom, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -581,7 +581,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names)>, <rest(names)>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom"])));
         const string expected = "Tom, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -590,7 +590,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names)>, <rest(names)>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom" }));
         const string expected = "Tom, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -599,7 +599,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names)>, <rest(names)>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1 }));
         const string expected = "1, 1";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -608,7 +608,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<rest(names)>, <rest(names)>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"));
         const string expected = "Tom, Tom";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -618,7 +618,7 @@ public class TestFunctions : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithAttributes(("names", "Ter"), ("names", "Tom"), ("phones", "1"), ("phones", "2"));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names", "phones"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -631,12 +631,12 @@ public class TestFunctions : AbstractParserTester {
         m2["Tom"] = "x5332";
         var ctx = MakeRuntimeContext().WithAttributes(("maps", m1), ("maps", m2));
         const string expected1 = "x5707";
-        var result = Render(template, ctx);
+        var result = Render(template, ["maps"], ctx);
         Assert.Equal(expected1, result);
-        List<IDictionary<string, string>> list = [m1, m2];
+        List<IDictionary<string,string>> list = [m1, m2];
         ctx.Add("maps", list);
         const string expected2 = "x5707";
-        result = Render(template, ctx);
+        result = Render(template, ["maps"], ctx);
         Assert.Equal(expected2, result);
     }
 
@@ -649,11 +649,11 @@ public class TestFunctions : AbstractParserTester {
         m2["Tom"] = "x5332";
         var ctx = MakeRuntimeContext().WithAttributes(("maps", m1), ("maps", m2));
         const string expected = "Ter!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["maps"], ctx);
         Assert.Equal(expected, result);
         List<IDictionary<string,string>> list = [m1, m2];
         ctx.Add("maps", list);
-        result = Render(template, ctx);
+        result = Render(template, ["maps"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -662,7 +662,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<trim(name)>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", " Ter  \n"));
         const string expected = "Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -671,7 +671,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<strlen(name)>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "012345"));
         const string expected = "6";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -680,7 +680,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<reverse(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
         const string expected = "Sriram, Tom, Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -689,7 +689,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<reverse(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
         const string expected = "Sriram, Tom, Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -698,7 +698,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<reverse(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
         const string expected = "Sriram, Tom, Ter";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -707,7 +707,7 @@ public class TestFunctions : AbstractParserTester {
         const string template = "<reverse(names); separator=\", \">";
         var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
         const string expected = "2, 1, 0";
-        var result = Render(template, ctx);
+        var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
 

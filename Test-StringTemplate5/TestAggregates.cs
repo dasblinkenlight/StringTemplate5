@@ -17,7 +17,7 @@ public class TestAggregates : AbstractParserTester {
         var expecting =
             "99: Parr, Ter" + Environment.NewLine +
             "34: Burns, Tom" + Environment.NewLine;
-        Assert.Equal(expecting, Render(template, ctx));
+        Assert.Equal(expecting, Render(template, ["items"], ctx));
     }
 
     private class Decl {
@@ -41,7 +41,7 @@ public class TestAggregates : AbstractParserTester {
             int i = 0;
             int[] a = null;
             """;
-        var result = Render(template, ctx);
+        var result = Render(template, ["variables"], ctx);
         Assert.Equal(expecting, result);
     }
 

@@ -12,7 +12,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "hi <name; separator=\", \">!";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, Tom, Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -22,7 +22,7 @@ public class TestOptions : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithAttributes(("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, Tom, Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -32,7 +32,7 @@ public class TestOptions : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithAttributes(("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, Tom, Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name", "sep"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -43,7 +43,7 @@ public class TestOptions : AbstractParserTester {
             .WithAttributes(("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana"))
             .WithTemplates(("foo", "|", []));
         const string expected = "hi Ter|Tom|Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -53,7 +53,7 @@ public class TestOptions : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithAttributes(("sep", ","), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, _Tom, _Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name", "sep"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -62,7 +62,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "hi <name; null=\"n/a\", separator=\", \">!";
         var ctx = MakeRuntimeContext().WithAttributes(("name", null), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi n/a, Tom, Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -71,7 +71,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "hi <name; null=\"n/a\", separator=\", \">!";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", null), ("name", "Sumana"));
         const string expected = "hi Ter, n/a, Sumana!";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -80,7 +80,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "<name; null=\"n/a\">";
         var ctx = MakeRuntimeContext().WithAttributes(("name", null));
         const string expected = "n/a";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -89,7 +89,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "<name:{n | <n>}; null=\"n/a\">";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", null), ("name", "Sumana"));
         const string expected = "Tern/aSumana";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -101,7 +101,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "<name:{n | <n>}:{n | [<n>]}; null=\"n/a\">";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", null), ("name", "Sumana"));
         const string expected = "[Ter]n/a[Sumana]";
-        var result = Render(template, ctx);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
     }
 
@@ -110,16 +110,15 @@ public class TestOptions : AbstractParserTester {
         const string template = "<name; null=\"n/a\">";
         var ctx = MakeRuntimeContext();
         const string expected = "n/a";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
-        Assert.Equal(["attribute name isn't defined"], ErrorListener.Errors);
     }
 
     [Fact]
     public void TestOptionDoesntApplyToNestedTemplate() {
         const string template = "<foo(); null=\"n/a\">";
         var ctx = MakeRuntimeContext().WithAttributes(("zippo", null)).WithTemplates(("foo", "<zippo>", ["zippo"]));
-        var result = Render(template, ctx);
+        var result = Render(template, ["zippo"], ctx);
         Assert.Equal(string.Empty, result);
     }
 
@@ -128,7 +127,7 @@ public class TestOptions : AbstractParserTester {
         const string template = "<name; bad=\"ugly\">";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"));
         const string expected1 = "Ter";
-        var result = Render(template, ctx, expectErrors: true);
+        var result = Render(template, ["name"], ctx, expectErrors: true);
         Assert.Equal(expected1, result);
         Assert.Equal(["bad 0:7: no such option: bad"], ErrorListener.Errors);
     }

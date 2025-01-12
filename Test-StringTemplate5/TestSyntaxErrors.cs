@@ -167,7 +167,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
     [Fact]
     public void TestRotPar() {
         const string templates = """
-            foo() ::= "<a,b,c:t(),u()>"
+            foo(a,b,c) ::= "<a,b,c:t(),u()>"
             t(x,y,z) ::= "[<x>~<y>~<z>]"
             u(x,y,z) ::= "{<x>:<y>:<z>}"
             """;

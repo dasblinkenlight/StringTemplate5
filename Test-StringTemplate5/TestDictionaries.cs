@@ -137,6 +137,7 @@ public class TestDictionaries : AbstractGroupTester {
         const string expected = "int x = ;";
         var result = Render(st, ctx, expectErrors: true);
         Assert.Equal(expected, result);
+        Assert.Equal(["no such property or can't access: null.int"], ErrorListener.Errors);
     }
 
     [Fact]
@@ -221,7 +222,7 @@ public class TestDictionaries : AbstractGroupTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group)
             .WithAttributes(
-                ("adr", new Dictionary<string, string> {
+                ("adr", new Dictionary<string,string> {
                     { "firstname", "Terence" },
                     { "lastname", "Parr" },
                     { "zip", "99999" },
