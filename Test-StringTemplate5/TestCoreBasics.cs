@@ -425,6 +425,24 @@ public class TestCoreBasics : AbstractParserTester {
     }
 
     [Fact]
+    public void TestTrueCondNonEmptyEnum() {
+        const string template = "<if(enum)>works<endif>";
+        var ctx = MakeRuntimeContext().WithAttributes(("enum", new [] {""}.Where(_ => true)));
+        const string expected = "works";
+        var result = Render(template, ["enum"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestFalseCondEmptyEnum() {
+        const string template = "<if(enum)>broken<else>works<endif>";
+        var ctx = MakeRuntimeContext().WithAttributes(("enum", new [] {""}.Where(_ => false)));
+        const string expected = "works";
+        var result = Render(template, ["enum"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestEmptyIFTemplate() {
         const string template = "<if(x)>fail<elseif(name)><endif>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"),("x", null));

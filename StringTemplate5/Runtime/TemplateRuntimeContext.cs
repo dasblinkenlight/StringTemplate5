@@ -177,7 +177,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return ExecuteTemplate(template, writer, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
         }
         Debug.Assert(obj != null);
-        obj = GetEnumeratorFromEnumerable(obj); // normalize
+        obj = Builtin.GetEnumeratorFromEnumerable(obj); // normalize
         try {
             n = obj is IEnumerator ?
                 WriteIterator(writer, controller, obj, options) :
@@ -248,23 +248,6 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             controller.Write(writer, val ?? "");
     }
 
-    private static object? GetEnumeratorFromEnumerable(object? obj) => obj switch {
-        null => null,
-        string str => str,
-        IDictionary dictionary => dictionary.Keys.GetEnumerator(),
-        ICollection collection => collection.GetEnumerator(),
-        IEnumerable enumerable => enumerable.GetEnumerator(),
-        _ => obj
-    };
-
-    private static IEnumerator GetEnumeratorOrSingleton(object obj) {
-        if (GetEnumeratorFromEnumerable(obj) is IEnumerator iter) {
-            return iter;
-        }
-        // the object is not enumerable, make a singleton
-        return new [] { obj }.GetEnumerator();
-    }
-
     public void RegisterRenderer(Type attributeType, IAttributeRenderer renderer) {
         _renderers ??= new TypeRegistry<IAttributeRenderer>();
         _renderers[attributeType] = renderer;
@@ -288,7 +271,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return Array.Empty<string>();
         }
         Debug.Assert(extraArgs.Length == templates.Length);
-        var enumerators = inputs.Select(GetEnumeratorOrSingleton).ToArray();
+        var enumerators = inputs.Select(Builtin.GetEnumeratorOrSingleton).ToArray();
         // all templates in a rotation group must match the number of explicit parameters with extra args
         foreach (var (template, args) in templates.Where(t => t != null).Zip(extraArgs, (t, a) => (t, a))) {
             var numArgs = args.Arguments.Length + enumerators.Length;
@@ -421,27 +404,6 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         return writer.ToString();
     }
-
-    internal static void AddToList(IList<object?> list, object? arg) {
-        var obj = GetEnumeratorFromEnumerable(arg);
-        if (obj is IEnumerator it) {
-            // copy elements into the list
-            while (it.MoveNext()) {
-                list.Add(it.Current);
-            }
-        } else {
-            list.Add(obj);
-        }
-    }
-
-    internal static bool CheckTrue(object? a) => a switch {
-        null => false,
-        bool b => b,
-        string => true,
-        ICollection collection => collection.Count > 0,
-        IEnumerable enumerable => enumerable.Cast<object>().Any(),
-        _ => true
-    };
 
     internal string? ToString(object? value) {
         switch (value) {
@@ -688,160 +650,6 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             _topFrame = _topFrame!.Parent;
         }
     }
-
-#region Builtin Functions
-
-    /** Return the first attribute if multiple valued or the attribute
-     *  itself if single-valued.  Used in &lt;names:First()&gt;
-     */
-    internal static object? BuiltinFirst(object? obj) {
-        if (obj == null) {
-            return null;
-        }
-        var res = obj;
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return res;
-        }
-        if (it.MoveNext()) {
-            res = it.Current;
-        }
-        return res;
-    }
-
-    /** Return the last attribute if multiple valued or the attribute
-     *  itself if single-valued. Unless it's a list or array, this is pretty
-     *  slow as it iterates until the last element.
-     */
-    internal static object? BuiltinLast(object? obj) {
-        switch (obj) {
-            case null:
-                return null;
-            case IList list:
-                return list[^1];
-        }
-        var last = obj;
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return last;
-        }
-        while (it.MoveNext()) {
-            last = it.Current;
-        }
-        return last;
-    }
-
-    /** Return everything but the first attribute if multiple valued
-     *  or null if single-valued.
-     */
-    internal static object? BuiltinRest(object? obj) {
-        if (obj == null) {
-            return null;
-        }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return null;
-        }
-        if (!it.MoveNext()) {
-            return null; // return null if empty
-        }
-        var res = new List<object?>();
-        // first value is ignored above
-        while (it.MoveNext()) {
-            res.Add(it.Current);
-        }
-        return res; // rest of single-valued attribute is null
-    }
-
-    internal static object? BuiltinTrunc(object? obj) {
-        if (obj == null) {
-            return null;
-        }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return null;
-        }
-        var a = new List<object?>();
-        while (it.MoveNext()) {
-            a.Add(it.Current);
-        }
-        // remove the last item
-        a.RemoveAt(a.Count - 1);
-
-        // Trunc(x)==null when x single-valued attribute
-        return a;
-    }
-
-    /** Return a new list null values removed. */
-    internal static object? BuiltinStrip(object? obj) {
-        if (obj == null) {
-            return null;
-        }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return obj; // Strip(x)==x when x single-valued attribute
-        }
-        var res = new List<object?>();
-        while (it.MoveNext()) {
-            var current = it.Current;
-            if (current != null) {
-                res.Add(current);
-            }
-        }
-        return res;
-    }
-
-    /** Return a list with the same elements as obj but in reverse order. null
-     *  values are NOT stripped out. use Reverse(Strip(obj)) to do that.
-     */
-    internal static object? BuiltinReverse(object? obj) {
-        if (obj == null) {
-            return null;
-        }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is IEnumerator it) {
-            var res = new List<object?>();
-            while (it.MoveNext()) {
-                res.Add(it.Current);
-            }
-            res.Reverse();
-            return res;
-        }
-        return obj;
-    }
-
-    /** Return the length of a mult-valued attribute or 1 if it is a
-     *  single attribute. If attribute is null return 0.
-     *  Includes special cases for several common collections for speed.
-     */
-    internal static object? BuiltinLength(object? obj) {
-        switch (obj) {
-            case null:
-                return 0;
-            case string:
-                return 1;
-            case ICollection collection:
-                return collection.Count;
-            case IEnumerable enumerable:
-                return enumerable.Cast<object>().Count();
-            case IEnumerator iterator: {
-                var i = 0;
-                while (iterator.MoveNext()) {
-                    i++;
-                }
-                return i;
-            }
-            default: {
-                return 1;
-            }
-        }
-    }
-
-    internal static object? BuiltinTrim(object? obj) => obj is string str ? str.Trim() : obj;
-
-    internal static object? BuiltinStrlen(object? obj) => obj is string str ? str.Length : obj;
-
-#endregion
 
     /** Just an alias for ArrayList, but this way I can track whether a
      *  list is something Template created or it's an incoming list.

@@ -96,26 +96,28 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         GetMethod(nameof(ITemplateWritingController.PushIndentation), [typeof(string)])!;
     private static readonly MethodInfo popIndentMethodInfo = typeof(ITemplateWritingController).
         GetMethod(nameof(ITemplateWritingController.PopIndentation))!;
-    private static readonly MethodInfo checkTrueMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.CheckTrue), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinFirstMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinFirst), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinLastMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinLast), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinRestMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinRest), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinTruncMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinTrunc), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinStripMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinStrip), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinTrimMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinTrim), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinLengthMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinLength), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinStrlenMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinStrlen), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinReverseMethodInfo = typeof(TemplateRuntimeContext).
-        GetMethod(nameof(TemplateRuntimeContext.BuiltinReverse), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private static readonly MethodInfo checkTrueMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.CheckTrue), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinFirstMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.First), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinLastMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Last), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinRestMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Rest), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinTruncMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Trunc), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinStripMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Strip), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinTrimMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Trim), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinLengthMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Length), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinStrlenMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Strlen), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo builtinReverseMethodInfo = typeof(Builtin).
+        GetMethod(nameof(Builtin.Reverse), BindingFlags.NonPublic | BindingFlags.Static)!;
+
     private static readonly ConstructorInfo templateArgumentsConstructorInfo = typeof(TemplateArguments).
         GetConstructor([typeof(object[]), typeof(string[]), typeof(bool)])!;
 
@@ -150,7 +152,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo addToListMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.AddToList),
+        typeof(Builtin).GetMethod(nameof(Builtin.AddToList),
             BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly ConstructorInfo objListConstructorInfo =
         typeof(List<object>).GetConstructor(Type.EmptyTypes)!;
@@ -400,7 +402,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
         // restore outer state
         _symbolTable = currentSymTable;
         _subTemplates.Add(regionTemplate);
-        return new RegionResult(regionTemplate.Name, regionTemplate, region.indentedIfNull == null ? indent : null);
+        return new RegionResult(regionTemplate.Name, region.indentedIfNull == null ? indent : null);
     }
 
     public override SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
@@ -723,7 +725,7 @@ internal class TemplateCompiler : TemplateParserBaseVisitor<TemplateCompiler.Cod
     internal record SingleElementResult(Expression Expr) : CodeGenResult;
     internal record IfStatResult(GuardedTemplateResult[] Ifs, TemplateGenResult? Else, string? Indent) : CodeGenResult;
     internal record GuardedTemplateResult(ConditionalResult Conditional, TemplateGenResult Template) : CodeGenResult;
-    internal record RegionResult(string Name, CompiledTemplate Template, string? Indent) : CodeGenResult;
+    internal record RegionResult(string Name, string? Indent) : CodeGenResult;
     internal record SubtemplateResult(CompiledTemplate Template) : CodeGenResult;
     private record OptionResult(RenderOption Option, Expression Expr) : CodeGenResult;
     internal record ExpressionResult(Expression Expr) : CodeGenResult;
