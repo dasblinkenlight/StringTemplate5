@@ -149,17 +149,17 @@ public class TestNullAndEmptyValues : AbstractGroupTester {
 
     [Theory]
     [MemberData(nameof(listTestData))]
-    public void TestLists(string template, object obj, string expected)   => TestTheory(template, obj, expected);
+    public void TestLists(string template, object obj, string expected) => TestTheory(template, obj, expected);
 
     [Theory]
     [MemberData(nameof(singleValuedTests))]
-    public void TestSingleValued(string template, object obj, string expected)  => TestTheory(template, obj, expected);
+    public void TestSingleValued(string template, object? obj, string expected) => TestTheory(template, obj, expected);
 
     [Theory]
     [MemberData(nameof(multiValuedTests))]
-    public void TestMultipleValued(string template, object obj, string expected)  => TestTheory(template, obj, expected);
+    public void TestMultipleValued(string template, object? obj, string expected) => TestTheory(template, obj, expected);
 
-    private void TestTheory(string template, object obj, string expected) {
+    private void TestTheory(string template, object? obj, string expected) {
         var ctx = MakeRuntimeContext();
         if (obj != Undefined) {
             ctx.Add("x", obj);
