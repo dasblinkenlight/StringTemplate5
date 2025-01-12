@@ -12,7 +12,7 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-public sealed class TemplateRuntimeContext {
+public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
@@ -29,6 +29,8 @@ public sealed class TemplateRuntimeContext {
     public string NewLine { get; }
 
     private readonly Dictionary<string,object?> _ctxVars = new ();
+
+    internal ITemplateErrorListener ErrorListener => _errorListener;
 
     private static readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },

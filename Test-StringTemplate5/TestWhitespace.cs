@@ -15,7 +15,9 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -33,7 +35,7 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         const string expected = "foo";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -48,7 +50,7 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         const string expected = " foo ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -64,7 +66,7 @@ public class TestWhitespace : AbstractGroupTester {
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         const string expected = "[ foo ]";
-        var ctx = MakeRuntimeContext(group: group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
@@ -77,7 +79,9 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         const string expected = " foo  foo  foo ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -91,7 +95,9 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         const string expected = " Ter  Tom  Sumana !";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -107,7 +113,9 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -124,7 +132,9 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         const string expected = """
             Ter
             Tom
@@ -147,7 +157,9 @@ public class TestWhitespace : AbstractGroupTester {
         var group = ParseGroup("g.stg", templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group: group, attr: [("names", "Ter"), ("names", "Tom"), ("names", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         // TODO: we should revisit the behavior of indented expressions spanning multiple lines for a future release
         const string expected = """
                     Ter
@@ -375,7 +387,7 @@ public class TestWhitespace : AbstractGroupTester {
             <endif>
             end
             """;
-        var ctx = MakeRuntimeContext(attr: ("b", true));
+        var ctx = MakeRuntimeContext().WithAttributes(("b", true));
         const string expecting = """
             begin
             bar
@@ -401,7 +413,7 @@ public class TestWhitespace : AbstractGroupTester {
               foo
             end
             """;
-        var ctx = MakeRuntimeContext(attr:("a", true));
+        var ctx = MakeRuntimeContext().WithAttributes(("a", true));
         var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expecting, result);
     }
@@ -448,7 +460,7 @@ public class TestWhitespace : AbstractGroupTester {
             end
 
             """;
-        var ctx = MakeRuntimeContext(attr:("x", "x"));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
         var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expecting, result);
     }
@@ -471,7 +483,7 @@ public class TestWhitespace : AbstractGroupTester {
             end
 
             """;
-        var ctx = MakeRuntimeContext(attr:("x", "x"));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
         var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expecting, result);
     }
@@ -542,7 +554,7 @@ public class TestWhitespace : AbstractGroupTester {
         const string template =
             "Foo\r\n" +
             "<name>\n";
-        var ctx = MakeRuntimeContext(newLine:"\n", attr:("name", "a\nb\r\nc")); // force \n as newline
+        var ctx = MakeRuntimeContext(newLine:"\n").WithAttributes(("name", "a\nb\r\nc")); // force \n as newline
         const string expecting = "Foo\na\nb\nc\n";     // expect \n in output
         var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expecting, result);
@@ -579,7 +591,7 @@ public class TestWhitespace : AbstractGroupTester {
             end
 
             """;
-        var ctx = MakeRuntimeContext(attr:("items", new List<object>()));
+        var ctx = MakeRuntimeContext().WithAttributes(("items", new List<object>()));
         var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expecting, result);
     }

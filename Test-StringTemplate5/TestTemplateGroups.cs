@@ -14,7 +14,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"), ("y", "y")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("x", "x"), ("y", "y"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "xy";
@@ -29,7 +31,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             b(x,y={99}) ::= "<x><y>"
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, attr:("x", "x"));
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "x99";
@@ -45,7 +47,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             b(x,y={99}) ::= "<x><y>"
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, attr:("x", "x"));
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "x99";
@@ -60,7 +62,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"),("y", "y")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("x", "x"),("y", "y"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected= "x99";
@@ -75,7 +79,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, attr:[("x", "x"),("y", "y")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("x", "x"),("y", "y"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "199";
@@ -91,7 +97,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             bold(x) ::= <<*<x>*>>
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, attr:[("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         const string expected = "*Ter**Tom**Sumana*";
@@ -110,7 +118,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             >>
             """;
         var group = ParseGroup("group.stg", groupFile);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var expected = $"foo{Environment.NewLine}bar";
@@ -140,7 +148,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             >>
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -165,7 +173,7 @@ public class TestTemplateGroups : AbstractGroupTester {
             >>
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, noIndent:true);
+        var ctx = MakeRuntimeContext(noIndent:true).WithTemplatesInGroup(group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -190,7 +198,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             "Ter",
             "Tom"
         ];
-        var ctx = MakeRuntimeContext(group:group, noIndent:true, attr: ("names", names));
+        var ctx = MakeRuntimeContext(noIndent:true)
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", names));
         var result = Render(st, ctx);
         const string expected = "Tom, Tom";
         Assert.Equal(expected, result);
@@ -203,7 +213,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             b(x) ::= "<x>, <x>"
             """;
         var group = ParseGroup("t.stg", templates);
-        var ctx = MakeRuntimeContext(group:group, noIndent:true, attr:("names", new[] { 0, 1 }));
+        var ctx = MakeRuntimeContext(noIndent:true)
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("names", new[] { 0, 1 }));
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -225,7 +237,9 @@ public class TestTemplateGroups : AbstractGroupTester {
             "Tom"
         ];
         List<string> yours = ["Foo"];
-        var ctx = MakeRuntimeContext(group:group, noIndent:true, attr:[("mine", mine), ("yours", yours)]);
+        var ctx = MakeRuntimeContext(noIndent:true)
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("mine", mine), ("yours", yours));
         const string expected = "TerTomFoo, TerTomFoo";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);

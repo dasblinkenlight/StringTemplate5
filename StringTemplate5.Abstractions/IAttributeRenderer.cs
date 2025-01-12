@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StringTemplate5.Runtime;
+namespace StringTemplate5;
 
 public interface IAttributeRenderer {
 

@@ -24,6 +24,10 @@
         <InternalsVisibleTo Include="Test-StringTemplate5" />
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\StringTemplate5.Abstractions\StringTemplate5.Abstractions.csproj" />
+    </ItemGroup>
+
     <PropertyGroup>
         <NoWarn>3021</NoWarn>
     </PropertyGroup>

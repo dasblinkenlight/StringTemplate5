@@ -10,7 +10,7 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestSeparator() {
         const string template = "hi <name; separator=\", \">!";
-        var ctx = MakeRuntimeContext(attr: [("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, Tom, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -19,7 +19,8 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestSeparatorWithSpaces() {
         const string template = "hi <name; separator= \", \">!";
-        var ctx = MakeRuntimeContext(attr: [("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithAttributes(("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, Tom, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -28,7 +29,8 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestAttrSeparator() {
         const string template = "hi <name; separator=sep>!";
-        var ctx = MakeRuntimeContext(attr: [("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithAttributes(("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, Tom, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -37,16 +39,19 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestIncludeSeparator() {
         const string template = "hi <name; separator=foo()>!";
-        var ctx = MakeRuntimeContext(attr: [("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithAttributes(("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana"))
+            .WithTemplates(("foo", "|", []));
         const string expected = "hi Ter|Tom|Sumana!";
-        var result = Render(template, ctx, (("foo", "|", [])));
+        var result = Render(template, ctx);
         Assert.Equal(expected, result);
     }
 
     [Fact]
     public void TestSubtemplateSeparator() {
         const string template = "hi <name; separator={<sep> _}>!";
-        var ctx = MakeRuntimeContext(attr: [("sep", ","), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext()
+            .WithAttributes(("sep", ","), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi Ter, _Tom, _Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -55,7 +60,7 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestSeparatorWithNullFirstValueAndNullOption() {
         const string template = "hi <name; null=\"n/a\", separator=\", \">!";
-        var ctx = MakeRuntimeContext(attr: [("name", null), ("name", "Tom"), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("name", null), ("name", "Tom"), ("name", "Sumana"));
         const string expected = "hi n/a, Tom, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -64,7 +69,7 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestSeparatorWithNull2ndValueAndNullOption() {
         const string template = "hi <name; null=\"n/a\", separator=\", \">!";
-        var ctx = MakeRuntimeContext(attr: [("name", "Ter"), ("name", null), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", null), ("name", "Sumana"));
         const string expected = "hi Ter, n/a, Sumana!";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -73,7 +78,7 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestNullValueAndNullOption() {
         const string template = "<name; null=\"n/a\">";
-        var ctx = MakeRuntimeContext(attr:("name", null));
+        var ctx = MakeRuntimeContext().WithAttributes(("name", null));
         const string expected = "n/a";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -82,7 +87,7 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestListApplyWithNullValueAndNullOption() {
         const string template = "<name:{n | <n>}; null=\"n/a\">";
-        var ctx = MakeRuntimeContext(attr: [("name", "Ter"), ("name", null), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", null), ("name", "Sumana"));
         const string expected = "Tern/aSumana";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -94,7 +99,7 @@ public class TestOptions : AbstractParserTester {
         // the value.  This verifies that null not blank comes out of first apply
         // since we don't get [null].
         const string template = "<name:{n | <n>}:{n | [<n>]}; null=\"n/a\">";
-        var ctx = MakeRuntimeContext(attr: [("name", "Ter"), ("name", null), ("name", "Sumana")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"), ("name", null), ("name", "Sumana"));
         const string expected = "[Ter]n/a[Sumana]";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -113,15 +118,15 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestOptionDoesntApplyToNestedTemplate() {
         const string template = "<foo(); null=\"n/a\">";
-        var ctx = MakeRuntimeContext(attr:("zippo", null));
-        var result = Render(template, ctx, ("foo", "<zippo>", ["zippo"]));
+        var ctx = MakeRuntimeContext().WithAttributes(("zippo", null)).WithTemplates(("foo", "<zippo>", ["zippo"]));
+        var result = Render(template, ctx);
         Assert.Equal(string.Empty, result);
     }
 
     [Fact]
     public void TestIllegalOption() {
         const string template = "<name; bad=\"ugly\">";
-        var ctx = MakeRuntimeContext(attr:("name", "Ter"));
+        var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"));
         const string expected1 = "Ter";
         var result = Render(template, ctx, expectErrors: true);
         Assert.Equal(expected1, result);

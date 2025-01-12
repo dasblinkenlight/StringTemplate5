@@ -20,19 +20,11 @@ public class AbstractParserTester {
     internal TemplateRuntimeContext MakeRuntimeContext(
         string? newLine = null,
         CultureInfo? culture = null,
-        ITemplateGroup? group = null,
-        bool noIndent = false,
-        params (string Attr, object? Val)[] attr) {
+        bool noIndent = false) {
         var ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
             new AutoIndentWritingController(newLine ?? Environment.NewLine);
         var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
-        if (group is TemplateGroup templateGroup) {
-            res.TemplateLookup = new Dictionary<string,CompiledTemplate>(templateGroup._templates);
-        }
-        foreach (var (name, val) in attr) {
-            res.Add(name, val);
-        }
         return res;
     }
 
@@ -42,33 +34,10 @@ public class AbstractParserTester {
     protected string Render(
         string template,
         TemplateRuntimeContext context,
-        params (string name, string template, string[] paramNames)[] other
-    ) => Render(template, context, expectErrors: false, other);
-
-    protected string Render(
-        string template,
-        TemplateRuntimeContext context,
-        bool expectErrors
-    ) => Render(template, context, expectErrors, []);
-
-    protected string Render(
-        string template,
-        TemplateRuntimeContext context,
-        bool expectErrors,
-        params (string name, string template, string[] paramNames)[] other
+        bool expectErrors = false
     ) {
         var compiledTemplate = CompileTemplate(template, "<anonymous>");
-        var oldOtherTemplates = context.TemplateLookup;
-        context.TemplateLookup = other.ToDictionary(
-            t => t.name,
-            t => TemplateCompiler.Compile(
-                t.template,
-                t.name,
-                t.name,
-                ErrorListener,
-                parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()));
         var res = context.RunTemplate(compiledTemplate, TemplateArguments.Empty, preserveIndentation: true);
-        context.TemplateLookup = oldOtherTemplates;
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

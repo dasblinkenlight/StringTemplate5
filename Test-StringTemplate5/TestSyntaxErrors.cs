@@ -24,7 +24,7 @@ public class TestSyntaxErrors : AbstractGroupTester {
             >>
             """;
         var group = ParseGroup("g.stg", templates);
-        var ctx = MakeRuntimeContext(group: group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         Assert.Empty(ErrorListener.Errors);
 
         var template = group.FindTemplate("main");
@@ -172,11 +172,13 @@ public class TestSyntaxErrors : AbstractGroupTester {
             u(x,y,z) ::= "{<x>:<y>:<z>}"
             """;
         var group = ParseGroup("g.stg", templates);
-        var ctx = MakeRuntimeContext(group: group, attr:[
-            ("a", new [] {"quick", "brown", "fox"}),
-            ("b", new [] {"jumps", "over", "lazy", "dog"}),
-            ("c", new [] {"my", "sphinx", "of", "quartz"})
-        ]);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(
+                ("a", new[] { "quick", "brown", "fox" }),
+                ("b", new[] { "jumps", "over", "lazy", "dog" }),
+                ("c", new[] { "my", "sphinx", "of", "quartz" })
+            );
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "[quick~jumps~my]{brown:over:sphinx}[fox~lazy~of]{:dog:quartz}";

@@ -32,15 +32,16 @@ public class TestAggregates : AbstractParserTester {
     [Fact]
     public void TestComplicatedIndirectTemplateApplication() {
         const string template = "<variables:{ v | <v.decl:(v.format)()>}; separator=\"\\n\">";
-        var ctx = MakeRuntimeContext();
-        ctx.AddMany("variables.{ decl,format }", new Decl("i", "int"), "intdecl");
-        ctx.AddMany("variables.{decl ,  format}", new Decl("a", "int-array"), "intarray");
-        //System.out.println("f='"+f+"'");
-        var expecting = "int i = 0;" + Environment.NewLine +
-                        "int[] a = null;";
-        var result = Render(template, ctx,
+        var ctx = MakeRuntimeContext().WithTemplates(
             ("intdecl", "int <decl.name> = 0;", ["decl"]),
             ("intarray", "int[] <decl.name> = null;", ["decl"]));
+        ctx.AddMany("variables.{ decl,format }", new Decl("i", "int"), "intdecl");
+        ctx.AddMany("variables.{decl ,  format}", new Decl("a", "int-array"), "intarray");
+        const string expecting = """ 
+            int i = 0;
+            int[] a = null;
+            """;
+        var result = Render(template, ctx);
         Assert.Equal(expecting, result);
     }
 

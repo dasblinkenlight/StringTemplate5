@@ -1,4 +1,3 @@
-using StringTemplate5.Testing;
 using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
@@ -18,7 +17,7 @@ public class TestRegions : AbstractGroupTester {
         var group = ParseGroup("test.stg", groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         const string expected = "[bar]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -33,7 +32,7 @@ public class TestRegions : AbstractGroupTester {
         var group = ParseGroup("test.stg", groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         const string expected = "[]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -46,7 +45,7 @@ public class TestRegions : AbstractGroupTester {
         var group2 = ParseGroup("g2.stg", "@a.r() ::= <<foo>>\n");
         Assert.NotNull(group2);
         group2.ImportTemplates(group1); // define r in g2
-        var ctx = MakeRuntimeContext(group:group2);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group2);
         var st = group1.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -63,7 +62,7 @@ public class TestRegions : AbstractGroupTester {
         var group2 = ParseGroup("g2.stg", g2);
         Assert.NotNull(group2);
         group2.ImportTemplates(group1); // define r in g2
-        var ctx = MakeRuntimeContext(group:group2);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group2);
         var st = group2.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[(foo)]";
@@ -84,7 +83,7 @@ public class TestRegions : AbstractGroupTester {
             """;
         var group2 = ParseGroup("g2.stg", g2);
         group1.ImportTemplates(group2); // opposite of previous; g1 imports g2
-        var ctx = MakeRuntimeContext(group:group1);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group1);
         var st = group1.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[hello]"; // @a.r implicitly defined in g1; can't see g2's
@@ -100,7 +99,7 @@ public class TestRegions : AbstractGroupTester {
 
             """;
         var group = ParseGroup("g.stg", g);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -118,7 +117,7 @@ public class TestRegions : AbstractGroupTester {
 
             """;
         var group = ParseGroup("g.stg", g);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -134,7 +133,7 @@ public class TestRegions : AbstractGroupTester {
             "<[\"foo\"]:{x|<x>}>\n" +
             ">>\n";
         var group = ParseGroup("g.stg", g);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -169,7 +168,7 @@ public class TestRegions : AbstractGroupTester {
             """; // error; dup
         var group = ParseGroup("g.stg", g);
         Assert.Empty(ErrorListener.Errors);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = """
@@ -202,7 +201,7 @@ public class TestRegions : AbstractGroupTester {
 
             """;
         var group = ParseGroup("g.stg", g);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = """
@@ -230,7 +229,7 @@ public class TestRegions : AbstractGroupTester {
             """;
         var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext(group:subGroup);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -251,7 +250,7 @@ public class TestRegions : AbstractGroupTester {
         subGroup.ImportTemplates(group);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:subGroup);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
         var result = Render(st, ctx);
         const string expecting = "XAfooBY";
         Assert.Equal(expecting, result);
@@ -268,7 +267,7 @@ public class TestRegions : AbstractGroupTester {
         const string sub = "@a.r() ::= \"<@super.r()>2\"\n";
         var subGroup = ParseGroup("<anon>", sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext(group:subGroup);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -294,7 +293,7 @@ public class TestRegions : AbstractGroupTester {
             """;
         var subSubGroup = ParseGroup("subsub.stg", subsub);
         subSubGroup.ImportTemplates(subGroup);
-        var ctx = MakeRuntimeContext(group:subSubGroup);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subSubGroup);
         var st = subSubGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -314,7 +313,7 @@ public class TestRegions : AbstractGroupTester {
             """;
         var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext(group:subGroup);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -331,7 +330,7 @@ public class TestRegions : AbstractGroupTester {
             @a.q() ::= "foo"
             """;
         var group = ParseGroup("g.stg", g);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         Render(st, ctx);
@@ -353,7 +352,7 @@ public class TestRegions : AbstractGroupTester {
             """;
         var subGroup = ParseGroup("sub.stg", sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext(group:subGroup);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -373,7 +372,7 @@ public class TestRegions : AbstractGroupTester {
         var group = ParseGroup("group.stg", groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var expected = $"[{Environment.NewLine}  bar{Environment.NewLine}]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -391,7 +390,7 @@ public class TestRegions : AbstractGroupTester {
             >>
             """;
         var group = ParseGroup("group.stg", groupFile);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var expected = $"[{Environment.NewLine}  bar{Environment.NewLine}]";
@@ -412,7 +411,7 @@ public class TestRegions : AbstractGroupTester {
             >>
             """;
         var group = ParseGroup("group.stg", groupFile);
-        var ctx = MakeRuntimeContext(group:group);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var expected = $"[{Environment.NewLine}  bar{Environment.NewLine}]";

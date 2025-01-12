@@ -12,7 +12,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestRendererForGroup() {
         const string template = "datetime: <created>";
-        var ctx = MakeRuntimeContext(attr:("created", new DateTime(2005, 7, 5)));
+        var ctx = MakeRuntimeContext().WithAttributes(("created", new DateTime(2005, 7, 5)));
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = "datetime: 07/05/2005 00:00";
@@ -23,7 +23,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestRendererWithFormat() {
         const string template = " date: <created; format=\"yyyy.MM.dd\"> ";
-        var ctx = MakeRuntimeContext(attr:("created", new DateTime(2005, 7, 5)));
+        var ctx = MakeRuntimeContext().WithAttributes(("created", new DateTime(2005, 7, 5)));
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = " date: 2005.07.05 ";
@@ -34,7 +34,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestRendererWithPredefinedFormat() {
         const string template = " datetime: <created; format=\"short\"> ";
-        var ctx = MakeRuntimeContext(attr:("created", new DateTime(2005, 7, 5)));
+        var ctx = MakeRuntimeContext().WithAttributes(("created", new DateTime(2005, 7, 5)));
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = " datetime: 07/05/2005 00:00 ";
@@ -45,7 +45,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestRendererWithPredefinedFormat2() {
         const string template = " datetime: <created; format=\"full\"> ";
-        var ctx = MakeRuntimeContext(attr:("created", new DateTime(2005, 7, 5)));
+        var ctx = MakeRuntimeContext().WithAttributes(("created", new DateTime(2005, 7, 5)));
         ctx.RegisterRenderer(typeof(DateTime), new DateRenderer());
         ctx.RegisterRenderer(typeof(DateTimeOffset), new DateRenderer());
         const string expecting = " datetime: Tuesday, 05 July 2005 00:00:00 ";
@@ -56,7 +56,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestStringRendererWithPrintfFormat() {
         const string template = " <x; format=\"{0,6}\"> ";
-        var ctx = MakeRuntimeContext(attr:("x", "hi"));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", "hi"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "     hi ";
         var result = Render(template, ctx);
@@ -66,7 +66,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestRendererWithFormatAndList() {
         const string template = "The names: <names; format=\"upper\">";
-        var ctx = MakeRuntimeContext(attr:[("names", "ter"), ("names", "tom"), ("names", "sriram")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("names", "ter"), ("names", "tom"), ("names", "sriram"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "The names: TERTOMSRIRAM";
         var result = Render(template, ctx);
@@ -77,7 +77,7 @@ public class TestRenderers : AbstractParserTester {
     public void TestRendererWithFormatAndSeparator() {
         const string template =
             "The names: <names; separator=\" and \", format=\"upper\">";
-        var ctx = MakeRuntimeContext(attr:[("names", "ter"), ("names", "tom"), ("names", "sriram")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("names", "ter"), ("names", "tom"), ("names", "sriram"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "The names: TER and TOM and SRIRAM";
         var result = Render(template, ctx);
@@ -89,7 +89,7 @@ public class TestRenderers : AbstractParserTester {
         const string template =
             "The names: <names; separator=\" and \", null=\"n/a\", format=\"upper\">";
         var names = new List<string?> { "ter", null, "sriram" };
-        var ctx = MakeRuntimeContext(attr:("names", names));
+        var ctx = MakeRuntimeContext().WithAttributes(("names", names));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = "The names: TER and N/A and SRIRAM";
         var result = Render(template, ctx);
@@ -99,7 +99,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestStringRendererWithFormatCap() {
         const string template = " <x; format=\"cap\"> ";
-        var ctx = MakeRuntimeContext(attr:("x", "hi"));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", "hi"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " Hi ";
         var result = Render(template, ctx);
@@ -110,10 +110,10 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithTemplateIncludeCap() {
         // must toString the t() ref before applying format
         const string template = " <(t()); format=\"cap\"> ";
-        var ctx = MakeRuntimeContext();
+        var ctx = MakeRuntimeContext().WithTemplates(("t", "ack", []));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " Ack ";
-        var result = Render(template, ctx, ("t", "ack", []));
+        var result = Render(template, ctx);
         Assert.Equal(expecting, result);
     }
 
@@ -131,7 +131,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestStringRendererWithFormatCapEmptyValue() {
         const string template = " <x; format=\"cap\"> ";
-        var ctx = MakeRuntimeContext(attr:("x", ""));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", ""));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " "; //FIXME: why not two spaces?
         var result = Render(template, ctx);
@@ -141,7 +141,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestStringRendererWithFormatUrlEncode() {
         const string template = " <x; format=\"url-encode\"> ";
-        var ctx = MakeRuntimeContext(attr:("x", "a b"));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", "a b"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " a+b ";
         var result = Render(template, ctx);
@@ -151,7 +151,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestStringRendererWithFormatXmlEncode() {
         const string template = " <x; format=\"xml-encode\"> ";
-        var ctx = MakeRuntimeContext(attr:("x", "a<b> &\t\b"));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", "a<b> &\t\b"));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " a&lt;b&gt; &amp;\t\b ";
         var result = Render(template, ctx);
@@ -161,7 +161,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestStringRendererWithFormatXmlEncodeNull() {
         const string template = " <x; format=\"xml-encode\"> ";
-        var ctx = MakeRuntimeContext(attr:("x", null));
+        var ctx = MakeRuntimeContext().WithAttributes(("x", null));
         ctx.RegisterRenderer(typeof(string), new StringRenderer());
         const string expecting = " ";
         var result = Render(template, ctx);
@@ -172,7 +172,7 @@ public class TestRenderers : AbstractParserTester {
     public void TestNumberRendererWithPrintfFormat() {
         //string templates = "foo(x,y) ::= << <x; format=\"%d\"> <y; format=\"%2.3f\"> >>\n";
         const string template = " <x; format=\"{0}\"> <y; format=\"{0:0.000}\"> ";
-        var ctx = MakeRuntimeContext(attr:[("x", -2100), ("y", 3.14159)]);
+        var ctx = MakeRuntimeContext().WithAttributes(("x", -2100), ("y", 3.14159));
         ctx.RegisterRenderer(typeof(int), new NumberRenderer());
         ctx.RegisterRenderer(typeof(double), new NumberRenderer());
         const string expecting = " -2100 3.142 ";
@@ -183,7 +183,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestInstanceofRenderer() {
         const string template = "numbers: <x>, <y>; <z>";
-        var ctx = MakeRuntimeContext(attr:[("x", -2100), ("y", 3.14159), ("z", "hi")]);
+        var ctx = MakeRuntimeContext().WithAttributes(("x", -2100), ("y", 3.14159), ("z", "hi"));
         ctx.RegisterRenderer(typeof(int), new NumberRenderer());
         ctx.RegisterRenderer(typeof(double), new NumberRenderer());
         const string expecting = "numbers: -2100, 3.14159; hi";
@@ -194,7 +194,7 @@ public class TestRenderers : AbstractParserTester {
     [Fact]
     public void TestLocaleWithNumberRenderer() {
         const string template = " <x; format=\"{0:#,#}\"> <y; format=\"{0:0.000}\"> ";
-        var ctx = MakeRuntimeContext(culture:new CultureInfo("pl"), attr:[("x", -2100), ("y", 3.14159)]);
+        var ctx = MakeRuntimeContext(culture:new CultureInfo("pl")).WithAttributes(("x", -2100), ("y", 3.14159));
         ctx.RegisterRenderer(typeof(int), new NumberRenderer());
         ctx.RegisterRenderer(typeof(double), new NumberRenderer());
         // Polish uses ' ' (ASCII 160) for ',' and ',' for '.'
