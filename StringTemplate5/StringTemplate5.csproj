@@ -12,8 +12,14 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Antlr4 Include="Compiler\Parser\TemplateParser.g4" />
-        <Antlr4 Include="Compiler\Parser\TemplateGroup.g4" />
+        <Antlr4 Include="Compiler\Parser\TemplateParser.g4">
+            <Listener>False</Listener>
+            <Visitor>False</Visitor>
+        </Antlr4>
+        <Antlr4 Include="Compiler\Parser\TemplateGroup.g4">
+            <Listener>False</Listener>
+            <Visitor>False</Visitor>
+        </Antlr4>
     </ItemGroup>
 
     <Target Name="CopySharedTokens" BeforeTargets="Antlr4Compile">

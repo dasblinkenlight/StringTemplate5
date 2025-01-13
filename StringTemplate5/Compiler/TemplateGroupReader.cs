@@ -8,7 +8,7 @@ using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
 
-internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReader.ReaderResult> {
+internal class TemplateGroupReader {
 
     private readonly string _prefix;
 
@@ -75,7 +75,27 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         _errorListener = errorListener;
     }
 
-    public override ReaderResult VisitDelimiters(TemplateGroupParser.DelimitersContext delimiters) {
+    private void VisitGroup(TemplateGroupParser.GroupContext group) {
+        //delimiters? imports? (templateDef | dictDef
+        if (group.delimiters() != null) {
+            VisitDelimiters(group.delimiters());
+        }
+        if (group.imports() != null) {
+            VisitImports(group.imports());
+        }
+        if (group.dictDef() != null) {
+            foreach (var dict in group.dictDef()) {
+                VisitDictDef(dict);
+            }
+        }
+        if (group.templateDef() != null) {
+            foreach (var template in group.templateDef()) {
+                VisitTemplateDef(template);
+            }
+        }
+    }
+
+    private void VisitDelimiters(TemplateGroupParser.DelimitersContext delimiters) {
         // Parser can recognize delimiters only once:
         Debug.Assert(_delimiters == null);
         var startStr = delimiters.startDelim.Text;
@@ -84,27 +104,25 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         if (startStr.Length != 3) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.InvalidDelimiter, startStr, delimiters.Start, null, startStr);
-            return DefaultResult;
+            return;
         }
         if (stopStr.Length != 3) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.InvalidDelimiter, stopStr, delimiters.Stop, null, stopStr);
-            return DefaultResult;
+            return;
         }
         _delimiters = new Delimiters(startStr[1], stopStr[1]);
-        return DefaultResult;
     }
 
-    public override ReaderResult VisitImports(TemplateGroupParser.ImportsContext imports) {
+    private void VisitImports(TemplateGroupParser.ImportsContext imports) {
         _imports = imports.STRING().Select(import => import.GetText().Unquote()).ToArray();
-        return DefaultResult;
     }
 
-    public override ReaderResult VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
+    private void VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
         if (templateDef.aliasFrom != null) {
             Debug.Assert(templateDef.aliasTo != null);
             // TODO: Actually define the alias
-            return DefaultResult;
+            return;
         }
         if (templateDef.name != null) {
             var name = templateDef.name.Text;
@@ -116,7 +134,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
             } else if (templateDef.BIGSTRING() != null) {
                 templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
             } else {
-                return DefaultResult;
+                return;
             }
             if (templateDef.enclosing == null) {
                 // this is a definition of a template
@@ -144,14 +162,14 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
                     _delimiters?.StopChar);
                 _templates.Add(templateName, (compiledTemplate, templateDef.name));
             }
-            return DefaultResult;
+            return;
         }
         _errorListener.InternalError(TemplateErrorType.InternalError, null,
             "VisitTemplateDef parser does not cover all cases.");
         throw new InvalidOperationException();
     }
 
-    public override FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {
+    private FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {
         var res = new List<FormalParameter>();
         var hasOptionalParameter = false;
         foreach (var fa in args.formalArg().Select(VisitFormalArg)) {
@@ -177,7 +195,7 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         return new FormalArgumentListResult(res.ToArray());
     }
 
-    public override FormalArgResult VisitFormalArg(TemplateGroupParser.FormalArgContext arg) {
+    private FormalArgResult VisitFormalArg(TemplateGroupParser.FormalArgContext arg) {
         var name = arg.ID().GetText();
         if (arg.STRING() != null) {
             var stringText = arg.STRING().GetText();
@@ -202,21 +220,21 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         return new FormalArgResult(name);
     }
 
-    public override ReaderResult VisitDictDef(TemplateGroupParser.DictDefContext dict) {
+    private void VisitDictDef(TemplateGroupParser.DictDefContext dict) {
         var dictName = dict.ID().GetText();
         if (_dictionaries.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.MapRedefinition, dictName, dict.Start, null, dictName);
-            return DefaultResult;
+            return;
         }
         if (_templates.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.TemplateRedefinitionAsMap, dictName, dict.Start, null, dictName);
-            return DefaultResult;
+            return;
         }
         if (dict.dictPairs() == null) {
             _dictionaries.Add(dictName, TemplateDictionary.Empty);
-            return DefaultResult;
+            return;
         }
         var res = new TemplateDictionary();
         var pairs = VisitDictPairs(dict.dictPairs());
@@ -247,20 +265,19 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
             }
         }
         _dictionaries.Add(dictName, res);
-        return DefaultResult;
     }
 
-    public override DictPairsResult VisitDictPairs(TemplateGroupParser.DictPairsContext pairs) =>
+    private DictPairsResult VisitDictPairs(TemplateGroupParser.DictPairsContext pairs) =>
         new (pairs.keyValuePair().Select(VisitKeyValuePair).ToArray(),
             pairs.defaultKvp != null ? VisitDefaultValuePair(pairs.defaultKvp) : null);
 
-    public override KeyValueResult VisitKeyValuePair(TemplateGroupParser.KeyValuePairContext kvp) =>
+    private KeyValueResult VisitKeyValuePair(TemplateGroupParser.KeyValuePairContext kvp) =>
         new (kvp.STRING().GetText().Unquote(), VisitKeyValue(kvp.keyValue()));
 
-    public override DictionaryDefaultResult VisitDefaultValuePair(TemplateGroupParser.DefaultValuePairContext dkv) =>
+    private DictionaryDefaultResult VisitDefaultValuePair(TemplateGroupParser.DefaultValuePairContext dkv) =>
         new (VisitKeyValue(dkv.keyValue()));
 
-    public override DictionaryResult VisitKeyValue(TemplateGroupParser.KeyValueContext kv) {
+    private DictionaryResult VisitKeyValue(TemplateGroupParser.KeyValueContext kv) {
         if (kv.KEY() != null) {
             return new DictionaryKeyResult();
         }
@@ -285,8 +302,6 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         return new DictionaryEmptyResult();
     }
 
-    protected override ReaderResult DefaultResult { get; } = new NullResult();
-
     private CompiledTemplate Compile(string template, string sourceName) =>
         TemplateCompiler.CompileAnonymous(template, sourceName, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
 
@@ -301,16 +316,15 @@ internal class TemplateGroupReader : TemplateGroupBaseVisitor<TemplateGroupReade
         }
     }
 
-    internal record ReaderResult;
-    private record NullResult : ReaderResult;
-    internal record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;
-    internal record FormalArgResult(string Name) : ReaderResult;
+    private record ReaderResult;
+    private record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;
+    private record FormalArgResult(string Name) : ReaderResult;
     private record FormalArgValueResult(string Name, object Value, string ValueText) : FormalArgResult(Name);
     private record FormalArgTemplateResult(string Name, CompiledTemplate Template, string TemplateText) : FormalArgResult(Name);
-    internal record DictPairsResult(KeyValueResult[] Kvp, DictionaryDefaultResult? Default) : ReaderResult;
-    internal record KeyValueResult(string Key, DictionaryResult Value) : ReaderResult;
-    internal record DictionaryDefaultResult(DictionaryResult Value) : ReaderResult;
-    internal record DictionaryResult : ReaderResult;
+    private record DictPairsResult(KeyValueResult[] Kvp, DictionaryDefaultResult? Default) : ReaderResult;
+    private record KeyValueResult(string Key, DictionaryResult Value) : ReaderResult;
+    private record DictionaryDefaultResult(DictionaryResult Value) : ReaderResult;
+    private record DictionaryResult : ReaderResult;
     private record DictionaryKeyResult : DictionaryResult;
     private record DictionaryEmptyResult : DictionaryResult;
     private record DictionaryValueResult(object Value) : DictionaryResult;
