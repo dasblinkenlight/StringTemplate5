@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestNullAndEmptyValues : AbstractGroupTester {
+public class TestNullAndEmptyValues : AbstractParserTester {
 
     public TestNullAndEmptyValues(ITestOutputHelper output) : base(output) {
     }

@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestGroupSyntax : AbstractGroupTester {
+public class TestGroupSyntax : AbstractParserTester {
 
     public TestGroupSyntax(ITestOutputHelper output) : base(output) {
     }

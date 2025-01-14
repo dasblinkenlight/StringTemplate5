@@ -1,3 +1,4 @@
+using StringTemplate5.Compiler;
 using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
@@ -717,6 +718,62 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("names", 0), ("names", new[] { 1, 2 }));
         const string expected = "case 0, case 1, case 2";
         var result = Render(template, ["names"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestArrayOfTemplates() {
+        const string template = "<foo>!";
+        var t = new [] {
+            CompileTemplate("hi", "hi"),
+            CompileTemplate("mom", "mom")
+        };
+        var ctx = MakeRuntimeContext().WithAttributes(("foo", t));
+        const string expected = "himom!";
+        var result = Render(template, [], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestArrayOfTemplatesInTemplate() {
+        const string template = "<foo>!";
+        var t = new [] {
+            CompileTemplate("hi", "hi"),
+            CompileTemplate("mom", "mom")
+        };
+        var ctx = MakeRuntimeContext().WithAttributes(("foo", t));
+        var st = CompileTemplate(template, "foo");
+        ctx.Add("x", st);
+        const string expected = "himom!";
+        var result = Render("<x>", [], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestListOfTemplates() {
+        const string template = "<foo>!";
+        var t = new List<CompiledTemplate> {
+            CompileTemplate("hi", "hi"),
+            CompileTemplate("mom", "mom")
+        };
+        var ctx = MakeRuntimeContext().WithAttributes(("foo", t));
+        const string expected = "himom!";
+        var result = Render(template, [], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestListOfTemplatesInTemplate() {
+        const string template = "<foo>!";
+        var t = new List<CompiledTemplate> {
+            CompileTemplate("hi", "hi"),
+            CompileTemplate("mom", "mom")
+        };
+        var ctx = MakeRuntimeContext().WithAttributes(("foo", t));
+        var st = CompileTemplate(template, "foo");
+        ctx.Add("x", st);
+        const string expected = "himom!";
+        var result = Render("<x>", [], ctx);
         Assert.Equal(expected, result);
     }
 

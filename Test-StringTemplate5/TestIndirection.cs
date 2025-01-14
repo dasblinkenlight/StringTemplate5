@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestIndirection : AbstractGroupTester {
+public class TestIndirection : AbstractParserTester {
 
     public TestIndirection(ITestOutputHelper output) : base(output) {
     }

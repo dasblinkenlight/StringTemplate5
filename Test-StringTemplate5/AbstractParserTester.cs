@@ -1,4 +1,5 @@
 using System.Globalization;
+using StringTemplate5;
 using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
 using Xunit.Abstractions;
@@ -30,14 +31,27 @@ public class AbstractParserTester {
     internal CompiledTemplate CompileTemplate(string template, string name, params FormalParameter[] parameters) =>
         TemplateCompiler.Compile(template, name, name, ErrorListener, parameters: parameters);
 
+    protected ITemplateGroup ParseGroup(string name, string content) {
+        using var reader = new StringReader(content);
+        return TemplateGroupReader.ReadGroup(string.Empty, reader, name, ErrorListener);
+    }
+
     protected string Render(
         string template,
         string[] paramNames,
         TemplateRuntimeContext context,
         bool expectErrors = false
-    ) {
-        var compiledTemplate = CompileTemplate(template, "<anonymous>",
-            paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
+    ) => Render(
+        CompileTemplate(
+            template,
+            "<anonymous>",
+            paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()),
+        context,
+        expectErrors);
+
+    protected string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
+        var compiledTemplate = template as CompiledTemplate;
+        Assert.NotNull(compiledTemplate);
         var res = context.RunTemplate(compiledTemplate, TemplateArguments.Empty, preserveIndentation: true);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);

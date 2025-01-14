@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestTemplateGroups : AbstractGroupTester {
+public class TestTemplateGroups : AbstractParserTester {
 
     public TestTemplateGroups(ITestOutputHelper output) : base(output) {
     }
@@ -23,6 +23,7 @@ public class TestTemplateGroups : AbstractGroupTester {
         var result = Render(a, ctx);
         Assert.Equal(expected, result);
     }
+
     [Fact]
     public void TestPassThruWithDefaultValue() {
         // should not set y when it sees "no value" from above

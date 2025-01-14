@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
 
-public class TestWhitespace : AbstractGroupTester {
+public class TestWhitespace : AbstractParserTester {
 
     public TestWhitespace(ITestOutputHelper output) : base(output) {
     }
@@ -22,7 +22,6 @@ public class TestWhitespace : AbstractGroupTester {
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
-
 
     [Fact]
     public void TestTrimmedNewlinesBeforeAfterInTemplate() {
