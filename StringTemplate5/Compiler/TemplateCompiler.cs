@@ -20,12 +20,11 @@ internal class TemplateCompiler {
     private readonly string _templateName;
     private bool _noIndent;
     private bool _isAfterIndent;
-    private Dictionary<string,FormalParameter> _symbolTable = new();
+    private SymbolTable _symbolTable = new();
     private const string SubtemplatePrefix = "_sub";
     private const string SubtemplateArgI = "i";
     private const string SubtemplateArgI0 = "i0";
     private const string ImplicitParameterName = "it";
-    private static readonly FormalParameter _implicitTemplateParameter = new (ImplicitParameterName, 0);
     private readonly List<CompiledTemplate> _subTemplates = [];
 
     public static CompiledTemplate CompileAnonymous(
@@ -68,7 +67,7 @@ internal class TemplateCompiler {
         var visitor = new TemplateCompiler(name, errorListener, parameters);
         var expression = visitor.VisitFullTemplate(parser.fullTemplate());
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression.Block, lambdaParams).Compile();
-        var parametersInOrder = visitor._symbolTable.Values.OrderBy(a => a.Index).ToArray();
+        var parametersInOrder = visitor._symbolTable.ToFormalParameters();
         return new CompiledTemplate(
             name,
             fullText,
@@ -84,9 +83,7 @@ internal class TemplateCompiler {
             return;
         }
         foreach (var parameter in parameters) {
-            var nextIndex = _symbolTable.Count;
-            Debug.Assert(nextIndex == parameter.Index);
-            _symbolTable.Add(parameter.Name, parameter);
+            _symbolTable.AddSymbol(parameter);
         }
     }
 
@@ -389,8 +386,7 @@ internal class TemplateCompiler {
     private RegionResult VisitRegion(TemplateParser.RegionContext region, string? indent) {
         var mangledName = TemplateGroup.MangledRegionName(_templateName, region.ID().GetText());
         // preserve outer state
-        var currentSymTable = _symbolTable;
-        _symbolTable = new Dictionary<string,FormalParameter>();
+        _symbolTable = new SymbolTable(_symbolTable);
         var expression = VisitTemplate(region.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         // store new anonymous template for this region
@@ -398,37 +394,34 @@ internal class TemplateCompiler {
             mangledName,
             region.template().GetText(), [], impl, regionType: RegionType.Embedded);
         // restore outer state
-        _symbolTable = currentSymTable;
+        _symbolTable = _symbolTable.Parent!;
         _subTemplates.Add(regionTemplate);
         return new RegionResult(regionTemplate.Name, region.indentedIfNull == null ? indent : null);
     }
 
     private SubtemplateResult VisitSubtemplate(TemplateParser.SubtemplateContext subTemplate) {
         // preserve outer state
-        var currentSymTable = _symbolTable;
-        _symbolTable = new Dictionary<string,FormalParameter>();
+        _symbolTable = new SymbolTable(_symbolTable);
         var formalArgNames = subTemplate.ID();
         if (formalArgNames?.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
-                var nextIndex = _symbolTable.Count;
-                var formalArgument =  new FormalParameter(argName, nextIndex); // no defaults on args of subtemplates
-                _symbolTable.Add(argName, formalArgument);
+                _symbolTable.AddSymbol(argName);
             }
         } else {
-            _symbolTable.Add(ImplicitParameterName, _implicitTemplateParameter);
+            _symbolTable.AddSymbol(ImplicitParameterName);
         }
         var expression = VisitTemplate(subTemplate.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
-        var arguments = _symbolTable.Values.OrderBy(a => a.Index).ToArray();
+        var parameters = _symbolTable.ToFormalParameters();
         // store new subtemplate
         var subtemplate = new CompiledTemplate(
             $"{SubtemplatePrefix}{_subTemplates.Count}",
             subTemplate.template().GetText(),
-            arguments,
+            parameters,
             impl);
         _subTemplates.Add(subtemplate);
         // restore outer state
-        _symbolTable = currentSymTable;
+        _symbolTable = _symbolTable.Parent!;
         return new SubtemplateResult(subtemplate);
     }
 
@@ -621,7 +614,7 @@ internal class TemplateCompiler {
         if (primary.ID() != null) {
             var attrName = primary.ID().GetText();
             var res = attrName switch  {
-                _ when _symbolTable.TryGetValue(attrName, out var frameVar) => ExpressionGetFrameAttribute(frameVar.Index),
+                _ when _symbolTable.TryGetSymbol(attrName, out var varIndex) => ExpressionGetFrameAttribute(varIndex),
                 SubtemplateArgI0 => iterationCountExpr,
                 SubtemplateArgI => iterationCountPlusOneExpr,
                 _ =>  ExpressionGetAttribute(attrName)
@@ -714,6 +707,35 @@ internal class TemplateCompiler {
             string msg, RecognitionException? e) {
             _listener.CompileTimeError(TemplateErrorType.SyntaxError, offendingSymbol.TokenSource.SourceName, offendingSymbol, e, msg);
         }
+    }
+
+    private sealed class SymbolTable (SymbolTable? parent = null) {
+
+        public SymbolTable? Parent { get; } = parent;
+
+        public void AddSymbol(string name) {
+            var nextIndex = _entries.Count;
+            _entries.Add(name, new FormalParameter(name, nextIndex));
+        }
+
+        public void AddSymbol(FormalParameter parameter) {
+            Debug.Assert(parameter.Index == _entries.Count);
+            _entries.Add(parameter.Name, parameter);
+        }
+
+        public bool TryGetSymbol(string name, out int index) {
+            if (_entries.TryGetValue(name, out var formalParameter)) {
+                index = formalParameter.Index;
+                return true;
+            }
+            index = -1;
+            return false;
+        }
+
+        public FormalParameter[] ToFormalParameters() => _entries.Select(e => e.Value).ToArray();
+
+        private readonly Dictionary<string,FormalParameter> _entries = new ();
+
     }
 
     private record CodeGenResult;

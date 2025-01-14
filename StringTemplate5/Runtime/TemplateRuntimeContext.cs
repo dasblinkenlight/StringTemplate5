@@ -548,7 +548,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return expr.Compile();
     }
 
-    private object?[] BuildFrameForTemplate(ITemplate template, TemplateArguments args) {
+    private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args) {
         if (args.Arguments.Length > template.Parameters.Count) {
             _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 args.Arguments.Length, template.Name, template.Parameters.Count);
