@@ -32,7 +32,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     internal ITemplateErrorListener ErrorListener => _errorListener;
 
-    private static readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
+    private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
         {typeof(IDictionary), MapModelAdaptorDelegate },
         {typeof(TemplateDictionary), TemplateDictionaryModelAdaptorDelegate },
@@ -85,6 +85,8 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return this;
     }
 
+    internal void Remove(string name) => _ctxVars.Remove(name);
+
     /** Split "aggregateName.{propName1,propName2}" into list [propName1,propName2]
      *  and the aggregateName. Spaces are allowed around ','.
      */
@@ -120,6 +122,12 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         Add(aggregateName, aggregate); // now add as usual
     }
+
+    public void RegisterModelAdaptor(Type forType, ModelAdaptorDelegate modelAdaptorDelegate) =>
+        _adaptors[forType] = modelAdaptorDelegate;
+
+    internal ModelAdaptorDelegate? GetModelAdaptor(Type forType) =>
+        _adaptors.TryGetValue(forType, out var modelAdaptor) ? modelAdaptor : null;
 
     private static AttributeList ConvertToAttributeList(object? value) {
         AttributeList multi;

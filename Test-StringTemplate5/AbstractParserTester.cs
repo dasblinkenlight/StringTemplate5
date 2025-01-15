@@ -74,7 +74,7 @@ public class AbstractParserTester {
 
         public bool IsManager => true;
         public bool HasParkingSpot => true;
-        public string Name => name;
+        public virtual string Name => name;
         public static string GetStaticMethod() => "method_result";
         public static string StaticProperty => "property_result";
     }
