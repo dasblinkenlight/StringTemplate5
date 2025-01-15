@@ -6,6 +6,8 @@ internal class FormalParameter : IFormalParameter {
 
     public int Index { get; }
 
+    public bool IsImplicit { get; }
+
     public object? DefaultValue { get; }
 
     public CompiledTemplate? TemplateDefault { get; }
@@ -13,9 +15,10 @@ internal class FormalParameter : IFormalParameter {
     /** If the source specifies default value x=y, store the text here */
     public string? DefaultValueText { get; }
 
-    public FormalParameter(string name, int index) {
+    public FormalParameter(string name, int index, bool isImplicit = false) {
         Name = name;
         Index = index;
+        IsImplicit = isImplicit;
     }
 
     public FormalParameter(string name, int index, string defaultValueText, object? defaultValue)

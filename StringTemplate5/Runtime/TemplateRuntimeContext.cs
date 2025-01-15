@@ -261,8 +261,6 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return renderer;
     }
 
-    private object? GetContextVariable(string name) => _ctxVars.GetValueOrDefault(name);
-
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
@@ -318,7 +316,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             }
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
-            var argsObj = BuildFrameForTemplate(template,amendedArgs);
+            var argsObj = BuildFrameForTemplate(template, amendedArgs);
             ExecuteTemplate(template, writer, argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
@@ -387,12 +385,23 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     internal string RunTemplate(
         CompiledTemplate template,
         TemplateArguments args,
+        bool preserveIndentation,
+        int iterationNumber) => RunTemplateImpl(
+        template, args, preserveIndentation, allowMissingVars: false, iterationNumber);
+
+    internal string RunTopLevelTemplate(CompiledTemplate template) => RunTemplateImpl(
+        template, TemplateArguments.Empty, preserveIndentation: true, allowMissingVars: true);
+
+    private string RunTemplateImpl(
+        CompiledTemplate template,
+        TemplateArguments args,
         bool preserveIndentation = false,
+        bool allowMissingVars = true,
         int iterationNumber = 0
     ) {
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
-        var locals = BuildFrameForTemplate(template, args);
+        var locals = BuildFrameForTemplate(template, args, allowMissingVars);
         var oldController = Controller;
         try {
             if (!preserveIndentation) {
@@ -548,7 +557,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return expr.Compile();
     }
 
-    private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args) {
+    private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args, bool allowMissingVars = false) {
         if (args.Arguments.Length > template.Parameters.Count) {
             _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 args.Arguments.Length, template.Name, template.Parameters.Count);
@@ -573,16 +582,35 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 }
             }
         }
+        var unassignedCount = template.Parameters.Count;
+        var assigned = new bool[template.Parameters.Count];
+        for (var i = 0; i != template.Parameters.Count; i++) {
+            // implicit parameters cannot follow non-implicit parameters, so we can stop early
+            if (!template.Parameters[i].IsImplicit) {
+                break;
+            }
+            assigned[i] = true;
+            unassignedCount--;
+        }
         // prepare locals
         var locals = new object?[template.Parameters.Count];
         // copy arguments into parameter positions
         if (!needReordering) {
             args.Arguments.CopyTo(locals, 0);
+            unassignedCount -= args.Arguments.Length;
+            for (var i = 0; i != args.Arguments.Length; i++) {
+                assigned[i] = true;
+            }
         } else {
             Debug.Assert(args.ArgNames != null);
             for (var i = 0; i < args.ArgNames.Length; ++i) {
                 // We know the lookup is going to succeed
-                locals[argNameIndex[i]] = args.Arguments[i];
+                var argIndex = argNameIndex[i];
+                locals[argIndex] = args.Arguments[i];
+                if (!assigned[argIndex]) {
+                    assigned[argIndex] = true;
+                    unassignedCount--;
+                }
             }
         }
         // assign pass-through values ahead of the defaults
@@ -591,6 +619,10 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             foreach (var param in template.Parameters.Where(p => !includedInNames[p.Index])) {
                 if (TryGetFrameAttribute(param.Name, out var value)) {
                     locals[param.Index] = value;
+                    if (!assigned[param.Index]) {
+                        assigned[param.Index] = true;
+                        unassignedCount--;
+                    }
                 }
             }
         }
@@ -602,10 +634,34 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             if (locals[index] != null || (args.ArgNames == null && index < args.Arguments.Length)) {
                 continue;
             }
-            locals[index] = GetContextVariable(param.Name) ?? param.DefaultValue;
-            if (locals[index] == null && param.TemplateDefault != null) {
-                locals[index] = RunTemplate(param.TemplateDefault, TemplateArguments.Empty);
+            if (_ctxVars.TryGetValue(param.Name, out locals[index])) {
+                if (!assigned[index]) {
+                    assigned[index] = true;
+                    unassignedCount--;
+                }
+                continue;
             }
+            if (param.DefaultValue != null) {
+                locals[index] = param.DefaultValue;
+                if (!assigned[index]) {
+                    assigned[index] = true;
+                    unassignedCount--;
+                }
+                continue;
+            }
+            if (locals[index] == null && param.TemplateDefault != null) {
+                locals[index] = RunTopLevelTemplate(param.TemplateDefault);
+                if (!assigned[index]) {
+                    assigned[index] = true;
+                    unassignedCount--;
+                }
+            }
+        }
+        // sanity check: unassignedCount cannot go negative
+        Debug.Assert(unassignedCount >= 0);
+        if (unassignedCount != 0 && !allowMissingVars) {
+            _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
+                template.Parameters.Count - unassignedCount, template.Name, template.Parameters.Count);
         }
         return locals;
     }

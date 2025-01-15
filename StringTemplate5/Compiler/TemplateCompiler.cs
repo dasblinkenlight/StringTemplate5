@@ -408,7 +408,7 @@ internal class TemplateCompiler {
                 _symbolTable.AddSymbol(argName);
             }
         } else {
-            _symbolTable.AddSymbol(ImplicitParameterName);
+            _symbolTable.AddSymbol(ImplicitParameterName, isImplicit: true);
         }
         var expression = VisitTemplate(subTemplate.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
@@ -713,9 +713,9 @@ internal class TemplateCompiler {
 
         public SymbolTable? Parent { get; } = parent;
 
-        public void AddSymbol(string name) {
+        public void AddSymbol(string name, bool isImplicit = false) {
             var nextIndex = _entries.Count;
-            _entries.Add(name, new FormalParameter(name, nextIndex));
+            _entries.Add(name, new FormalParameter(name, nextIndex, isImplicit));
         }
 
         public void AddSymbol(FormalParameter parameter) {

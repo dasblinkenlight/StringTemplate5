@@ -52,7 +52,7 @@ public class AbstractParserTester {
     protected string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
         var compiledTemplate = template as CompiledTemplate;
         Assert.NotNull(compiledTemplate);
-        var res = context.RunTemplate(compiledTemplate, TemplateArguments.Empty, preserveIndentation: true);
+        var res = context.RunTopLevelTemplate(compiledTemplate);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

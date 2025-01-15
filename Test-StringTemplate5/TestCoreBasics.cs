@@ -192,7 +192,10 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestInclude() {
         const string template = "Load <box()>;";
         var ctx = MakeRuntimeContext().WithTemplates(("box", "kewl\ndaddy", []));
-        var expected = $"Load kewl{Environment.NewLine}daddy;";
+        const string expected = """
+            Load kewl
+            daddy;
+            """;
         var result = Render(template, ["box"], ctx);
         Assert.Equal(expected, result);
     }
