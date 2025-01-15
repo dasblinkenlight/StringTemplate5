@@ -84,7 +84,6 @@ IMPORT      : 'import' ;
 DELIMITERS  : 'delimiters' ;
 DEFAULT     : 'default';
 KEY         : 'key';
-VALUE       : 'value';
 
 // symbols
 AT          : '@' ;
