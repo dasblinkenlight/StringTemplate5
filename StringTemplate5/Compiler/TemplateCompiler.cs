@@ -32,8 +32,9 @@ internal class TemplateCompiler {
         string sourceName,
         ITemplateErrorListener errorListener,
         char? delimiterStartChar = null,
-        char? delimiterStopChar = null
-    ) => Compile(template, "<anonymous>", sourceName, errorListener, delimiterStartChar, delimiterStopChar, []);
+        char? delimiterStopChar = null,
+        bool ignoreNewline = false
+    ) => Compile(template, "<anonymous>", sourceName, errorListener, delimiterStartChar, delimiterStopChar, ignoreNewline, []);
 
     public static CompiledTemplate Compile(
         string template,
@@ -42,12 +43,14 @@ internal class TemplateCompiler {
         ITemplateErrorListener errorListener,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null,
+        bool ignoreNewLine = false,
         FormalParameter[]? parameters = null
     ) {
         var stream = new AntlrInputStream(new StringReader(template)) { name = sourceName };
         var lexer = new TemplateLexer(
             errorListener,
             stream,
+            ignoreNewLine: ignoreNewLine,
             delimiterStartChar: delimiterStartChar ?? '<',
             delimiterStopChar: delimiterStopChar ?? '>');
         var tokens = new CommonTokenStream(lexer);

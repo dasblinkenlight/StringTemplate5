@@ -127,10 +127,12 @@ internal class TemplateGroupReader {
         if (templateDef.name != null) {
             var name = templateDef.name.Text;
             string templateContent;
+            var ignoreNewLine = false;
             if (templateDef.STRING() != null) {
                 templateContent = templateDef.STRING().GetText().Unquote();
             } else if (templateDef.BIGSTRING_NO_NL() != null) {
                 templateContent = templateDef.BIGSTRING_NO_NL().GetText().Unquote(2).Replace(@"\%\>", "\\%>");
+                ignoreNewLine = true;
             } else if (templateDef.BIGSTRING() != null) {
                 templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
             } else {
@@ -147,6 +149,7 @@ internal class TemplateGroupReader {
                     _errorListener,
                     _delimiters?.StartChar,
                     _delimiters?.StopChar,
+                    ignoreNewLine,
                     args);
                 _templates.Add(fullyQualifiedTemplateName, (compiledTemplate, templateDef.name));
             } else {
@@ -159,7 +162,8 @@ internal class TemplateGroupReader {
                     templateDef.Start.TokenSource.SourceName,
                     _errorListener,
                     _delimiters?.StartChar,
-                    _delimiters?.StopChar);
+                    _delimiters?.StopChar,
+                    ignoreNewLine);
                 _templates.Add(templateName, (compiledTemplate, templateDef.name));
             }
             return;
@@ -291,19 +295,22 @@ internal class TemplateGroupReader {
             return new DictionaryValueResult(Array.Empty<object>());
         }
         if (kv.BIGSTRING() != null) {
-            return new DictionaryValueResult(Compile(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start.TokenSource.SourceName));
+            return new DictionaryValueResult(
+                Compile(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start.TokenSource.SourceName));
         }
         if (kv.BIGSTRING_NO_NL() != null) {
-            return new DictionaryValueResult(Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start.TokenSource.SourceName));
+            return new DictionaryValueResult(
+                Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start.TokenSource.SourceName, ignoreNewLine: true));
         }
         if (kv.ANON_TEMPLATE() != null) {
-            return new DictionaryValueResult(Compile(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
+            return new DictionaryValueResult(
+                Compile(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
         }
         return new DictionaryEmptyResult();
     }
 
-    private CompiledTemplate Compile(string template, string sourceName) =>
-        TemplateCompiler.CompileAnonymous(template, sourceName, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar);
+    private CompiledTemplate Compile(string template, string sourceName, bool ignoreNewLine = false) =>
+        TemplateCompiler.CompileAnonymous(template, sourceName, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar, ignoreNewLine);
 
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;

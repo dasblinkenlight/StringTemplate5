@@ -92,6 +92,9 @@ internal sealed class TemplateLexer : ITokenSource {
         TokenFactory = new TemplateTokenFactory(copyTokenText);
         _tokenFactorySourcePair = Tuple.Create<ITokenSource,ICharStream>(this, inputStream);
         c = (char)inputStream.LA(1);
+        if (c == '\n') {
+            Column = -1;
+        }
     }
 
     public IToken NextToken() => _tokens.Count != 0 ? _tokens.Dequeue() : NextTokenImpl();

@@ -338,6 +338,38 @@ public class TestLexer : AbstractLexerTester {
     }
 
     [Fact]
+    public void TestTokenizeInsideNoNewLineBigString1() {
+        const string template = """
+
+            	<if(x)>
+            		foo
+            	<endif>
+            	<x>
+            """;
+        const string expectedNoNewLine =
+            "[[@0,2:2='<',<LDELIM>,1:1], [@1,3:4='if',<IF>,1:2], [@2,5:5='(',<LPAREN>,1:4], [@3,6:6='x',<ID>,1:5], " +
+            "[@4,7:7=')',<RPAREN>,1:6], [@5,8:8='>',<RDELIM>,1:7], [@6,12:14='foo',<TEXT>,2:2], " +
+            "[@7,17:17='<',<LDELIM>,3:1], [@8,18:22='endif',<ENDIF>,3:2], [@9,23:23='>',<RDELIM>,3:7], " +
+            "[@10,26:26='<',<LDELIM>,4:1], [@11,27:27='x',<ID>,4:2], [@12,28:28='>',<RDELIM>,4:3]]";
+        CheckTokens(template, expectedNoNewLine, ignoreNewLine:true, copyTokenText:true);
+    }
+
+    [Fact]
+    public void TestTokenizeInsideNoNewLineBigString2() {
+        const string template = """
+
+            foo
+            
+            
+            
+                bar
+            """;
+        // skip all the newlines and indents
+        const string expectedNoNewLine = "[[@0,1:3='foo',<TEXT>,1:0], [@1,12:14='bar',<TEXT>,5:4]]";
+        CheckTokens(template, expectedNoNewLine, ignoreNewLine:true, copyTokenText:true);
+    }
+
+    [Fact]
     public void TestBoolConstants() {
         const string template = "<if(true)>hello<elseif(false)>world<endif>";
         const string expected =

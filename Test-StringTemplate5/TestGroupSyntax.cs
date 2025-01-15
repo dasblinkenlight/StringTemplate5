@@ -286,9 +286,10 @@ public class TestGroupSyntax : AbstractParserTester {
             a(z, x, y) ::= "A(<x>~<y>~<z>)"
             b(z, x, y) ::= "B(<x>+<y>+<z>)"
             c(z, x, y) ::= "C(<x>-<y>-<z>)"
-            d(y, x) ::= <%
+            d(y, x) ::= <<
             D(<x>|<y>)
-            %>
+
+            >>
             """;
         var group = ParseGroup("t.stg", templates);
         var ctx = MakeRuntimeContext()
