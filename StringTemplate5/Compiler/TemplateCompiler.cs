@@ -473,10 +473,9 @@ internal class TemplateCompiler {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption, optName, optCtx.ID().Symbol, null, optName);
             return DefaultResult;
         }
-        Expression optValue = nullStrExpr;
-        if (optCtx.mapExpr() != null) {
-            optValue = VisitMapExpr(optCtx.mapExpr()).Expr;
-        }
+        var optValue = optCtx.mapExpr() != null ?
+            VisitMapExpr(optCtx.mapExpr()).Expr :
+            Expression.Constant(opt.GetRenderOptionDefault());
         return new OptionResult(opt, optValue);
     }
 

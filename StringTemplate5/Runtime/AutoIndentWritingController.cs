@@ -18,22 +18,32 @@ public class AutoIndentWritingController : ITemplateWritingController {
     /// </summary>
     private readonly Stack<int> _anchors = new ();
 
-    /// <summary>
-    /// The newline character used for this writer
-    /// </summary>
-    private readonly string _newline;
-
     private int _column;
 
     private bool AtStartOfLine => _column == 0;
 
-    public AutoIndentWritingController(string? newline) {
-        _newline = newline ?? Environment.NewLine;
+    public AutoIndentWritingController(string? newline, int? lineWidth = null) {
+        NewLine = newline ?? Environment.NewLine;
+        LineWidth = lineWidth ?? ITemplateWritingController.NoWrapLineWidth;
+    }
+    protected AutoIndentWritingController(AutoIndentWritingController? other) {
+        NewLine = other?.NewLine ?? Environment.NewLine;
+        if (other == null) {
+            return;
+        }
+        LineWidth = other.LineWidth;
+        _column = other._column;
+        foreach (var anchor in other._anchors) {
+            _anchors.Push(anchor);
+        }
     }
 
     public int CurrentIndex { get; private set; }
 
-    public int LineWidth { get; set; } = ITemplateWritingController.NoWrapLineWidth;
+    public int LineWidth { get; set; }
+
+    /// The newline character used for this controller
+    public string NewLine { get; }
 
     public void PushIndentation(string indent) {
         _indentPositions.Push(_currentIndent.Length);
@@ -52,7 +62,7 @@ public class AutoIndentWritingController : ITemplateWritingController {
     public int Write(TextWriter writer, string str, string? wrap) {
         var n = wrap != null ? WriteWrap(writer, wrap) : 0;
         var valueLength = str.Length;
-        var newlineLength = _newline.Length;
+        var newlineLength = NewLine.Length;
         for (var i = 0; i < valueLength; i++) {
             var c = str[i];
             switch (c) {
@@ -60,7 +70,7 @@ public class AutoIndentWritingController : ITemplateWritingController {
                 case '\r':
                     continue;
                 case '\n':
-                    writer.Write(_newline);
+                    writer.Write(NewLine);
                     _column = 0;
                     n += newlineLength;
                     CurrentIndex += newlineLength;
@@ -96,10 +106,10 @@ public class AutoIndentWritingController : ITemplateWritingController {
                 case '\r':
                     continue;
                 case '\n':
-                    writer.Write(_newline);
-                    n += _newline.Length;
+                    writer.Write(NewLine);
+                    n += NewLine.Length;
                     _column = 0;
-                    CurrentIndex += _newline.Length;
+                    CurrentIndex += NewLine.Length;
                     n += Indent(writer);
                     // continue writing any chars out
                     break;

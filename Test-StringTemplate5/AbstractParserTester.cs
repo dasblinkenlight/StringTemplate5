@@ -20,10 +20,11 @@ public class AbstractParserTester {
     internal TemplateRuntimeContext MakeRuntimeContext(
         string? newLine = null,
         CultureInfo? culture = null,
-        bool noIndent = false) {
+        bool noIndent = false,
+        int? lineWidth = null) {
         var ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
-            new AutoIndentWritingController(newLine ?? Environment.NewLine);
+            new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth);
         var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
         return res;
     }

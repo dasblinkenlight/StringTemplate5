@@ -41,7 +41,8 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
 
-    private static readonly ITemplateWritingController NoIndentController = new NoIndentWritingController();
+    private ITemplateWritingController NoIndentController =>
+        new NoIndentWritingController(Controller);
 
     /** When we use key as a value in a dictionary, this is how we signify it. */
     private const string DictionaryKey = "key";
@@ -61,8 +62,17 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         NewLine = newLine ?? Environment.NewLine;
     }
 
-    internal int WriteObjectCtx(TextWriter writer, object? obj, string?[]? options = null) =>
-        WriteObject(writer, Controller, obj, options);
+    internal int WriteObjectCtx(TextWriter writer, object? obj, string?[]? options = null) {
+        var needAnchor = options?[(int)RenderOption.Anchor] != null;
+        if (needAnchor) {
+            Controller.PushAnchorPoint();
+        }
+        var res = WriteObject(writer, Controller, obj, options);
+        if (needAnchor) {
+            Controller.PopAnchorPoint();
+        }
+        return res;
+    }
 
     public TemplateRuntimeContext Add(string name, object? value) {
         ArgumentNullException.ThrowIfNull(name);
@@ -325,8 +335,11 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(template, amendedArgs);
+            var tmp = Controller;
+            Controller = NoIndentController;
             ExecuteTemplate(template, writer, argsObj, iterationCount++);
             res.Add(writer.ToString());
+            Controller = tmp;
         }
         return res;
     }
@@ -726,7 +739,8 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     internal sealed class NoIndentWritingController : AutoIndentWritingController {
-        public NoIndentWritingController() : base(Environment.NewLine) {
+        public NoIndentWritingController(ITemplateWritingController? parent = null) :
+            base(parent as AutoIndentWritingController) {
         }
         protected override int Indent(TextWriter _) {
             return 0;

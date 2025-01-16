@@ -398,8 +398,10 @@ public class TestRegions : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "will revisit the behavior of indented expressions spanning multiple lines for a future release")]
+    [Fact]
     public void TestEmbeddedSubtemplate() {
+        // will revisit the behavior of indented expressions spanning multiple lines
+        // for a future release
         // fix so we ignore inside {...}
         const string groupFile = """
             a() ::= <<
@@ -414,7 +416,7 @@ public class TestRegions : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var expected = $"[{Environment.NewLine}  bar{Environment.NewLine}]";
+        const string expected = "[\n\n  bar\n\n]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }

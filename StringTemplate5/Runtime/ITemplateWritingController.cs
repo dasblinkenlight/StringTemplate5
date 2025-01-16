@@ -9,6 +9,9 @@ public interface ITemplateWritingController {
      */
     public const int NoWrapLineWidth = -1;
 
+    /// The newline character used for this controller
+    public string NewLine { get; }
+
     /** Absolute char index into the output of the char that
      *  we're about to write. Returns 0 if no char written yet.
      */
