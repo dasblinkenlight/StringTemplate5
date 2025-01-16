@@ -28,7 +28,11 @@ public class AbstractParserTester {
         return res;
     }
 
-    internal CompiledTemplate CompileTemplate(string template, string name, params FormalParameter[] parameters) =>
+    internal CompiledTemplate CompileTemplate(string template, string name, params string[] parameters) =>
+        TemplateCompiler.Compile(template, name, name, ErrorListener,
+            parameters: parameters.Select((p, i) => new FormalParameter(p, i)).ToArray());
+
+    private CompiledTemplate CompileTemplate(string template, string name, FormalParameter[] parameters) =>
         TemplateCompiler.Compile(template, name, name, ErrorListener, parameters: parameters);
 
     protected ITemplateGroup ParseGroup(string name, string content) {

@@ -676,11 +676,15 @@ internal class TemplateCompiler {
     private NamedArgResult VisitNamedArg(TemplateParser.NamedArgContext namedArg) =>
         new (namedArg.ID().GetText(), VisitMapExpr(namedArg.mapExpr()).Expr);
 
+    private ExpressionResult VisitListEntry(TemplateParser.ListEntryContext listEntry) =>
+        listEntry.mapExpr() != null ? VisitMapExpr(listEntry.mapExpr()) : new ExpressionResult(nullStrExpr);
+
     private ListExpressionResult VisitList(TemplateParser.ListContext listCtx) {
-        var exprs = listCtx.mapExpr().Select(e => VisitMapExpr(e).Expr).ToArray();
-        if (exprs.Length == 0) {
+        if (listCtx.listEntry()?.Length == 0 ||
+            (listCtx.listEntry()?.Length == 1 && listCtx.listEntry().Single().GetText().Length == 0 )) {
             return new ListExpressionResult(emptyObjArrayExpr);
         }
+        var exprs =  listCtx.listEntry().Select(e => e != null ? VisitListEntry(e).Expr : nullStrExpr).ToArray();
         var retVar = Expression.Variable(typeof(List<object>), "ret");
         var blockExprs = new List<Expression> {
             retVar,

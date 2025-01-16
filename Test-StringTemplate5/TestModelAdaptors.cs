@@ -25,7 +25,9 @@ public class TestModelAdaptors : AbstractParserTester {
     }
 
     private class SuperUser : User {
+        #pragma warning disable CS0414 // Field is assigned but its value is never used
         private readonly int bitmask;
+        #pragma warning restore CS0414 // Field is assigned but its value is never used
         public SuperUser(int id, string name) : base(id, name) {
             bitmask = 0x8080;
         }
@@ -97,6 +99,7 @@ public class TestModelAdaptors : AbstractParserTester {
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         ctx.RegisterModelAdaptor(typeof(SuperUser), GetUserPropertyConst); // most specific
         var st = group.FindTemplate("foo");
+        Assert.NotNull(st);
         const string expected1 = "100: <parrt>";
         var result = Render(st, ctx);
         Assert.Equal(expected1, result);

@@ -15,7 +15,8 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         { "<[]; null={x}>", Undefined, ""},
         { "<[]:{it | x}>", Undefined, ""},
         { "<[[],[]]:{it| x}>", Undefined, ""},
-        { "<[]:t()>", Undefined, "" }
+        { "<[]:t()>", Undefined, "" },
+        { "<[,,,]; null={x}>", Undefined, "xxxx" }
     };
 
     public static readonly TheoryData<string,object?,string> singleValuedTests = new() {

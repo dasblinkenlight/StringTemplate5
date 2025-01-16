@@ -141,9 +141,14 @@ namedArgList
     ;
 
 namedArg
-    : ID EQUALS mapExpr
+    :   ID EQUALS mapExpr
+    ;
+
+listEntry
+    :   mapExpr
+    |
     ;
 
 list
-    :   LBRACK ( mapExpr ( COMMA mapExpr) * ) ? RBRACK
+    :   LBRACK listEntry (COMMA listEntry)* RBRACK
     ;
