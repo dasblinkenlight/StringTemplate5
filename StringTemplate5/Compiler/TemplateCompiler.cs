@@ -148,9 +148,6 @@ internal class TemplateCompiler {
     private static readonly MethodInfo runImportedTemplateByNameMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunImportedTemplateByName),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static readonly MethodInfo runTemplateMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo addToListMethodInfo =
         typeof(Builtin).GetMethod(nameof(Builtin.AddToList),
             BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -177,7 +174,6 @@ internal class TemplateCompiler {
     private static readonly MemberExpression controllerExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.Controller));
     private static readonly MemberExpression newLineExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.NewLine));
     private static readonly MemberExpression newLineLengthExpr = Expression.Property(newLineExpr, nameof(string.Length));
-    private static readonly ConstantExpression EmptyArgsExpression = Expression.Constant(TemplateArguments.Empty);
     private static readonly BlockExpression popIndentationExpr = Expression.Block(
         Expression.Call(controllerExpr, popIndentMethodInfo), zeroExpr);
 

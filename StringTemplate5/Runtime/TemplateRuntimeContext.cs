@@ -399,7 +399,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return string.Empty;
     }
 
-    internal string RunTemplate(
+    private string RunTemplate(
         CompiledTemplate template,
         TemplateArguments args,
         bool preserveIndentation,
