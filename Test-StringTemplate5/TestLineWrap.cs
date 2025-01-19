@@ -100,7 +100,7 @@ public class TestLineWrap : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Fix this")]
+    [Fact]
     public void TestLineWrapWithDiffAnchor() {
         const string templates = """
             array(values) ::= <<int[] a = { <{1,9,2,<values; wrap, separator=",">}; anchor> };>>

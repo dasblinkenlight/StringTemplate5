@@ -416,7 +416,7 @@ public class TestRegions : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        const string expected = "[\n\n  bar\n\n]";
+        const string expected = "[\n\n    bar\n\n]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }

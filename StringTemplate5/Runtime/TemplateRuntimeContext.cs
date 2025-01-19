@@ -184,15 +184,14 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         if (obj is CompiledTemplate template) {
             var wrap = options?[(int)RenderOption.Wrap];
             if (wrap != null) {
-                // if we have a wrap string, then inform writer it
-                // might need to wrap
+                // if we have a wrap string, then inform writer that it may need to wrap
                 try {
-                    Controller.WriteWrap(writer, wrap);
+                    controller.WriteWrap(writer, wrap);
                 } catch (IOException ioe) {
                     _errorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
-            return ExecuteTemplate(template, writer, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
+            return ExecuteTemplate(template, writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
         }
         Debug.Assert(obj != null);
         obj = Builtin.GetEnumeratorFromEnumerable(obj); // normalize
@@ -335,11 +334,8 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(template, amendedArgs);
-            var tmp = Controller;
-            Controller = NoIndentController;
-            ExecuteTemplate(template, writer, argsObj, iterationCount++);
+            ExecuteTemplate(template, writer, NoIndentController, argsObj, iterationCount++);
             res.Add(writer.ToString());
-            Controller = tmp;
         }
         return res;
     }
@@ -423,15 +419,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(template, args, allowMissingVars);
-        var oldController = Controller;
-        try {
-            if (!preserveIndentation) {
-                Controller = NoIndentController;
-            }
-            ExecuteTemplate(template, writer, locals, iterationNumber);
-        } finally {
-            Controller = oldController;
-        }
+        ExecuteTemplate(template, writer, preserveIndentation ? Controller : NoIndentController, locals, iterationNumber);
         return writer.ToString();
     }
 
@@ -717,14 +705,18 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private int ExecuteTemplate(
         CompiledTemplate template,
         TextWriter writer,
+        ITemplateWritingController controller,
         object?[] locals,
         int iterationCount
     ) {
         _topFrame = new ContextFrame(template, locals, _topFrame);
+        var tmpController = Controller;
         try {
+            Controller = controller;
             return template.Execute(writer, this, iterationCount);
         } finally {
             _topFrame = _topFrame!.Parent;
+            Controller = tmpController;
         }
     }
 

@@ -427,7 +427,7 @@ internal class TemplateCompiler {
         _subTemplates.Add(subtemplate);
         // restore outer state
         _symbolTable = _symbolTable.Parent!;
-        return new SubtemplateResult(subtemplate);
+        return new SubtemplateResult(Expression.Constant(subtemplate));
     }
 
     private IfStatResult VisitIfstatOptIndent(TemplateParser.IfstatOptIndentContext indentedIfStat) =>
@@ -531,8 +531,7 @@ internal class TemplateCompiler {
                 invoke.Args);
         }
         if (templateRef.subtemplate() != null) {
-            return new MapTemplateRefResult(
-                Expression.Constant(VisitSubtemplate(templateRef.subtemplate()).Template), EmptyArgs);
+            return new MapTemplateRefResult(VisitSubtemplate(templateRef.subtemplate()).Expr, EmptyArgs);
         }
         if (templateRef.expr() != null) {
             var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
@@ -629,7 +628,7 @@ internal class TemplateCompiler {
             return VisitConditional(primary.conditional());
         }
         if (primary.subtemplate() != null) {
-            return new ExpressionResult(ToSubtemplateInvocation(VisitSubtemplate(primary.subtemplate()).Template));
+            return VisitSubtemplate(primary.subtemplate());
         }
         if (primary.expr() != null) {
             var oldNoIndent = _noIndent;
@@ -696,14 +695,6 @@ internal class TemplateCompiler {
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
-    private static MethodCallExpression ToSubtemplateInvocation(CompiledTemplate template) => Expression.Call(
-        contextParam,
-        runTemplateMethodInfo,
-        Expression.Constant(template),
-        EmptyArgsExpression,
-        falseExpression,
-        iterationCountParam);
-
     private CodeGenResult DefaultResult { get; } = new NullResult();
 
     private class ParseErrorListener : BaseErrorListener {
@@ -754,7 +745,7 @@ internal class TemplateCompiler {
     private record IfStatResult(GuardedTemplateResult[] Ifs, TemplateGenResult? Else, string? Indent) : CodeGenResult;
     private record GuardedTemplateResult(ConditionalResult Conditional, TemplateGenResult Template) : CodeGenResult;
     private record RegionResult(string Name, string? Indent) : CodeGenResult;
-    private record SubtemplateResult(CompiledTemplate Template) : CodeGenResult;
+    private record SubtemplateResult(Expression Expr) : ExpressionResult(Expr);
     private record OptionResult(RenderOption Option, Expression Expr) : CodeGenResult;
     private record ExpressionResult(Expression Expr) : CodeGenResult;
     private record ConditionalResult(Expression Expr) : ExpressionResult(Expr);
