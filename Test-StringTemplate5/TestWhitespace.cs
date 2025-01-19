@@ -8,6 +8,34 @@ public class TestWhitespace : AbstractParserTester {
     }
 
     [Fact]
+    public void TestInitialNewlineString() {
+        const string templates = "test() ::= \"\n\"";
+        var group = ParseGroup("g.stg", templates);
+        var st = group.FindTemplate("test");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(Environment.NewLine, result);
+    }
+
+    [Fact]
+    public void TestInitialNewlineBigString() {
+        // Big Strings trim one newline on each end
+        const string templates = """
+           test() ::= <<
+
+
+           >>
+           """;
+        var group = ParseGroup("g.stg", templates);
+        var st = group.FindTemplate("test");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(Environment.NewLine, result);
+    }
+
+    [Fact]
     public void TestTrimmedSubtemplates() {
         const string templates = """
             test(names) ::= "<names:{n | <n>}>!"
@@ -206,7 +234,7 @@ public class TestWhitespace : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
-    [Fact(Skip = "TODO: Fix this")]
+    [Fact]
     public void TestEmptyLine() {
         // same as above, but no spaces inside the template
         const string template = """
@@ -215,10 +243,9 @@ public class TestWhitespace : AbstractParserTester {
             end
 
             """;
-        const string expecting = "begin\n\nend\n";
         var ctx = MakeRuntimeContext();
         var result = Render(template, [], ctx);
-        Assert.Equal(expecting, result);
+        Assert.Equal(template, result);
     }
 
     [Fact]

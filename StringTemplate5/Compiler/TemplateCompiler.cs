@@ -310,12 +310,14 @@ internal class TemplateCompiler {
     private ElementResult VisitElement(TemplateParser.ElementContext element) {
         var res = new List<Expression>();
         var indent = element.elemIndent?.Text;
-        var oldIsAfterIndent = _isAfterIndent;
         if (indent != null) {
             res.Add(ExpressionIndent(indent));
             _isAfterIndent = true;
         }
-        if (element.singleElement() != null) {
+        if (element.newLineByItself != null) {
+            // unconditionally write newline that comes on a line by itself
+            res.Add(writeNewlineExpr);
+        } else if (element.singleElement() != null) {
             res.Add(VisitSingleElement(element.singleElement()).Expr);
         } else if (element.ifstatOptIndent() != null) {
             var ifStat = VisitIfstatOptIndent(element.ifstatOptIndent());
@@ -351,7 +353,7 @@ internal class TemplateCompiler {
                 res.Add(popIndentationExpr);
             }
         }
-        _isAfterIndent = oldIsAfterIndent;
+        _isAfterIndent = false;
         if (indent != null) {
             res.Add(popIndentationExpr);
         }

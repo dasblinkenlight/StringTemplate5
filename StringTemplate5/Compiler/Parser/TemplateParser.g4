@@ -14,6 +14,7 @@ template : element* ;
 
 element
     :   { TokenStream.LT(1).Column == 0 }? INDENT? COMMENT NEWLINE?
+    |   { TokenStream.LT(1).Column == 0 }? newLineByItself=NEWLINE
     |   elemIndent=INDENT? singleElement
     |   ifstatOptIndent
     |   regionOptIndent
