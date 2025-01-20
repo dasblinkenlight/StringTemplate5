@@ -118,7 +118,7 @@ primary
     |   id=ID
     |   subtemplate
     |   list
-    |   LPAREN expr RPAREN ( LPAREN args RPAREN ) ?
+    |   LPAREN expr RPAREN ( indirect=LPAREN args RPAREN ) ?
     |   LPAREN conditional RPAREN
     ;
 

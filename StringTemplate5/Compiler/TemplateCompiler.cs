@@ -631,9 +631,9 @@ internal class TemplateCompiler {
             // indirect reference; force no-indentation
             _noIndent = true;
             var indirect = ExpressionToString(VisitExpr(primary.expr()).Expr);
-            var res = primary.args() == null ?
-                indirect :
-                RunTemplateByNameExpression(indirect, VisitArgs(primary.args()));
+            var res = primary.indirect != null ?
+                RunTemplateByNameExpression(indirect, primary.args() != null ? VisitArgs(primary.args()) : EmptyArgs)
+                : indirect;
             _noIndent = oldNoIndent;
             return new ExpressionResult(res);
         }
@@ -660,7 +660,7 @@ internal class TemplateCompiler {
         if (args.ELLIPSIS() != null) {
             return new PassThroughArgsResult();
         }
-        return new EmptyArgsResult();
+        return EmptyArgs;
     }
 
     private ArgListResult VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
