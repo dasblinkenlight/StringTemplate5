@@ -189,9 +189,9 @@ public class TestWhitespace : AbstractParserTester {
             .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
         // TODO: we should revisit the behavior of indented expressions spanning multiple lines for a future release
         const string expected = """
-              Ter
-              Tom
-              Sumana
+                  Ter
+                  Tom
+                  Sumana
             !
             """;
         var result = Render(st, ctx);

@@ -52,4 +52,6 @@ public interface ITemplateWritingController {
      */
     int WriteSeparator(TextWriter writer, string str);
 
+    ITemplateWritingController Clone();
+
 }

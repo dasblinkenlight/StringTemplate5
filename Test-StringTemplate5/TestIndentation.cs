@@ -378,9 +378,8 @@ public class TestIndentation : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-#if false
     [Fact]
-    public void TestIFInSubtemplate() {
+    public void TestIfInSubtemplate() {
         var t = CompileTemplate("""
             <names:{n |
                <if(x)>
@@ -393,12 +392,17 @@ public class TestIndentation : AbstractParserTester {
             """, "anon", "x", "y");
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("y", "y"));
         const string expected = """
-               y;
+               y
 
 
             """;
         var result = Render(t, ctx);
         Assert.Equal(expected, result);
     }
-#endif
+
+    // ReSharper disable NotAccessedPositionalProperty.Local
+    private record Statement(string Kind);
+    private record Assignment(string Lhs, string Expression) : Statement("assign");
+    private record Conditional(string Condition, Statement[] Statements) : Statement("ifstat");
+
 }

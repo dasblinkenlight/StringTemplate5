@@ -26,6 +26,7 @@ public class AutoIndentWritingController : ITemplateWritingController {
         NewLine = newline ?? Environment.NewLine;
         LineWidth = lineWidth ?? ITemplateWritingController.NoWrapLineWidth;
     }
+
     protected AutoIndentWritingController(AutoIndentWritingController? other) {
         NewLine = other?.NewLine ?? Environment.NewLine;
         if (other == null) {
@@ -37,6 +38,8 @@ public class AutoIndentWritingController : ITemplateWritingController {
             _anchors.Push(anchor);
         }
     }
+
+    public virtual ITemplateWritingController Clone() => new AutoIndentWritingController(this);
 
     public int CurrentIndex { get; private set; }
 

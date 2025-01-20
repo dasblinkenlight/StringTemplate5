@@ -334,7 +334,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(template, amendedArgs);
-            ExecuteTemplate(template, writer, NoIndentController, argsObj, iterationCount++);
+            ExecuteTemplate(template, writer, Controller.Clone(), argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
@@ -743,6 +743,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         protected override int Indent(TextWriter _) {
             return 0;
         }
+        public override ITemplateWritingController Clone() => new NoIndentWritingController(this);
     }
 
     private sealed class Aggregate {
