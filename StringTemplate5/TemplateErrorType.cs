@@ -15,6 +15,7 @@ public enum TemplateErrorType {
     ArgumentNameUnknown,
     ExpectingString,
     CantImport,
+    InvalidTemplateNameSpecifier,
     // Compile-time syntax/semantic errors
     SyntaxError,
     InvalidCharacter,
@@ -61,6 +62,7 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.ArgumentCountMismatch => "passed {0} arg(s) to template {1} with {2} declared arg(s)",
         TemplateErrorType.ExpectingString => "function {0} expects a string not {1}",
         TemplateErrorType.CantImport => "can't find template(s) in import \"{0}\"",
+        TemplateErrorType.InvalidTemplateNameSpecifier => "invalid template name specifier in indirect template invocation",
         TemplateErrorType.SyntaxError => "{0}",
         TemplateErrorType.InvalidCharacter => "invalid character '{0}'",
         TemplateErrorType.InvalidEscapeSequence => "invalid escape sequence '\\{0}'",

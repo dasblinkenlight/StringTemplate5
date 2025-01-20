@@ -377,7 +377,13 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    internal CompiledTemplate? GetTemplate(object name) => TemplateLookup.GetValueOrDefault(name.ToString()!);
+    internal CompiledTemplate? GetTemplate(object? name) {
+        if (name != null) {
+            return TemplateLookup.GetValueOrDefault(name.ToString()!);
+        }
+        _errorListener.RuntimeError(TemplateErrorType.InvalidTemplateNameSpecifier, null);
+        return null;
+    }
 
     internal string RunTemplateByName(
         string name,
