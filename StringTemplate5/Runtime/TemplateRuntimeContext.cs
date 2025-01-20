@@ -612,9 +612,11 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // copy arguments into parameter positions
         if (!needReordering) {
             args.Arguments.CopyTo(locals, 0);
-            unassignedCount -= args.Arguments.Length;
             for (var i = 0; i != args.Arguments.Length; i++) {
-                assigned[i] = true;
+                if (!assigned[i]) {
+                    assigned[i] = true;
+                    unassignedCount--;
+                }
             }
         } else {
             Debug.Assert(args.ArgNames != null);
