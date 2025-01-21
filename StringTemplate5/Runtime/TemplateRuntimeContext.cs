@@ -281,7 +281,12 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
 
-    internal IList<string?> ApplyTemplate(object[] inputs, CompiledTemplate?[]? templates, TemplateArguments[] extraArgs) {
+    internal IList<string?> ApplyTemplate(
+        object[] inputs,
+        CompiledTemplate?[]? templates,
+        TemplateArguments[] extraArgs,
+        bool preserveIndentation
+    ) {
         if (templates == null || templates.Length == 0) {
             return Array.Empty<string>();
         }
@@ -334,7 +339,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(template, amendedArgs);
-            ExecuteTemplate(template, writer, Controller.Clone(), argsObj, iterationCount++);
+            ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation), argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
@@ -397,10 +402,10 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     internal string RunImportedTemplateByName(
         string name,
         TemplateArguments args,
-        bool noIndentation,
+        bool preserveIndentation,
         int iterationNumber) {
         if (_topFrame!.TryGetImportedTemplate(name, out var template)) {
-            return RunTemplate(template, args, noIndentation, iterationNumber);
+            return RunTemplate(template, args, preserveIndentation, iterationNumber);
         }
         return string.Empty;
     }
@@ -418,14 +423,14 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private string RunTemplateImpl(
         CompiledTemplate template,
         TemplateArguments args,
-        bool preserveIndentation = false,
-        bool allowMissingVars = true,
+        bool preserveIndentation,
+        bool allowMissingVars,
         int iterationNumber = 0
     ) {
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(template, args, allowMissingVars);
-        ExecuteTemplate(template, writer, preserveIndentation ? Controller : NoIndentController, locals, iterationNumber);
+        ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
         return writer.ToString();
     }
 
@@ -440,6 +445,9 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         WriteObject(sw, NoIndentController, value, options: null);
         return sw.ToString();
     }
+
+    private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
+        preserveIndentation ? Controller.Clone() : NoIndentController;
 
     private static object? MapModelAdaptorDelegate(object obj, object? property, string propertyName) {
         var map = (IDictionary)obj;

@@ -119,48 +119,41 @@ public class TestIndentation : AbstractParserTester {
         Assert.Equal(expected, Render(t, ctx));
     }
 
-#if false
     [Fact]
     public void TestNestedIndent() {
-        var templates = """
+        const string templates = """
             method(name,stats) ::= <<
             void <name>() {
-            	<stats; separator="\n">
+            	<statements(stats)>
             }
             >>
-            ifstat(cond,if_true) ::= <<
-            if (<cond>) {
-              <if_true; separator="\n">
+
+            statements(statementList) ::= <<
+            <statementList : {<(it.Kind)(it)>} ; separator="\n">
+            >>
+
+            ifstat(ifstm) ::= <<
+            if (<ifstm.Condition>) {
+              <statements(ifstm.Statements)>
             }
             >>
-            assign(lhs,expr) ::= <<<lhs>=<expr>;>>
+
+            assign(asgn) ::= <<<asgn.lhs>=<asgn.Expression>;>>
 
             """;
         var group = ParseGroup("t.stg", templates);
         var t = group.FindTemplate("method");
         Assert.NotNull(t);
-        var s1 = group.FindTemplate("assign");
-        Assert.NotNull(s1);
-        var s2 = group.FindTemplate("ifstat");
-        Assert.NotNull(s2);
-        var s2a = group.FindTemplate("assign");
-        Assert.NotNull(s2a);
-        var s2b = group.FindTemplate("assign");
-        Assert.NotNull(s2b);
-        var ctx = MakeRuntimeContext().WithAttributes(
-            ("name", "foo"),
-            ("cond", "x>0"),
-            ("expr", "x+y"),
-            ("stats", s1),
-            ("stats", s2));
-
-//        s1.Add("lhs", "x");
-//        s1.Add("expr", "0");
-//        s2a.Add("lhs", "y");
-//        s2b.Add("lhs", "z");
-//        s2b.Add("expr", "4");
-//        s2.Add("stats", s2a);
-//        s2.Add("stats", s2b);
+        var statementTree = new Statement[] {
+            new Assignment("x", "0"),
+            new Conditional("x>0", [
+                new Assignment("y", "x+y"),
+                new Assignment("z", "4")
+            ])
+        };
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("name", "foo"), ("stats", statementTree));
         const string expected = """
             void foo() {
             	x=0;
@@ -170,9 +163,9 @@ public class TestIndentation : AbstractParserTester {
             	}
             }
             """;
-        Assert.Equal(expected, Render(t, ctx));
+        var result = Render(t, ctx);
+        Assert.Equal(expected, result);
     }
-#endif
 
     [Fact]
     public void TestIndentedIFWithValueExpr() {

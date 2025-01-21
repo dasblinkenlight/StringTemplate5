@@ -18,8 +18,8 @@ internal class TemplateCompiler {
 
     private readonly ITemplateErrorListener _errorListener;
     private readonly string _templateName;
-    private bool _noIndent;
     private bool _isAfterIndent;
+    private bool _isIndirect;
     private SymbolTable _symbolTable = new();
     private const string SubtemplatePrefix = "_sub";
     private const string SubtemplateArgI = "i";
@@ -177,6 +177,8 @@ internal class TemplateCompiler {
     private static readonly BlockExpression popIndentationExpr = Expression.Block(
         Expression.Call(controllerExpr, popIndentMethodInfo), zeroExpr);
 
+    private static ConstantExpression BoolExpression(bool value) => value ? trueExpression : falseExpression;
+
     private static readonly Dictionary<string,MethodInfo> _builtInFunctions = new() {
         {"first", builtinFirstMethodInfo },
         {"last", builtinLastMethodInfo },
@@ -240,7 +242,7 @@ internal class TemplateCompiler {
         return Expression.New(templateArgumentsConstructorInfo,
             Expression.NewArrayInit(typeof(object), args),
             Expression.Constant(argNames, typeof(string[])),
-            hasPassThrough ? trueExpression : falseExpression);
+            BoolExpression(hasPassThrough));
     }
 
     private Expression ExpressionWriteNewline() => _isAfterIndent
@@ -276,7 +278,7 @@ internal class TemplateCompiler {
             runTemplateByNameMethodInfo,
             nameExpr,
             ConstructTemplateArgs(argsResult),
-            _noIndent ? falseExpression : trueExpression,
+            BoolExpression(!_isIndirect),
             iterationCountParam);
 
     private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult) =>
@@ -471,10 +473,17 @@ internal class TemplateCompiler {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption, optName, optCtx.ID().Symbol, null, optName);
             return DefaultResult;
         }
-        var optValue = optCtx.mapExpr() != null ?
-            VisitMapExpr(optCtx.mapExpr()).Expr :
-            Expression.Constant(opt.GetRenderOptionDefault());
-        return new OptionResult(opt, optValue);
+        var oldIndirect = _isIndirect;
+        try {
+            // render options the same way as attributes for indirect references, i.e. no indentation
+            _isIndirect = true;
+            var optValue = optCtx.mapExpr() != null
+                ? VisitMapExpr(optCtx.mapExpr()).Expr
+                : Expression.Constant(opt.GetRenderOptionDefault());
+            return new OptionResult(opt, optValue);
+        } finally {
+            _isIndirect = oldIndirect;
+        }
     }
 
     private ExpressionResult VisitMapExpr(TemplateParser.MapExprContext mapExpr) {
@@ -487,8 +496,8 @@ internal class TemplateCompiler {
             typeof(CompiledTemplate), mapRef.TemplateExpr);
         var mappedArgs = Expression.NewArrayInit(typeof(object), memberExpr.Expr);
         var extraArgs = Expression.NewArrayInit(typeof(TemplateArguments), ConstructTemplateArgs(mapRef.Args));
-        return new ExpressionResult(
-            Expression.Call(contextParam, applyTemplateMethodInfo, mappedArgs, templateRefs, extraArgs));
+        return new ExpressionResult(Expression.Call(
+            contextParam, applyTemplateMethodInfo, mappedArgs, templateRefs, extraArgs, BoolExpression(!_isIndirect)));
     }
 
     private ExpressionResult VisitExpr(TemplateParser.ExprContext expr) {
@@ -510,7 +519,7 @@ internal class TemplateCompiler {
                 typeof(CompiledTemplate), refGroup.Refs.Select(r => r.TemplateExpr));
             var extraArgs = Expression.NewArrayInit(
                 typeof(TemplateArguments), refGroup.Refs.Select(r => ConstructTemplateArgs(r.Args)));
-            res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs);
+            res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs, BoolExpression(!_isIndirect));
             argArray = Expression.NewArrayInit(typeof(object), res);
         }
         return new ExpressionResult(res);
@@ -530,10 +539,16 @@ internal class TemplateCompiler {
             return new MapTemplateRefResult(VisitSubtemplate(templateRef.subtemplate()).Expr, EmptyArgs);
         }
         if (templateRef.expr() != null) {
-            var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
-            var args = VisitArgs(templateRef.args());
-            return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr),
-                args);
+            var oldIndirect = _isIndirect;
+            try {
+                // indirect template reference inside parentheses
+                _isIndirect = true;
+                var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
+                var args = VisitArgs(templateRef.args());
+                return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr), args);
+            } finally {
+                _isIndirect = oldIndirect;
+            }
         }
         _errorListener.InternalError(
             TemplateErrorType.InternalError, null, "MapTemplateRefResult does not cover all cases");
@@ -559,7 +574,14 @@ internal class TemplateCompiler {
             return new DirectMemberRefResult(memberRef.ID().GetText());
         }
         if (memberRef.expr() != null) {
-            return new IndirectMemberRefResult(VisitExpr(memberRef.expr()).Expr);
+            var oldIndirect = _isIndirect;
+            try {
+                // indirect member reference
+                _isIndirect = true;
+                return new IndirectMemberRefResult(VisitExpr(memberRef.expr()).Expr);
+            } finally {
+                _isIndirect = oldIndirect;
+            }
         }
         _errorListener.InternalError(
             TemplateErrorType.InternalError, null, "MemberRefResult does not cover all cases");
@@ -627,14 +649,18 @@ internal class TemplateCompiler {
             return VisitSubtemplate(primary.subtemplate());
         }
         if (primary.expr() != null) {
-            var oldNoIndent = _noIndent;
             // indirect reference; force no-indentation
-            _noIndent = true;
-            var indirect = ExpressionToString(VisitExpr(primary.expr()).Expr);
-            var res = primary.indirect != null ?
-                RunTemplateByNameExpression(indirect, primary.args() != null ? VisitArgs(primary.args()) : EmptyArgs)
+            Expression indirect;
+            var oldIndirect = _isIndirect;
+            try {
+                _isIndirect = true;
+                indirect = ExpressionToString(VisitExpr(primary.expr()).Expr);
+            } finally {
+                _isIndirect = oldIndirect;
+            }
+            var res = primary.indirect != null
+                ? RunTemplateByNameExpression(indirect, primary.args() != null ? VisitArgs(primary.args()) : EmptyArgs)
                 : indirect;
-            _noIndent = oldNoIndent;
             return new ExpressionResult(res);
         }
         if (primary.list() != null) {
