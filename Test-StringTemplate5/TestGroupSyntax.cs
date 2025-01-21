@@ -1,3 +1,4 @@
+using StringTemplate5;
 using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
@@ -274,7 +275,7 @@ public class TestGroupSyntax : AbstractParserTester {
         string[] expected = [
             "passed 1 arg(s) to template f with 0 declared arg(s)",
             "attribute x isn't defined"];
-        Assert.Equal(expected, ErrorListener.Errors);
+        Assert.Equal(expected, Errors);
     }
 
     [Fact]
@@ -311,6 +312,23 @@ public class TestGroupSyntax : AbstractParserTester {
         Assert.NotNull(st);
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestCompileWithDefaultErrorListener() {
+        const string templates = """
+            one() ::= "<if(notThere)>fail<else>works<endif>"
+            main() ::= "<unclosedTemplate"
+            """;
+        var group = ParseGroup("t.stg", templates, new DefaultTemplateErrorListener());
+        var ctx = MakeRuntimeContext(errorListener: new DefaultTemplateErrorListener());
+        const string expected= "works";
+        var st = group.FindTemplate("one");
+        Assert.NotNull(st);
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+        // with DefaultTemplateErrorListener runtime errors are ignored
+        Assert.Equal([], Errors);
     }
 
 }

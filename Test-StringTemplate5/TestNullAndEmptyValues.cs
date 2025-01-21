@@ -271,7 +271,7 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         var expecting = $"begin{Environment.NewLine}end";
         var result = Render(template, [], ctx, expectErrors: true);
         Assert.Equal(expecting, result);
-        Assert.Equal(["attribute users isn't defined"], ErrorListener.Errors);
+        Assert.Equal(["attribute users isn't defined"], Errors);
     }
 
     [Fact]

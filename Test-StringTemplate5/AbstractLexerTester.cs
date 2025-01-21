@@ -5,7 +5,9 @@ namespace Test_StringTemplate5;
 
 public class AbstractLexerTester {
 
-    protected BufferedErrorListener ErrorListener { get; } = new ();
+    private readonly BufferedErrorListener _errorListener = new ();
+
+    protected IList<string> Errors => _errorListener.Errors;
 
     protected List<IToken> Tokenize(
         string template,
@@ -13,7 +15,7 @@ public class AbstractLexerTester {
         bool ignoreNewLine = false,
         bool copyTokenText = false) {
         var lexer = new TemplateLexer(
-            ErrorListener,
+            _errorListener,
             new AntlrInputStream(template),
             copyTokenText,
             ignoreNewLine,

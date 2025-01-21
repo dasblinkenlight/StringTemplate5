@@ -10,7 +10,9 @@ public class AbstractParserTester {
 
     protected readonly ITestOutputHelper _output;
 
-    protected BufferedErrorListener ErrorListener { get; } = new ();
+    private readonly BufferedErrorListener _errorListener = new ();
+
+    protected IList<string> Errors => _errorListener.Errors;
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
@@ -20,25 +22,26 @@ public class AbstractParserTester {
     internal TemplateRuntimeContext MakeRuntimeContext(
         string? newLine = null,
         CultureInfo? culture = null,
+        ITemplateErrorListener? errorListener = null,
         bool noIndent = false,
         int? lineWidth = null) {
         var ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
             new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth);
-        var res = new TemplateRuntimeContext(ctrl, ErrorListener, culture);
+        var res = new TemplateRuntimeContext(ctrl, errorListener  ?? _errorListener, culture);
         return res;
     }
 
     internal CompiledTemplate CompileTemplate(string template, string name, params string[] parameters) =>
-        TemplateCompiler.Compile(template, name, name, ErrorListener,
+        TemplateCompiler.Compile(template, name, name, _errorListener,
             parameters: parameters.Select((p, i) => new FormalParameter(p, i)).ToArray());
 
     private CompiledTemplate CompileTemplate(string template, string name, FormalParameter[] parameters) =>
-        TemplateCompiler.Compile(template, name, name, ErrorListener, parameters: parameters);
+        TemplateCompiler.Compile(template, name, name, _errorListener, parameters: parameters);
 
-    protected ITemplateGroup ParseGroup(string name, string content) {
+    protected ITemplateGroup ParseGroup(string name, string content, ITemplateErrorListener? errorListener = null) {
         using var reader = new StringReader(content);
-        return TemplateGroupReader.ReadGroup(string.Empty, reader, name, ErrorListener);
+        return TemplateGroupReader.ReadGroup(string.Empty, reader, name, errorListener ?? _errorListener);
     }
 
     protected string Render(
@@ -62,14 +65,16 @@ public class AbstractParserTester {
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");
         if (!expectErrors) {
-            Assert.Empty(ErrorListener.Errors);
+            Assert.Empty(Errors);
         }
         return res;
     }
 
+   // ReSharper disable UnusedMember.Global
     protected class User {
-        public int id;
-        public string name;
+        public readonly int id;
+        // ReSharper disable once MemberCanBeProtected.Global
+        public readonly string name;
         public static string StaticField = "field_value";
 
         public User(int id, string name) {

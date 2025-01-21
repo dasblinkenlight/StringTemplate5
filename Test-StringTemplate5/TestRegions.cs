@@ -152,7 +152,7 @@ public class TestRegions : AbstractParserTester {
         var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string expected = "g.stg 2:3: the explicit definition of region a.r hides an embedded definition in the same group";
-        Assert.Equal([expected], ErrorListener.Errors);
+        Assert.Equal([expected], Errors);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class TestRegions : AbstractParserTester {
 
             """; // error; dup
         var group = ParseGroup("g.stg", g);
-        Assert.Empty(ErrorListener.Errors);
+        Assert.Empty(Errors);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -187,7 +187,7 @@ public class TestRegions : AbstractParserTester {
         var group = ParseGroup("g.stg", g);
         Assert.NotNull(group);
         const string expected = "g.stg 1:3: missing ID at '('";
-        Assert.Equal([expected], ErrorListener.Errors);
+        Assert.Equal([expected], Errors);
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public class TestRegions : AbstractParserTester {
         Assert.NotNull(st);
         Render(st, ctx);
         const string expecting = "g.stg 4:3: template /a doesn't have a region called q";
-        Assert.Equal([expecting], ErrorListener.Errors);
+        Assert.Equal([expecting], Errors);
     }
 
     [Fact]

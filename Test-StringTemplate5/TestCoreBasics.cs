@@ -1,3 +1,4 @@
+using StringTemplate5;
 using StringTemplate5.Compiler;
 using Xunit.Abstractions;
 
@@ -87,7 +88,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string expected = "b: ";
         var result = Render(template, ["foo"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
-        Assert.Equal(["attribute ick isn't defined"], ErrorListener.Errors);
+        Assert.Equal(["attribute ick isn't defined"], Errors);
     }
 
     [Fact]
@@ -155,7 +156,7 @@ public class TestCoreBasics : AbstractParserTester {
         string[] expectedErrors = [
             "no such property or can't access: null.id",
             "no such property or can't access: null.name"];
-        Assert.Equal(expectedErrors, ErrorListener.Errors);
+        Assert.Equal(expectedErrors, Errors);
     }
 
     [Fact]
@@ -164,8 +165,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")));
         var result = Render(template, ["u"], ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        var msg = ErrorListener.Errors.First();
-        Assert.Equal("no such property or can't access: User.qqq", msg);
+        Assert.Equal(["no such property or can't access: User.qqq"], Errors);
     }
 
     [Fact]
@@ -174,8 +174,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")), ("qqq", null));
         var result = Render(template, ["u", "qqq"], ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        var msg = ErrorListener.Errors.First();
-        Assert.Equal("no such property or can't access: User.null", msg);
+        Assert.Equal(["no such property or can't access: User.null"], Errors);
     }
 
     [Fact]
@@ -184,8 +183,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")), ("name", 100));
         var result = Render(template, ["u", "name"], ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        var msg = ErrorListener.Errors.First();
-        Assert.Equal("no such property or can't access: User.100", msg);
+        Assert.Equal(["no such property or can't access: User.100"], Errors);
     }
 
     [Fact]
@@ -535,6 +533,24 @@ public class TestCoreBasics : AbstractParserTester {
     }
 
     [Fact]
+    public void TestTrueConditionalConst() {
+        const string template = "<if(true)>works<endif>";
+        var ctx = MakeRuntimeContext();
+        const string expected = "works";
+        var result = Render(template, ["name"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestFalseConditionalConst() {
+        const string template = "<if(false)>fail<else>works<endif>";
+        var ctx = MakeRuntimeContext();
+        const string expected = "works";
+        var result = Render(template, ["name"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestTrueCondWithElse() {
         const string template = "<if(name)>works<else>fail<endif>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"));
@@ -606,7 +622,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string expected= "works";
         var result = Render(template, ["name"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
-        Assert.Equal(["attribute notThere isn't defined"], ErrorListener.Errors);
+        Assert.Equal(["attribute notThere isn't defined"], Errors);
     }
 
     [Fact]
@@ -616,7 +632,7 @@ public class TestCoreBasics : AbstractParserTester {
         const string expected= "works";
         var result = Render(template, ["name"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
-        Assert.Equal(["attribute notThere isn't defined"], ErrorListener.Errors);
+        Assert.Equal(["attribute notThere isn't defined"], Errors);
     }
 
     [Fact]
@@ -778,6 +794,17 @@ public class TestCoreBasics : AbstractParserTester {
         const string expected = "himom!";
         var result = Render("<x>", [], ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestDefaultErrorListener() {
+        const string template = "<if(notThere)>fail<else>works<endif>";
+        var ctx = MakeRuntimeContext(errorListener: new DefaultTemplateErrorListener());
+        const string expected= "works";
+        var result = Render(template, ["name"], ctx, expectErrors: true);
+        Assert.Equal(expected, result);
+        // with DefaultTemplateErrorListener runtime errors are ignored
+        Assert.Equal([], Errors);
     }
 
 }

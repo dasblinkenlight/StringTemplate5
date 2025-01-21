@@ -29,7 +29,7 @@ public class TestDictionaries : AbstractParserTester {
         const string templates = "d ::= []\n";
         var group = ParseGroup("test.stg", templates);
         Assert.NotNull(group);
-        Assert.Empty(ErrorListener.Errors);
+        Assert.Empty(Errors);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class TestDictionaries : AbstractParserTester {
         const string expected = "int x = ;";
         var result = Render(st, ctx, expectErrors: true);
         Assert.Equal(expected, result);
-        Assert.Equal(["no such property or can't access: null.int"], ErrorListener.Errors);
+        Assert.Equal(["no such property or can't access: null.int"], Errors);
     }
 
     [Fact]

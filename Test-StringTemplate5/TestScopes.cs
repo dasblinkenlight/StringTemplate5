@@ -33,7 +33,7 @@ public class TestScopes : AbstractParserTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
         Render(st, ctx, expectErrors: true);
-        Assert.Equal(["passed 0 arg(s) to template u with 1 declared arg(s)"], ErrorListener.Errors);
+        Assert.Equal(["passed 0 arg(s) to template u with 1 declared arg(s)"], Errors);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class TestScopes : AbstractParserTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         Render(st, ctx, expectErrors: true);
-        Assert.Equal(["attribute x isn't defined"], ErrorListener.Errors);
+        Assert.Equal(["attribute x isn't defined"], Errors);
     }
 
     [Fact]

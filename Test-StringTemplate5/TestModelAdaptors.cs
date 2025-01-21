@@ -57,7 +57,7 @@ public class TestModelAdaptors : AbstractParserTester {
         Assert.NotNull(st);
         var result = Render(st, ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        Assert.Equal(["no such property or can't access: User.qqq"], ErrorListener.Errors);
+        Assert.Equal(["no such property or can't access: User.qqq"], Errors);
     }
 
     [Fact]

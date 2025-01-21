@@ -394,7 +394,7 @@ public class TestFunctions : AbstractParserTester {
             "attribute y isn't defined",
             "attribute z isn't defined"
         ];
-        Assert.Equal(expectedErrors, ErrorListener.Errors);
+        Assert.Equal(expectedErrors, Errors);
     }
 
     [Fact]
@@ -413,7 +413,7 @@ public class TestFunctions : AbstractParserTester {
             "attribute y isn't defined",
             "attribute z isn't defined"
         ];
-        Assert.Equal(expectErrors, ErrorListener.Errors);
+        Assert.Equal(expectErrors, Errors);
     }
 
     [Fact]
@@ -432,7 +432,7 @@ public class TestFunctions : AbstractParserTester {
             "attribute y isn't defined",
             "attribute z isn't defined"
         ];
-        Assert.Equal(expectErrors, ErrorListener.Errors);
+        Assert.Equal(expectErrors, Errors);
     }
 
     [Fact]
@@ -451,7 +451,7 @@ public class TestFunctions : AbstractParserTester {
             "attribute y isn't defined",
             "attribute z isn't defined"
         ];
-        Assert.Equal(expectErrors, ErrorListener.Errors);
+        Assert.Equal(expectErrors, Errors);
     }
 
     [Fact]
