@@ -759,7 +759,7 @@ internal class TemplateCompiler {
 
     }
 
-    private record CodeGenResult;
+    private abstract record CodeGenResult;
     private record NullResult : CodeGenResult;
     private record TemplateGenResult(BlockExpression Block) : CodeGenResult;
     private record ElementResult(Expression[] Exprs) : CodeGenResult;
@@ -774,7 +774,7 @@ internal class TemplateCompiler {
     private record ListExpressionResult(Expression Expr) : ExpressionResult(Expr);
     private record AttributeRefResult(Expression Expr) : ExpressionResult(Expr);
     private record InvokeResult(string Name, ArgsResult Args) : CodeGenResult;
-    private record ArgsResult : CodeGenResult;
+    private abstract record ArgsResult : CodeGenResult;
     private record EmptyArgsResult : ArgsResult;
     private record PassThroughArgsResult : ArgsResult;
     private record ArgListResult(Expression[] Exprs) : ArgsResult;
@@ -783,7 +783,7 @@ internal class TemplateCompiler {
     private record NamedArgResult(string Name, Expression Expr) : CodeGenResult;
     private record MapTemplateRefResult(Expression TemplateExpr, ArgsResult Args) : ExpressionResult(TemplateExpr);
     private record MapTemplateRefListResult(MapTemplateRefResult[] Refs) : CodeGenResult;
-    private record MemberRefResult : CodeGenResult;
+    private abstract record MemberRefResult : CodeGenResult;
     private record DirectMemberRefResult(string Name) : MemberRefResult;
     private record IndirectMemberRefResult(Expression MemberExpr) : MemberRefResult;
 

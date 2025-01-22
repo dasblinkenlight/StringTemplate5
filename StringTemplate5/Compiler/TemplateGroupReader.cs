@@ -323,7 +323,7 @@ internal class TemplateGroupReader {
         }
     }
 
-    private record ReaderResult;
+    private abstract record ReaderResult;
     private record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;
     private record FormalArgResult(string Name) : ReaderResult;
     private record FormalArgValueResult(string Name, object Value, string ValueText) : FormalArgResult(Name);
@@ -331,7 +331,7 @@ internal class TemplateGroupReader {
     private record DictPairsResult(KeyValueResult[] Kvp, DictionaryDefaultResult? Default) : ReaderResult;
     private record KeyValueResult(string Key, DictionaryResult Value) : ReaderResult;
     private record DictionaryDefaultResult(DictionaryResult Value) : ReaderResult;
-    private record DictionaryResult : ReaderResult;
+    private abstract record DictionaryResult : ReaderResult;
     private record DictionaryKeyResult : DictionaryResult;
     private record DictionaryEmptyResult : DictionaryResult;
     private record DictionaryValueResult(object Value) : DictionaryResult;
