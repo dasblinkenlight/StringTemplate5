@@ -151,7 +151,7 @@ public class TestLists : AbstractParserTester {
             test(names,phones) ::= "<foo([names,phones])>"
             foo(items) ::= "<items:{a | *<a>*}>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()

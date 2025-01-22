@@ -13,7 +13,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(("type", "int"), ("name", "x"));
@@ -27,7 +27,7 @@ public class TestDictionaries : AbstractParserTester {
     [Fact]
     public void TestEmptyDictionary() {
         const string templates = "d ::= []\n";
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         Assert.NotNull(group);
         Assert.Empty(Errors);
     }
@@ -38,7 +38,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":{0<w>}, "float":{0.0<w>}]
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
         """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -56,7 +56,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":{0<w>}, "float":{0.0<w>}] 
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
         """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -71,7 +71,7 @@ public class TestDictionaries : AbstractParserTester {
     public void TestDictKeyLookupAsNonToStringableObject() {
         // Make sure we try rendering stuff to string if not found as regular object
         const string templates = "foo(m,k) ::= \"<m.(k)>\"";
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         IDictionary<HashableUser,string> m = new Dictionary<HashableUser,string>();
@@ -92,7 +92,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         // double is not in typeInit map
@@ -110,7 +110,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(type,w,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         // double is not in typeInit map
@@ -128,7 +128,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", "float":"0.0"]
             var(typeInit,type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -146,7 +146,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", "float":, "double":<<0.0L>>]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -163,7 +163,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", default:"null"]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -180,7 +180,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", default:"null"]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -198,7 +198,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["int":"0", default:key]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -217,7 +217,7 @@ public class TestDictionaries : AbstractParserTester {
             <line2>
             >>
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t2");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group)
@@ -244,7 +244,7 @@ public class TestDictionaries : AbstractParserTester {
             <line2>
             >>
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t2");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -276,7 +276,7 @@ public class TestDictionaries : AbstractParserTester {
             <t2(adr=adr,line2={<adr.city>, <adr.zip>})>
             >>
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t3");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -304,7 +304,7 @@ public class TestDictionaries : AbstractParserTester {
             typeInit ::= ["default":"foo"]  
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -324,7 +324,7 @@ public class TestDictionaries : AbstractParserTester {
             map ::= [default: "default"]
             t() ::= << <map.("1")> >>
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -340,7 +340,7 @@ public class TestDictionaries : AbstractParserTester {
             intermediate(type,name) ::= "<var(type,name)>" 
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("intermediate");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -358,7 +358,7 @@ public class TestDictionaries : AbstractParserTester {
             intermediate(stuff) ::= "<stuff>" 
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var intermediate = group.FindTemplate("intermediate");
         Assert.NotNull(intermediate);
         var var = group.FindTemplate("var");
@@ -379,7 +379,7 @@ public class TestDictionaries : AbstractParserTester {
                 default:true
             ]
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -400,7 +400,7 @@ public class TestDictionaries : AbstractParserTester {
                 default:true
             ]
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -429,7 +429,7 @@ public class TestDictionaries : AbstractParserTester {
               <makeTmpl("I", "foo")>
             >>
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -461,7 +461,7 @@ public class TestDictionaries : AbstractParserTester {
               <makeTmpl("I", "foo")>
             >>
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -486,7 +486,7 @@ public class TestDictionaries : AbstractParserTester {
             >>
             """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -508,7 +508,7 @@ public class TestDictionaries : AbstractParserTester {
             >>
             """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -530,7 +530,7 @@ public class TestDictionaries : AbstractParserTester {
             >>
             """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -552,7 +552,7 @@ public class TestDictionaries : AbstractParserTester {
             >>
             """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -578,7 +578,7 @@ public class TestDictionaries : AbstractParserTester {
             >>
             """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -604,7 +604,7 @@ public class TestDictionaries : AbstractParserTester {
 
              """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
 
@@ -644,7 +644,7 @@ public class TestDictionaries : AbstractParserTester {
 
              """;
 
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
 

@@ -13,7 +13,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(x,y) ::= "<b(...)>"
             b(x,y) ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(("x", "x"), ("y", "y"));
@@ -31,7 +31,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(x,y) ::= "<b(...)>"
             b(x,y={99}) ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -47,7 +47,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(x) ::= "<b(...)>"
             b(x,y={99}) ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
@@ -62,7 +62,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(x,y) ::= "<b(y={99},...)>"
             b(x,y) ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(("x", "x"),("y", "y"));
@@ -79,7 +79,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(x,y) ::= "<b(y={99},x={1},...)>"
             b(x,y) ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(("x", "x"),("y", "y"));
@@ -97,7 +97,7 @@ public class TestTemplateGroups : AbstractParserTester {
             test(name) ::= "<name:(d.foo)()>"
             bold(x) ::= <<*<x>*>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(("name", "Ter"), ("name", "Tom"), ("name", "Sumana"));
@@ -118,7 +118,7 @@ public class TestTemplateGroups : AbstractParserTester {
             bar
             >>
             """;
-        var group = ParseGroup("group.stg", groupFile);
+        var group = ParseGroup(groupFile);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
@@ -148,7 +148,7 @@ public class TestTemplateGroups : AbstractParserTester {
               <(t())>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
@@ -173,7 +173,7 @@ public class TestTemplateGroups : AbstractParserTester {
               <(t())>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(noIndent:true).WithTemplatesInGroup(group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
@@ -192,7 +192,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(names) ::= "<b(rest(names))>"
             b(x) ::= "<x>, <x>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         List<string> names = [
@@ -213,7 +213,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(names) ::= "<b(rest(names))>"
             b(x) ::= "<x>, <x>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(noIndent:true)
             .WithTemplatesInGroup(group)
             .WithAttributes(("names", new[] { 0, 1 }));
@@ -230,7 +230,7 @@ public class TestTemplateGroups : AbstractParserTester {
             a(mine,yours) ::= "<b([mine,yours])>"
             b(x) ::= "<x>, <x>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         List<string> mine = [

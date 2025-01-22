@@ -15,7 +15,7 @@ public class TestIndentation : AbstractParserTester {
             >>
 
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(("a", "Terence"), ("b", "Jim"));
@@ -31,7 +31,7 @@ public class TestIndentation : AbstractParserTester {
             >>
 
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(
@@ -54,7 +54,7 @@ public class TestIndentation : AbstractParserTester {
             >>
 
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(
@@ -82,7 +82,7 @@ public class TestIndentation : AbstractParserTester {
             >>
 
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Terence\n\nis a maniac"));
@@ -105,7 +105,7 @@ public class TestIndentation : AbstractParserTester {
             >>
 
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Terence"), ("names", "Jim"), ("names", "Sriram"));
@@ -141,7 +141,7 @@ public class TestIndentation : AbstractParserTester {
             assign(asgn) ::= <<<asgn.lhs>=<asgn.Expression>;>>
 
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("method");
         Assert.NotNull(t);
         var statementTree = new Statement[] {
@@ -237,7 +237,7 @@ public class TestIndentation : AbstractParserTester {
             end
             >>
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("t");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
@@ -262,7 +262,7 @@ public class TestIndentation : AbstractParserTester {
             end
             >>
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("t");
         Assert.NotNull(t);
         var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));

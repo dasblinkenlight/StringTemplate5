@@ -23,7 +23,7 @@ public class TestSyntaxErrors : AbstractParserTester {
             <@r()>
             >>
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         Assert.Empty(Errors);
 
@@ -79,8 +79,8 @@ public class TestSyntaxErrors : AbstractParserTester {
     [Fact]
     public void TestValidButOutOfPlaceChar() {
         const string templates = "foo() ::= <<hi <.> mom>>\n";
-        ParseGroup("g.stg", templates);
-        const string expected = "g.stg 0:3: mismatched input '<' expecting <EOF>";
+        ParseGroup(templates);
+        const string expected = "<str> 0:3: mismatched input '<' expecting <EOF>";
         Assert.Equal([expected], Errors);
     }
 
@@ -91,8 +91,8 @@ public class TestSyntaxErrors : AbstractParserTester {
             .> mom
 
             """;
-        ParseGroup("g.stg", templates);
-        const string expected = "g.stg 3:0: missing {STRING, BIGSTRING, BIGSTRING_NO_NL} at '<EOF>'";
+        ParseGroup(templates);
+        const string expected = "<str> 3:0: missing {STRING, BIGSTRING, BIGSTRING_NO_NL} at '<EOF>'";
         Assert.Equal([expected], Errors);
     }
 
@@ -102,11 +102,11 @@ public class TestSyntaxErrors : AbstractParserTester {
             foo() ::= "hi <name:{[<aaa.bb!>]}> mom"
 
             """;
-        ParseGroup("g.stg", templates);
+        ParseGroup(templates);
         string[] expected = [
-            "g.stg 0:18: no viable alternative at input ':{[<aaa.bb!'",
-            "g.stg 0:18: extraneous input '!' expecting {SEMI, RDELIM}",
-            "g.stg 0:21: mismatched input '}' expecting <EOF>"
+            "<str> 0:18: no viable alternative at input ':{[<aaa.bb!'",
+            "<str> 0:18: extraneous input '!' expecting {SEMI, RDELIM}",
+            "<str> 0:21: mismatched input '}' expecting <EOF>"
         ];
         Assert.Equal(expected, Errors);
     }
@@ -117,10 +117,10 @@ public class TestSyntaxErrors : AbstractParserTester {
            foo() ::= "hi <name:{x|[<aaa.bb>]}"
 
            """;
-        ParseGroup("g.stg", templates);
+        ParseGroup(templates);
         string[] expected = [
-            "g.stg 0:23: no viable alternative at input ':{x|[<aaa.bb>]}'",
-            "g.stg 0:22: extraneous input '}' expecting <EOF>"
+            "<str> 0:23: no viable alternative at input ':{x|[<aaa.bb>]}'",
+            "<str> 0:22: extraneous input '}' expecting <EOF>"
         ];
         Assert.Equal(expected, Errors);
     }
@@ -128,10 +128,10 @@ public class TestSyntaxErrors : AbstractParserTester {
     [Fact]
     public void TestEOFInExpr2() {
         const string templates = "foo() ::= \"hi <name:{x|[<aaa.bb>]}\"\n";
-        ParseGroup("g.stg", templates);
+        ParseGroup(templates);
         string[] expected = [
-            "g.stg 0:23: no viable alternative at input ':{x|[<aaa.bb>]}'",
-            "g.stg 0:22: extraneous input '}' expecting <EOF>"
+            "<str> 0:23: no viable alternative at input ':{x|[<aaa.bb>]}'",
+            "<str> 0:22: extraneous input '}' expecting <EOF>"
         ];
         Assert.Equal(expected, Errors);
     }
@@ -139,10 +139,10 @@ public class TestSyntaxErrors : AbstractParserTester {
     [Fact]
     public void TestEOFInString() {
         const string templates = "foo() ::= << <f(\"foo>>\n";
-        ParseGroup("g.stg", templates);
+        ParseGroup(templates);
         string[] expected = [
-            "g.stg 0:-1: invalid character '<EOF>'",
-            "g.stg 0:8: mismatched input '<EOF>' expecting RPAREN"
+            "<str> 0:-1: invalid character '<EOF>'",
+            "<str> 0:8: mismatched input '<EOF>' expecting RPAREN"
         ];
         Assert.Equal(expected, Errors);
     }
@@ -150,17 +150,17 @@ public class TestSyntaxErrors : AbstractParserTester {
     [Fact]
     public void TestNonTerminatedComment() {
         const string templates = "foo() ::= << <!foo> >>";
-        ParseGroup("g.stg", templates);
+        ParseGroup(templates);
         const string expected =
-            "g.stg 0:-1: non-terminated comment starting at 0:1: '!>' is missing";
+            "<str> 0:-1: non-terminated comment starting at 0:1: '!>' is missing";
         Assert.Equal([expected], Errors);
     }
 
     [Fact]
     public void TestMissingRPAREN() {
         const string templates = "foo() ::= \"hi <foo(>\"\n";
-        ParseGroup("g.stg", templates);
-        const string expected = "g.stg 0:8: missing RPAREN at '>'";
+        ParseGroup(templates);
+        const string expected = "<str> 0:8: missing RPAREN at '>'";
         Assert.Equal([expected], Errors);
     }
 
@@ -171,7 +171,7 @@ public class TestSyntaxErrors : AbstractParserTester {
             t(x,y,z) ::= "[<x>~<y>~<z>]"
             u(x,y,z) ::= "{<x>:<y>:<z>}"
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(

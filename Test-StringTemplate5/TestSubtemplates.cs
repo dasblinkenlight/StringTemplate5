@@ -12,7 +12,7 @@ public class TestSubtemplates : AbstractParserTester {
         const string templates = """
             test(names) ::= "<names:{n|<n>}>!"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
@@ -26,7 +26,7 @@ public class TestSubtemplates : AbstractParserTester {
         const string templates = """
             test(emails) ::= "<emails:{n|<n>}>!"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var emails = new Dictionary<string,string> {
@@ -45,7 +45,7 @@ public class TestSubtemplates : AbstractParserTester {
         const string templates = """
             test(names) ::= "<names:{n | <n>}>!"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
@@ -59,7 +59,7 @@ public class TestSubtemplates : AbstractParserTester {
         const string templates = """
             test(users) ::= "<users:{u | <u.id:{id | <id>=}><u.name>}>!"
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(
@@ -79,7 +79,7 @@ public class TestSubtemplates : AbstractParserTester {
             y: <y>
             >>
             """;
-        var group = ParseGroup("group.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", "a"));
@@ -184,7 +184,7 @@ public class TestSubtemplates : AbstractParserTester {
             	<< <names,phones,salaries:{n,p,s | <value(n)>@<value(p)>: <value(s)>}; separator=", "> >>
             value(x) ::= "<if(!x)>n/a<else><x><endif>"
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("page");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(
@@ -207,11 +207,11 @@ public class TestSubtemplates : AbstractParserTester {
             test(m) ::= "<m:samegroup()>"
             samegroup(x) ::= "hi "
             """;
-        var innerGroup = ParseGroup("g1.stg", innerGroupTemplates);
+        var innerGroup = ParseGroup(innerGroupTemplates);
         var st = innerGroup.FindTemplate("test");
         Assert.NotNull(st);
         const string outerGroupTemplates = "errorMessage(x) ::= \"<x>\"";
-        var outerGroup = ParseGroup("g2.stg", outerGroupTemplates);
+        var outerGroup = ParseGroup(outerGroupTemplates);
         var outerST = outerGroup.FindTemplate("errorMessage");
         Assert.NotNull(outerST);
         var ctx = MakeRuntimeContext()
@@ -226,7 +226,7 @@ public class TestSubtemplates : AbstractParserTester {
         const string innerGroupTemplates = """
             bob() ::= "inner"
             """;
-        var innerGroup = ParseGroup("g1.stg", innerGroupTemplates);
+        var innerGroup = ParseGroup(innerGroupTemplates);
         var st = innerGroup.FindTemplate("bob");
         Assert.NotNull(st);
         // "bob" should not be visible to test() in innerGroup
@@ -237,7 +237,7 @@ public class TestSubtemplates : AbstractParserTester {
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(innerGroup)
             .WithAttributes(("x", st));
-        var outerGroup = ParseGroup("g2.stg", outerGroupTemplates);
+        var outerGroup = ParseGroup(outerGroupTemplates);
         var outerST = outerGroup.FindTemplate("errorMessage");
         Assert.NotNull(outerST);
         const string expected = "inner";

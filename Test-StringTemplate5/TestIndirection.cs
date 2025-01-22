@@ -44,7 +44,7 @@ public class TestIndirection : AbstractParserTester {
             <(t)(...)>
             >>")
             """;
-        var group = ParseGroup("test.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);

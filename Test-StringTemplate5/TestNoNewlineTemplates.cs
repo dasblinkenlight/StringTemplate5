@@ -20,7 +20,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             %>
 
             """;
-        var g = ParseGroup("g1.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", 99));
@@ -37,7 +37,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             %>
 
             """;
-        var g = ParseGroup("g1.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", 99));
@@ -48,7 +48,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
     [Fact]
     public void TestEmptyNoNewlineTemplate() {
         const string templates = "t(x) ::= <%%>\n";
-        var g = ParseGroup("g1.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", 99));
@@ -65,7 +65,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             %>
 
             """;
-        var g = ParseGroup("g1.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", 99));
@@ -85,7 +85,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             %>
 
             """;
-        var g = ParseGroup("g1.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", 99));
@@ -102,7 +102,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             %>
 
             """;
-        var g = ParseGroup("g1.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithAttributes(("x", 99));
@@ -125,7 +125,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             <@end>
             %>
             """;
-        var g = ParseGroup("t.stg", templates);
+        var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(g).WithAttributes(("x", 99));
@@ -140,7 +140,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             a() ::= <<[<@r()>]>>
 
             """;
-        var group1 = ParseGroup("g1.stg", templatesGroup1);
+        var group1 = ParseGroup(templatesGroup1);
         const string templatesGroup2 = """
             @a.r() ::= <%
             	foo
@@ -149,7 +149,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
 
             %>
             """;
-        var group2 = ParseGroup("g2.stg", templatesGroup2);
+        var group2 = ParseGroup(templatesGroup2);
         group2.ImportTemplates(group1); // define r in g2
         var st = group2.FindTemplate("a");
         Assert.NotNull(st);

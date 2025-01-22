@@ -10,7 +10,7 @@ public class TestWhitespace : AbstractParserTester {
     [Fact]
     public void TestInitialNewlineString() {
         const string templates = "test() ::= \"\n\"";
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext();
@@ -27,7 +27,7 @@ public class TestWhitespace : AbstractParserTester {
 
            >>
            """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext();
@@ -40,7 +40,7 @@ public class TestWhitespace : AbstractParserTester {
         const string templates = """
             test(names) ::= "<names:{n | <n>}>!"
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -59,7 +59,7 @@ public class TestWhitespace : AbstractParserTester {
             >>
 
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -74,7 +74,7 @@ public class TestWhitespace : AbstractParserTester {
             a(x) ::= << foo >>
 
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -89,7 +89,7 @@ public class TestWhitespace : AbstractParserTester {
             test() ::= "[<foo({ foo })>]"
             foo(x) ::= "<x>"
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         const string expected = "[ foo ]";
@@ -103,7 +103,7 @@ public class TestWhitespace : AbstractParserTester {
         const string templates = """
             test(names) ::= "<names:{x|  foo }>"
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -119,7 +119,7 @@ public class TestWhitespace : AbstractParserTester {
         const string templates = """
             test(names) ::= "<names:{n |  <n> }>!"
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -137,7 +137,7 @@ public class TestWhitespace : AbstractParserTester {
             <names:{n |
             <n>}>!>>
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -156,7 +156,7 @@ public class TestWhitespace : AbstractParserTester {
             <n>
             }>!>>
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()
@@ -181,7 +181,7 @@ public class TestWhitespace : AbstractParserTester {
               }>!
             >>
             """;
-        var group = ParseGroup("g.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext()

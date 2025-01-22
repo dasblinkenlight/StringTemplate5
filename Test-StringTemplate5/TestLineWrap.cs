@@ -12,7 +12,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             array(values) ::= <<int[] a = { <values; wrap="\n", separator=","> };>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(newLine: "\n", lineWidth: 40) // force \n as newline
@@ -36,7 +36,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             array(values) ::= <<int[] a = { <values; anchor, wrap, separator=","> };>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 40)
@@ -61,7 +61,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             array(values) ::= <<{ <values; anchor, separator=", "> }>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var x = CompileTemplate("<\\n>{ <stuff; anchor, separator=\",\\n\"> }<\\n>", "x");
         var ctx = MakeRuntimeContext(lineWidth: 40)
             .WithAttributes(
@@ -87,7 +87,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             Function(args) ::= <<       FUNCTION line( <args; wrap="\n      c", separator=","> )>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("Function");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 30)
@@ -105,7 +105,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             array(values) ::= <<int[] a = { <{1,9,2,<values; wrap, separator=",">}; anchor> };>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 30)
@@ -128,7 +128,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             duh(chars) ::= "<chars; wrap={<\n>}>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 3)
@@ -149,7 +149,7 @@ public class TestLineWrap : AbstractParserTester {
             <chars; wrap="\n">
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(lineWidth: 3)
             .WithAttributes(("chars", new[] { "a", "b", "\n", "d", "e" }));
         var a = group.FindTemplate("duh");
@@ -170,7 +170,7 @@ public class TestLineWrap : AbstractParserTester {
             <chars; wrap="\n">
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(lineWidth: 3)
             .WithAttributes(("chars", new[] { "a", "b", "c", "\n", "d", "e" }));
         var a = group.FindTemplate("duh");
@@ -190,7 +190,7 @@ public class TestLineWrap : AbstractParserTester {
     [Fact]
     public void TestLineWrapForList() {
         const string templates = "duh(data) ::= <<!<data; wrap>!>>";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(lineWidth: 4)
             .WithAttributes(("data", new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
         var a = group.FindTemplate("duh");
@@ -207,7 +207,7 @@ public class TestLineWrap : AbstractParserTester {
     [Fact]
     public void TestLineWrapForAnonTemplate() {
         const string templates = "duh(data) ::= <<!<data:{v|[<v>]}; wrap>!>>";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 9).WithAttributes(("data", new[] { 1,2,3,4,5,6,7,8,9 }));
@@ -224,7 +224,7 @@ public class TestLineWrap : AbstractParserTester {
     [Fact]
     public void TestLineWrapForAnonTemplateAnchored() {
         const string templates = "duh(data) ::= <<!<data:{v|[<v>]}; anchor, wrap>!>>";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 9).WithAttributes(("data", new[] { 1,2,3,4,5,6,7,8,9 }));
@@ -243,7 +243,7 @@ public class TestLineWrap : AbstractParserTester {
             top(s) ::= <<  <s>.>>
             str(data) ::= <<!<data:{v|[<v>]}; wrap="!+\n!">!>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var t = group.FindTemplate("top");
         Assert.NotNull(t);
         var s = group.FindTemplate("str");
@@ -268,7 +268,7 @@ public class TestLineWrap : AbstractParserTester {
                 <chars; wrap="\n">
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 2).WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }));
@@ -290,7 +290,7 @@ public class TestLineWrap : AbstractParserTester {
                 <chars; wrap="\n">
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         var ctx = MakeRuntimeContext(lineWidth: 6).WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }));
@@ -312,7 +312,7 @@ public class TestLineWrap : AbstractParserTester {
               <chars; wrap="\n">
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
 
         var top = group.FindTemplate("top");
         Assert.NotNull(top);
@@ -338,7 +338,7 @@ public class TestLineWrap : AbstractParserTester {
             x: <chars; anchor, wrap="\n">
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var top = group.FindTemplate("top");
         Assert.NotNull(top);
         var duh = group.FindTemplate("duh");
@@ -359,7 +359,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             m(args,body) ::= <<[Fact] public voidfoo(<args; wrap="\n",separator=", ">) throws Ick { <body> }>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var a = group.FindTemplate("m");
         Assert.NotNull(a);
         // make it wrap because of ") throws Ick { " literal
@@ -376,7 +376,7 @@ public class TestLineWrap : AbstractParserTester {
         const string templates = """
             m(args,body) ::= <<{ <body; anchor, wrap="\n"> }>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var m = group.FindTemplate("m");
         Assert.NotNull(m);
         var ctx = MakeRuntimeContext(lineWidth: 2).WithAttributes(("body", "i=3;"));
@@ -395,7 +395,7 @@ public class TestLineWrap : AbstractParserTester {
             top(arrays) ::= <<Arrays: <arrays>done>>
             array(values) ::= <%int[] a = { <values; anchor, wrap="\n", separator=","> };<\n>%>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var top = group.FindTemplate("top");
         Assert.NotNull(top);
         var a = group.FindTemplate("array");

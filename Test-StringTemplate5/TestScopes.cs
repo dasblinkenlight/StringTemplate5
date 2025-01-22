@@ -13,7 +13,7 @@ public class TestScopes : AbstractParserTester {
             t(x,y) ::= "<u()>"
             u() ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
@@ -28,7 +28,7 @@ public class TestScopes : AbstractParserTester {
             t() ::= "<u()>"
             u(z) ::= ""
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
@@ -41,7 +41,7 @@ public class TestScopes : AbstractParserTester {
         const string templates = """
             t() ::= "<x>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
@@ -55,7 +55,7 @@ public class TestScopes : AbstractParserTester {
             t(x,y) ::= "<u(x)>"
             u(y) ::= "<x><y>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
@@ -70,7 +70,7 @@ public class TestScopes : AbstractParserTester {
             t(names) ::= "<names:{n | <u(n)>}>"
             u(x) ::= "<i>:<x>"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("names", "Ter"));

@@ -11,7 +11,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestSimpleGroup() {
         const string templates = "t() ::= <<foo>>";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             t() ::= <<
             foo
@@ -27,7 +27,7 @@ public class TestGroupSyntax : AbstractParserTester {
         // setTest(ranges) ::= "<ranges; separator=\"||\">"
         // has to unescape the strings.
         const string templates = "setTest(ranges) ::= \"<ranges; separator=\\\"||\\\">\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             setTest(ranges) ::= <<
             <ranges; separator="||">
@@ -45,7 +45,7 @@ public class TestGroupSyntax : AbstractParserTester {
             duh() ::= <<hi there>>
             wow() ::= <<last>>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             ta(x) ::= <<
             [<x>]
@@ -68,7 +68,7 @@ public class TestGroupSyntax : AbstractParserTester {
             delimiters "<", ">"
             ta(x) ::= "[<x>]"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "hi"));
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
@@ -83,7 +83,7 @@ public class TestGroupSyntax : AbstractParserTester {
             delimiters "%", "%"
             ta(x) ::= "[%x%]"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "hi"));
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
@@ -95,7 +95,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestSingleTemplateWithArgs() {
         const string templates = "t(a,b) ::= \"[<a>]\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             t(a,b) ::= <<
             [<a>]
@@ -109,7 +109,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestDefaultValues() {
         const string templates = "t(a={def1},b=\"def2\") ::= \"[<a>]\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             t(a={def1},b="def2") ::= <<
             [<a>]
@@ -123,7 +123,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestDefaultValues2() {
         const string templates = "t(x, y, a={def1}, b=\"def2\") ::= \"[<a>]\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
         t(x,y,a={def1},b="def2") ::= <<
         [<a>]
@@ -137,7 +137,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestDefaultValueTemplateWithArg() {
         const string templates = "t(a={x | 2*<x>}) ::= \"[<a>]\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var expected ="""
            t(a={x | 2*<x>}) ::= <<
            [<a>]
@@ -155,7 +155,7 @@ public class TestGroupSyntax : AbstractParserTester {
             <a><if(a)>+<else>-<endif>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
@@ -171,7 +171,7 @@ public class TestGroupSyntax : AbstractParserTester {
             <a><if(a)>+<else>-<endif>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
@@ -187,7 +187,7 @@ public class TestGroupSyntax : AbstractParserTester {
             <a><if(a)>+<else>-<endif>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
@@ -203,7 +203,7 @@ public class TestGroupSyntax : AbstractParserTester {
             <a><if(a)>+<else>-<endif>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
@@ -215,7 +215,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestNestedTemplateInGroupFile() {
         const string templates = "t(a) ::= \"<a:{x | <x:{y | <y>}>}>\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             t(a) ::= <<
             <a:{x | <x:{y | <y>}>}>
@@ -229,7 +229,7 @@ public class TestGroupSyntax : AbstractParserTester {
     [Fact]
     public void TestNestedDefaultValueTemplate() {
         const string templates = "t(a={x | <x:{y|<y>}>}) ::= \"ick\"";
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             t(a={x | <x:{y|<y>}>}) ::= <<
             ick
@@ -245,7 +245,7 @@ public class TestGroupSyntax : AbstractParserTester {
         const string templates = """
             t(a={x | \< <x:{y|<y>\}}>}) ::= "[<a>]"
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         const string expected = """
             t(a={x | \< <x:{y|<y>\}}>}) ::= <<
             [<a>]
@@ -267,7 +267,7 @@ public class TestGroupSyntax : AbstractParserTester {
             <x>
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
@@ -292,7 +292,7 @@ public class TestGroupSyntax : AbstractParserTester {
 
             >>
             """;
-        var group = ParseGroup("t.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithTemplatesInGroup(group)
             .WithAttributes(
@@ -320,7 +320,7 @@ public class TestGroupSyntax : AbstractParserTester {
             one() ::= "<if(notThere)>fail<else>works<endif>"
             main() ::= "<unclosedTemplate"
             """;
-        var group = ParseGroup("t.stg", templates, new DefaultTemplateErrorListener());
+        var group = ParseGroup(templates, new DefaultTemplateErrorListener());
         var ctx = MakeRuntimeContext(errorListener: new DefaultTemplateErrorListener());
         const string expected= "works";
         var st = group.FindTemplate("one");

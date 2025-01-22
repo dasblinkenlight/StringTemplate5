@@ -37,7 +37,7 @@ public class TestModelAdaptors : AbstractParserTester {
     [Fact]
     public void TestSimpleAdaptor() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
-        var group = ParseGroup("foo.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         var st = group.FindTemplate("foo");
@@ -50,7 +50,7 @@ public class TestModelAdaptors : AbstractParserTester {
     [Fact]
     public void TestAdaptorAndBadProp() {
         const string templates = "foo(x) ::= \"<x.qqq>\"\n";
-        var group = ParseGroup("foo.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         var st = group.FindTemplate("foo");
@@ -63,7 +63,7 @@ public class TestModelAdaptors : AbstractParserTester {
     [Fact]
     public void TestAdaptorCoversSubclass() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
-        var group = ParseGroup("foo.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext()
             .WithAttributes(("x", new SuperUser(100, "parrt"))); // create subclass of User
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
@@ -77,7 +77,7 @@ public class TestModelAdaptors : AbstractParserTester {
     [Fact]
     public void TestWeCanResetAdaptorCacheInvalidatedUponAdaptorReset() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
-        var group = ParseGroup("foo.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         Assert.NotNull(ctx.GetModelAdaptor(typeof(User))); // get User, SuperUser into cache
@@ -94,7 +94,7 @@ public class TestModelAdaptors : AbstractParserTester {
     [Fact]
     public void TestSeesMostSpecificAdaptor() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
-        var group = ParseGroup("foo.stg", templates);
+        var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         ctx.RegisterModelAdaptor(typeof(SuperUser), GetUserPropertyConst); // most specific
