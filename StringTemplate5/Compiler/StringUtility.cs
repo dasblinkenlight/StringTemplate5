@@ -35,6 +35,17 @@ internal static partial class StringUtility {
             _ => match.Value
         });
 
+    [GeneratedRegex(@"\\[nrt]")]
+    private static partial Regex WhitespaceUnescapeRegex();
+
+    public static string Unescape(this string s) =>
+        WhitespaceUnescapeRegex().Replace(s, match => match.Value switch {
+            "\\n" => "\n",
+            "\\r" => "\r",
+            "\\t" => "\t",
+            _ => match.Value
+        });
+
     [GeneratedRegex(@"[\\]([^nrt\\])")]
     private static partial Regex RemoveSlashesRegex();
 

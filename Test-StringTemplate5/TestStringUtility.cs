@@ -51,6 +51,15 @@ public class TestStringUtility {
         { "\n\r\n\r\n",        "\r\n"      }
     };
 
+    public static readonly TheoryData<string,string> unescapeData = new() {
+        { "",            ""           },
+        { "\\n",         "\n"         },
+        {@"\nx\ty\rz",  "\nx\ty\rz"  },
+        {@"\n\r\n\r\n", "\n\r\n\r\n" },
+        {@"xyz\t",       "xyz\t"      },
+        { "xyz",          "xyz"        }
+    };
+
     [Theory]
     [MemberData(nameof(unquoteData))]
     public void TestUnquote(string input, string expected, int quoteLength) =>
@@ -65,5 +74,10 @@ public class TestStringUtility {
     [MemberData(nameof(replaceEscapesData))]
     public void TestReplaceEscapes(string input, string expected) =>
         Assert.Equal(expected, input.ReplaceEscapes());
+
+    [Theory]
+    [MemberData(nameof(unescapeData))]
+    public void TestUnescape(string input, string expected) =>
+        Assert.Equal(expected, input.Unescape());
 
 }
