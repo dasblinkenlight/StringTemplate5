@@ -42,7 +42,7 @@ public class TestIndirection : AbstractParserTester {
             t1(x) ::= "<x>"
             main(x="hello",t="t1") ::= <<
             <(t)(...)>
-            >>")
+            >>
             """;
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");

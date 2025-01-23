@@ -92,8 +92,9 @@ public class TestSyntaxErrors : AbstractParserTester {
 
             """;
         ParseGroup(templates);
-        const string expected = "<str> 3:0: missing {STRING, BIGSTRING, BIGSTRING_NO_NL} at '<EOF>'";
-        Assert.Equal([expected], Errors);
+        const string expected1 = "<str> 3:0: missing {STRING, BIGSTRING, BIGSTRING_NO_NL} at '<EOF>'";
+        const string expected2 = "<str> 0:-1: line 1:10 token recognition error at: '\"hi <\\n.> mom\\n'";
+        Assert.Equal([expected1, expected2], Errors);
     }
 
     [Fact]

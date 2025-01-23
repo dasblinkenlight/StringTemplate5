@@ -85,7 +85,7 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.InvalidTemplateName => "invalid template name or path: {0}",
         TemplateErrorType.AnonArgumentMismatch => "anonymous template has {0} arg(s) but mapped across {1} value(s)",
         TemplateErrorType.RequiredParameterAfterOptional => "Optional parameters must appear after all required parameters",
-        TemplateErrorType.InvalidDelimiter => "Invalid template delimiter \"{0}\", must be single-character string",
+        TemplateErrorType.InvalidDelimiter => "Invalid template delimiter {0}, must be single-character string",
         TemplateErrorType.InternalError => "{0}",
         TemplateErrorType.WriteIoError => "error writing output caused by",
         TemplateErrorType.CantLoadGroupFile => "can't Load group file {0}",

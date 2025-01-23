@@ -78,7 +78,7 @@ public class TestRegions : AbstractParserTester {
             """;
         var group1 = ParseGroup(g1);
         const string g2 = """
-            @a.r() ::= <<foo>>>
+            @a.r() ::= <<foo>>
             
             """;
         var group2 = ParseGroup(g2);

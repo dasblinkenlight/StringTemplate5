@@ -31,12 +31,18 @@ internal class TemplateGroupReader {
         var stream = new AntlrInputStream(templateStr) {
             name = sourceName
         };
-        var lexer = new TemplateGroupLexer(stream);
+        var lexerOutput = new StringWriter();
+        var lexer = new TemplateGroupLexer(stream, lexerOutput, lexerOutput);
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateGroupParser(tokens);
         parser.RemoveErrorListeners();
         parser.AddErrorListener(new ParseErrorListener(errorListener));
-        return ReadGroup(prefix, parser, errorListener);
+        var res = ReadGroup(prefix, parser, errorListener);
+        var lines = lexerOutput.ToString().Split(Environment.NewLine);
+        foreach (var line in lines.Where(s => !string.IsNullOrWhiteSpace(s))) {
+            errorListener.CompileTimeError(TemplateErrorType.LexerError, sourceName, null, null, line);
+        }
+        return res;
     }
 
     private static ITemplateGroup ReadGroup(
@@ -85,12 +91,12 @@ internal class TemplateGroupReader {
         // delimiter strings have three characters including quotes, e.g. "<" and ">"
         if (startStr.Length != 3) {
             _errorListener.CompileTimeError(
-                TemplateErrorType.InvalidDelimiter, startStr, delimiters.Start, null, startStr);
+                TemplateErrorType.InvalidDelimiter, _sourceName, delimiters.startDelim, null, startStr);
             return;
         }
         if (stopStr.Length != 3) {
             _errorListener.CompileTimeError(
-                TemplateErrorType.InvalidDelimiter, stopStr, delimiters.Stop, null, stopStr);
+                TemplateErrorType.InvalidDelimiter, _sourceName, delimiters.stopDelim, null, stopStr);
             return;
         }
         _delimiters = new Delimiters(startStr[1], stopStr[1]);
