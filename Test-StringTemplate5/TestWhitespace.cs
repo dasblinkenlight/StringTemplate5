@@ -8,14 +8,16 @@ public class TestWhitespace : AbstractParserTester {
     }
 
     [Fact]
-    public void TestInitialNewlineString() {
-        const string templates = "test() ::= \"\n\"";
+    public void TestUnescapeInString() {
+        const string templates = """
+            test() ::= "\n\t\r\n"
+            """;
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
-        Assert.Equal(Environment.NewLine, result);
+        Assert.Equal($"\n\t{Environment.NewLine}", result);
     }
 
     [Fact]

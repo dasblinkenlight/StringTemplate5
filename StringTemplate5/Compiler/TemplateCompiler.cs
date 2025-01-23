@@ -361,7 +361,7 @@ internal class TemplateCompiler {
     private SingleElementResult VisitSingleElement(TemplateParser.SingleElementContext element) {
         Expression res;
         if (element.TEXT() != null) {
-            res = ExpressionWriteString(element.TEXT().GetText());
+            res = ExpressionWriteString(element.TEXT().GetText().Unescape());
         } else if (element.NEWLINE() != null) {
             res = ExpressionWriteNewline();
         } else if (element.expr() != null) {
