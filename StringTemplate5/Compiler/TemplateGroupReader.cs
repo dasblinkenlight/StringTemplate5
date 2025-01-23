@@ -20,7 +20,7 @@ internal class TemplateGroupReader {
 
     private string[] _imports = [];
 
-    private readonly Dictionary<string,(CompiledTemplate Template, IToken Token)> _templates = new();
+    private readonly Dictionary<string,TemplateDefinition> _templates = new();
 
     private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
 
@@ -49,25 +49,8 @@ internal class TemplateGroupReader {
         return visitor.Result;
     }
 
-    private ITemplateGroup Result {
-        get {
-            // make region templates from templates in the group available for look-up in the group
-            var allTemplates = _templates.Values.ToArray();
-            foreach (var templateWithSource in allTemplates) {
-                foreach (var regionTemplate in templateWithSource.Template.RegionTemplates) {
-                    if (_templates.TryGetValue(regionTemplate.Name, out var existing)) {
-                        var unmangled =  TemplateGroup.UnmangledRegionName(regionTemplate.Name, out var t, out var r) ?
-                            $"{t}.{r}" : templateWithSource.Template.Name;
-                        _errorListener.CompileTimeError(
-                            TemplateErrorType.HiddenEmbeddedRegionDefinition, _sourceName, existing.Token, null, unmangled);
-                        continue;
-                    }
-                    _templates.Add(regionTemplate.Name, (regionTemplate, templateWithSource.Token));
-                }
-            }
-            return new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
-        }
-    }
+    private ITemplateGroup Result =>
+        new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
 
     private TemplateGroupReader(string prefix, string sourceName, ITemplateErrorListener errorListener) {
         _prefix = prefix;
@@ -76,7 +59,6 @@ internal class TemplateGroupReader {
     }
 
     private void VisitGroup(TemplateGroupParser.GroupContext group) {
-        //delimiters? imports? (templateDef | dictDef
         if (group.delimiters() != null) {
             VisitDelimiters(group.delimiters());
         }
@@ -138,33 +120,49 @@ internal class TemplateGroupReader {
             } else {
                 return;
             }
+            FormalParameter[]? args = null;
+            string templateName;
+            string fullyQualifiedTemplateName;
+            RegionType? regionType = null;
             if (templateDef.enclosing == null) {
                 // this is a definition of a template
-                var args = templateDef.formalArgs() != null ? VisitFormalArgs(templateDef.formalArgs()).Arguments : [];
-                var fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
-                var compiledTemplate = TemplateCompiler.Compile(
-                    templateContent,
-                    fullyQualifiedTemplateName,
-                    templateDef.Start.TokenSource.SourceName,
-                    _errorListener,
-                    _delimiters?.StartChar,
-                    _delimiters?.StopChar,
-                    ignoreNewLine,
-                    args);
-                _templates.Add(fullyQualifiedTemplateName, (compiledTemplate, templateDef.name));
+                fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
+                templateName = fullyQualifiedTemplateName;
+                if (templateDef.formalArgs() != null) {
+                    args = VisitFormalArgs(templateDef.formalArgs()).Arguments;
+                }
             } else {
                 // this is a definition of a region
                 var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
-                var templateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
-                var compiledTemplate = TemplateCompiler.Compile(
-                    templateContent,
-                    templateDef.enclosing.Text,
-                    templateDef.Start.TokenSource.SourceName,
-                    _errorListener,
-                    _delimiters?.StartChar,
-                    _delimiters?.StopChar,
-                    ignoreNewLine);
-                _templates.Add(templateName, (compiledTemplate, templateDef.name));
+                fullyQualifiedTemplateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
+                templateName = templateDef.enclosing.Text;
+                regionType = RegionType.Explicit;
+            }
+            var compiledTemplate = TemplateCompiler.Compile(
+                templateContent,
+                templateName,
+                templateDef.Start.TokenSource.SourceName,
+                _errorListener,
+                _delimiters?.StartChar,
+                _delimiters?.StopChar,
+                ignoreNewLine,
+                args);
+            AddTemplate(fullyQualifiedTemplateName, compiledTemplate, templateDef.name, regionType);
+            // make regions from this template available for look-up in the group
+            foreach (var regionTemplate in compiledTemplate.RegionTemplates) {
+                if (_templates.TryGetValue(regionTemplate.Name, out var existing) && existing.RegionType == RegionType.Embedded) {
+                    if (regionTemplate.IsEmpty) {
+                        // implicit definition following an explicit one is ignored
+                        continue;
+                    }
+                    var unmangled =  TemplateGroup.UnmangledRegionName(regionTemplate.Name, out var t, out var r) ?
+                        $"{t}.{r}" : compiledTemplate.Name;
+                    _errorListener.CompileTimeError(
+                        TemplateErrorType.HiddenEmbeddedRegionDefinition, _sourceName, existing.Token, null, unmangled);
+                    continue;
+                }
+                AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
+                    regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
             }
             return;
         }
@@ -219,7 +217,7 @@ internal class TemplateGroupReader {
             var startDelim = _delimiters?.StartChar ?? '<';
             var stopDelim = _delimiters?.StopChar ?? '>';
             var templateAsExpr = $"{startDelim}{templateText}{stopDelim}";
-            return new FormalArgTemplateResult(name, Compile(templateAsExpr, arg.Start.TokenSource.SourceName), templateText);
+            return new FormalArgTemplateResult(name, CompileAnonymous(templateAsExpr, arg.Start.TokenSource.SourceName), templateText);
         }
         return new FormalArgResult(name);
     }
@@ -296,21 +294,91 @@ internal class TemplateGroupReader {
         }
         if (kv.BIGSTRING() != null) {
             return new DictionaryValueResult(
-                Compile(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start.TokenSource.SourceName));
+                CompileAnonymous(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start.TokenSource.SourceName));
         }
         if (kv.BIGSTRING_NO_NL() != null) {
             return new DictionaryValueResult(
-                Compile(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start.TokenSource.SourceName, ignoreNewLine: true));
+                CompileAnonymous(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start.TokenSource.SourceName, ignoreNewLine: true));
         }
         if (kv.ANON_TEMPLATE() != null) {
             return new DictionaryValueResult(
-                Compile(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
+                CompileAnonymous(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
         }
         return new DictionaryEmptyResult();
     }
 
-    private CompiledTemplate Compile(string template, string sourceName, bool ignoreNewLine = false) =>
+    private CompiledTemplate CompileAnonymous(string template, string sourceName, bool ignoreNewLine = false) =>
         TemplateCompiler.CompileAnonymous(template, sourceName, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar, ignoreNewLine);
+
+    /* If this region was previously defined, the following actions should be taken:
+     *
+     *      Previous type   Current type   Result   Applied     Reason
+     *      -------------   ------------   ------   -------     ------
+     *      Implicit   ->   Implicit       Success  Previous    A rule may make multiple implicit references to the same region.
+     *                                                          Keeping either has the same semantics, so the existing one is
+     *                                                          used for slightly less overhead.
+     *      Implicit   ->   Explicit       Success  Current     A region with previous implicit references is now being explicitly
+     *                                                          defined.
+     *      Implicit   ->   Embedded       Success  Current     A region with previous implicit references is now being defined
+     *                                                          with an embedded region.
+     *      Explicit   ->   Implicit       Success  Previous    An explicitly defined region is now being implicitly referenced.
+     *                                                          Make sure to keep the previous explicit definition as the actual
+     *                                                          definition.
+     *      Explicit   ->   Explicit       Error    Previous    Multiple explicit definitions exist for the same region (template
+     *                                                          redefinition error). Give an error and use the previous one.
+     *      Explicit   ->   Embedded       Warning  Previous    An explicit region definition already exists for the current
+     *                                                          embedded region definition. The explicit definition overrides the
+     *                                                          embedded definition and a warning is given since the embedded
+     *                                                          definition is hidden.
+     *      Embedded   ->   Implicit       Success  Previous    A region with an embedded definition is now being implicitly
+     *                                                          referenced. The embedded definition should be used.
+     *      Embedded   ->   Explicit       Warning  Current     A region with an embedded definition is now being explicitly
+     *                                                          defined. The explicit definition overrides the embedded
+     *                                                          definition and a warning is given since the embedded definition
+     *                                                          is hidden.
+     *      Embedded   ->   Embedded       Error    Previous    Multiple embedded definitions of the same region were given in a
+     *                                                          template. Give an error and use the previous one.
+     */
+    private void AddTemplate(string fullName, CompiledTemplate template, IToken token, RegionType? regionType) {
+        var unmangled =  TemplateGroup.UnmangledRegionName(fullName, out var t, out var r) ? $"{t}.{r}" : fullName;
+        var sourceName = token.TokenSource.SourceName;
+        if (_templates.TryGetValue(fullName, out var existing)) {
+            if (!existing.RegionType.HasValue) {
+                _errorListener.CompileTimeError(
+                    TemplateErrorType.TemplateRedefinition, sourceName, token, null, fullName);
+                return;
+            }
+            if (regionType != RegionType.Implicit && regionType == existing.RegionType) {
+                _errorListener.CompileTimeError(
+                    regionType == RegionType.Embedded
+                        ? TemplateErrorType.EmbeddedRegionRedefinition
+                        : TemplateErrorType.RegionRedefinition, sourceName, token, null, unmangled);
+                // keep the previous region definition
+                return;
+            }
+            switch (regionType) {
+                // handle the Explicit/Embedded and Embedded/Explicit warning cases
+                case RegionType.Embedded when existing.RegionType == RegionType.Explicit:
+                case RegionType.Explicit when existing.RegionType == RegionType.Embedded: {
+                    _errorListener.CompileTimeError(TemplateErrorType.HiddenEmbeddedRegionDefinition,
+                        sourceName, token, null, unmangled);
+                    // keep the previous one only if that's the explicit definition
+                    if (regionType == RegionType.Explicit) {
+                        return;
+                    }
+                    break;
+                }
+                // else if the current definition type is implicit, keep the previous one
+                case RegionType.Implicit: {
+                    return;
+                }
+            }
+        } else if (regionType == RegionType.Explicit && _templates.ContainsKey(t!)) {
+            _errorListener.CompileTimeError(TemplateErrorType.NoSuchRegion, sourceName, token, null, t!, r!);
+            return;
+        }
+        _templates[fullName] = new (template, token, regionType);
+    }
 
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;
@@ -322,6 +390,8 @@ internal class TemplateGroupReader {
             _listener.CompileTimeError(TemplateErrorType.SyntaxError, offendingSymbol.TokenSource.SourceName, offendingSymbol, e, msg);
         }
     }
+
+    private record TemplateDefinition(CompiledTemplate Template, IToken Token, RegionType? RegionType = null);
 
     private abstract record ReaderResult;
     private record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;

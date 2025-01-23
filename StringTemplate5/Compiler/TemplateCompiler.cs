@@ -395,7 +395,7 @@ internal class TemplateCompiler {
         // store new anonymous template for this region
         var regionTemplate = new CompiledTemplate(
             mangledName,
-            region.template().GetText(), [], impl, regionType: RegionType.Embedded);
+            region.template().GetText(), [], impl);
         // restore outer state
         _symbolTable = _symbolTable.Parent!;
         _subTemplates.Add(regionTemplate);
@@ -609,7 +609,7 @@ internal class TemplateCompiler {
         if (primary.includeRegion != null) {
             var regionName = primary.includeRegion.Text;
             var mangledName = TemplateGroup.MangledRegionName(_templateName, regionName);
-            // TODO: define implicit blank region
+            _subTemplates.Add(CompiledTemplate.MakeEmpty(mangledName));
             Expression expr = primary.SUPER() != null ?
                 RunTemplateSuperByNameExpression(regionName, EmptyArgs) :
                 RunTemplateByNameExpression(Expression.Constant(mangledName), EmptyArgs);

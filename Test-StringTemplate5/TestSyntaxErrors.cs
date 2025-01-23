@@ -16,7 +16,7 @@ public class TestSyntaxErrors : AbstractParserTester {
     }
 
     [Fact]
-    public void TestIt() {
+    public void TestRedefineExplicitToImplicit() {
         const string templates = """
             main() ::= <<
             <@r>a<@end>

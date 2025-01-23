@@ -321,7 +321,7 @@ public class TestRegions : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
-    [Fact (Skip = "Check for implicitly defined regions is not implemented")]
+    [Fact]
     public void TestUnknownRegionDefError() {
         const string g = """
             a() ::= <<
@@ -333,8 +333,8 @@ public class TestRegions : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        Render(st, ctx);
-        const string expecting = "<str> 4:3: template /a doesn't have a region called q";
+        Render(st, ctx, expectErrors: true);
+        const string expecting = "<str> 4:3: template a doesn't have a region called q";
         Assert.Equal([expecting], Errors);
     }
 
