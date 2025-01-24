@@ -129,7 +129,7 @@ public class TestOptions : AbstractParserTester {
         const string expected1 = "Ter";
         var result = Render(template, ["name"], ctx, expectErrors: true);
         Assert.Equal(expected1, result);
-        Assert.Equal(["bad 0:7: no such option: bad"], Errors);
+        Assert.Equal(["<anonymous> 0:7: no such option: bad"], Errors);
     }
 
 }

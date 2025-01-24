@@ -20,6 +20,8 @@ internal class TemplateGroupReader {
 
     private string[] _imports = [];
 
+    internal bool _hasSyntaxErrors;
+
     private readonly Dictionary<string,TemplateDefinition> _templates = new();
 
     private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
@@ -36,27 +38,17 @@ internal class TemplateGroupReader {
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateGroupParser(tokens);
         parser.RemoveErrorListeners();
-        parser.AddErrorListener(new ParseErrorListener(errorListener));
-        var res = ReadGroup(prefix, parser, errorListener);
-        var lines = lexerOutput.ToString().Split(Environment.NewLine);
-        foreach (var line in lines.Where(s => !string.IsNullOrWhiteSpace(s))) {
-            errorListener.CompileTimeError(TemplateErrorType.LexerError, sourceName, null, null, line);
-        }
-        return res;
-    }
-
-    private static ITemplateGroup ReadGroup(
-        string prefix,
-        TemplateGroupParser parser,
-        ITemplateErrorListener errorListener
-    ) {
         var visitor = new TemplateGroupReader(prefix, parser.SourceName, errorListener);
-        visitor.VisitGroup(parser.group());
-        return visitor.Result;
+        parser.AddErrorListener(new ParseErrorListener(errorListener, visitor));
+        var res = visitor.VisitGroup(parser.group());
+        var lexerErrors = lexerOutput.ToString().Split(Environment.NewLine);
+        var hasLexicalErrors = false;
+        foreach (var line in lexerErrors.Where(s => !string.IsNullOrWhiteSpace(s))) {
+            errorListener.CompileTimeError(TemplateErrorType.LexerError, sourceName, null, null, line);
+            hasLexicalErrors = true;
+        }
+        return !visitor._hasSyntaxErrors && !hasLexicalErrors ? res : TemplateGroup.InvariantGroup;
     }
-
-    private ITemplateGroup Result =>
-        new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
 
     private TemplateGroupReader(string prefix, string sourceName, ITemplateErrorListener errorListener) {
         _prefix = prefix;
@@ -64,7 +56,7 @@ internal class TemplateGroupReader {
         _errorListener = errorListener;
     }
 
-    private void VisitGroup(TemplateGroupParser.GroupContext group) {
+    private ITemplateGroup VisitGroup(TemplateGroupParser.GroupContext group) {
         if (group.delimiters() != null) {
             VisitDelimiters(group.delimiters());
         }
@@ -81,6 +73,7 @@ internal class TemplateGroupReader {
                 VisitTemplateDef(template);
             }
         }
+        return new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
     }
 
     private void VisitDelimiters(TemplateGroupParser.DelimitersContext delimiters) {
@@ -143,6 +136,10 @@ internal class TemplateGroupReader {
                 fullyQualifiedTemplateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
                 templateName = templateDef.enclosing.Text;
                 regionType = RegionType.Explicit;
+            }
+            if (_hasSyntaxErrors) {
+                // do not continue to parsing the inner template
+                return;
             }
             var compiledTemplate = TemplateCompiler.Compile(
                 templateContent,
@@ -388,12 +385,15 @@ internal class TemplateGroupReader {
 
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;
-        public ParseErrorListener(ITemplateErrorListener listener) {
+        private readonly TemplateGroupReader _groupReaderVisitor;
+        public ParseErrorListener(ITemplateErrorListener listener, TemplateGroupReader groupReaderVisitor) {
             _listener = listener;
+            _groupReaderVisitor = groupReaderVisitor;
         }
         public override void SyntaxError(TextWriter output, IRecognizer recognizer, IToken offendingSymbol, int line, int charPositionInLine,
             string msg, RecognitionException? e) {
             _listener.CompileTimeError(TemplateErrorType.SyntaxError, offendingSymbol.TokenSource.SourceName, offendingSymbol, e, msg);
+            _groupReaderVisitor._hasSyntaxErrors = true;
         }
     }
 

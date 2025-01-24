@@ -40,6 +40,7 @@ public enum TemplateErrorType {
     AnonArgumentMismatch,
     RequiredParameterAfterOptional,
     InvalidDelimiter,
+    DuplicateParameterName,
     // Internal errors
     InternalError,
     WriteIoError,
@@ -86,6 +87,7 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.AnonArgumentMismatch => "anonymous template has {0} arg(s) but mapped across {1} value(s)",
         TemplateErrorType.RequiredParameterAfterOptional => "Optional parameters must appear after all required parameters",
         TemplateErrorType.InvalidDelimiter => "Invalid template delimiter {0}, must be single-character string",
+        TemplateErrorType.DuplicateParameterName => "Template already has a parameter called {0}",
         TemplateErrorType.InternalError => "{0}",
         TemplateErrorType.WriteIoError => "error writing output caused by",
         TemplateErrorType.CantLoadGroupFile => "can't Load group file {0}",

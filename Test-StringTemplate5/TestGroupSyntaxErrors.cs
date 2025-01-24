@@ -118,15 +118,15 @@ public class TestGroupSyntaxErrors : AbstractParserTester {
         Assert.Equal([expected], Errors);
     }
 
-    [Fact(Skip = "Fix this")]
+    [Fact]
     public void TestArg2() {
         const string templates = "foo(a,,) ::= << >>";
         var group = ParseGroup(templates);
         Assert.NotNull(group);
-        const string expected =
-            "[<str> 1:6: missing ID at ',', " +
-            "<str> 1:7: missing ID at ')']";
-        Assert.Equal([expected], Errors);
+        List<string> expected = [
+            "<str> 1:6: missing ID at ','",
+            "<str> 1:7: missing ID at ')'"];
+        Assert.Equal(expected, Errors);
     }
 
     [Fact]
@@ -135,6 +135,16 @@ public class TestGroupSyntaxErrors : AbstractParserTester {
         var group = ParseGroup(templates);
         Assert.NotNull(group);
         const string expected = "<str> 1:6: extraneous input 'b' expecting ')'";
+        Assert.Equal([expected], Errors);
+    }
+
+    [Fact]
+    public void TestArg4() {
+        const string templates = "foo(a,a) ::= << >>";
+        var group = ParseGroup(templates);
+        Assert.NotNull(group);
+        const string expected =
+            "foo 0:-1: Template already has a parameter called a";
         Assert.Equal([expected], Errors);
     }
 

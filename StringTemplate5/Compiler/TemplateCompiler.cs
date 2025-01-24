@@ -86,7 +86,10 @@ internal class TemplateCompiler {
             return;
         }
         foreach (var parameter in parameters) {
-            _symbolTable.AddSymbol(parameter);
+            if (!_symbolTable.AddSymbolForFormalParameter(parameter)) {
+                _errorListener.CompileTimeError(TemplateErrorType.DuplicateParameterName,
+                    templateName, null, null, parameter.Name);
+            }
         }
     }
 
@@ -470,7 +473,8 @@ internal class TemplateCompiler {
         var optName = optCtx.ID().GetText();
         var optLookup = _supportedOptions.TryGetValue(optName, out var opt);
         if (!optLookup) {
-            _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption, optName, optCtx.ID().Symbol, null, optName);
+            _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption,
+                optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
             return DefaultResult;
         }
         var oldIndirect = _isIndirect;
@@ -739,9 +743,9 @@ internal class TemplateCompiler {
             _entries.Add(name, new FormalParameter(name, nextIndex, isImplicit));
         }
 
-        public void AddSymbol(FormalParameter parameter) {
+        public bool AddSymbolForFormalParameter(FormalParameter parameter) {
             Debug.Assert(parameter.Index == _entries.Count);
-            _entries.Add(parameter.Name, parameter);
+            return _entries.TryAdd(parameter.Name, parameter);
         }
 
         public bool TryGetSymbol(string name, out int index) {
