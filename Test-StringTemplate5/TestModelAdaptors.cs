@@ -110,4 +110,25 @@ public class TestModelAdaptors : AbstractParserTester {
         Assert.Equal(expected2, result);
     }
 
+    [Fact]
+    public void TestAccessViaIndexer() {
+        var dict = new TestDict();
+        const string templates = """
+            foo(x) ::= "<x.hello>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithAttributes(("x", dict));
+        var st = group.FindTemplate("foo");
+        Assert.NotNull(st);
+        const string expected = "world";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    private sealed class TestDict {
+        // ReSharper disable once UnusedMember.Local
+        // ReSharper disable once UnusedParameter.Local
+        public string this[string _] => "world";
+    }
+
 }

@@ -807,4 +807,19 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal([], Errors);
     }
 
+    [Fact]
+    public void TestStackOverflow() {
+        const string templates = """
+            foo() ::= "<bar()>"
+            bar() ::= "<foo()>"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("foo");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var exception = Assert.Throws<InvalidOperationException>(() => Render(st, ctx));
+        var expectedMessage = $"Template stack overflow: foo {string.Join(" ", Enumerable.Repeat("bar foo", 100))}";
+        Assert.Equal(expectedMessage, exception.Message);
+    }
+
 }

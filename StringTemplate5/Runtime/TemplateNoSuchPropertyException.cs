@@ -10,9 +10,4 @@ public class TemplateNoSuchPropertyException : Exception {
         PropertyName = propertyName;
     }
 
-    public TemplateNoSuchPropertyException(object? obj, string propertyName, Exception innerException)
-    : base(null, innerException) {
-        PropertyName = propertyName;
-    }
-
 }

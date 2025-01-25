@@ -63,17 +63,19 @@ internal class TemplateGroupReader {
         if (group.imports() != null) {
             VisitImports(group.imports());
         }
-        if (group.dictDef() != null) {
-            foreach (var dict in group.dictDef()) {
-                VisitDictDef(dict);
-            }
-        }
-        if (group.templateDef() != null) {
-            foreach (var template in group.templateDef()) {
-                VisitTemplateDef(template);
-            }
+        foreach (var def in group.definition()) {
+            VisitDefinition(def);
         }
         return new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
+    }
+
+    private void VisitDefinition(TemplateGroupParser.DefinitionContext def) {
+        if (def.dictDef() != null) {
+            VisitDictDef(def.dictDef());
+        }
+        if (def.templateDef() != null) {
+            VisitTemplateDef(def.templateDef());
+        }
     }
 
     private void VisitDelimiters(TemplateGroupParser.DelimitersContext delimiters) {
@@ -107,6 +109,15 @@ internal class TemplateGroupReader {
         }
         if (templateDef.name != null) {
             var name = templateDef.name.Text;
+            if (_templates.ContainsKey(name)) {
+                _errorListener.CompileTimeError(TemplateErrorType.TemplateRedefinition, _sourceName, templateDef.Start, null, name);
+                return;
+            }
+            if (_dictionaries.ContainsKey(name)) {
+                _errorListener.CompileTimeError(
+                    TemplateErrorType.MapRedefinitionAsTemplate, _sourceName, templateDef.Start, null, name);
+                return;
+            }
             string templateContent;
             var ignoreNewLine = false;
             if (templateDef.STRING() != null) {
@@ -191,7 +202,7 @@ internal class TemplateGroupReader {
                 default:
                     if (hasOptionalParameter) {
                         _errorListener.CompileTimeError(
-                            TemplateErrorType.RequiredParameterAfterOptional, fa.Name, args.Start, null);
+                            TemplateErrorType.RequiredParameterAfterOptional, _sourceName, args.Start, null);
                     }
                     res.Add(new FormalParameter(fa.Name, index));
                     break;
@@ -229,12 +240,12 @@ internal class TemplateGroupReader {
         var dictName = dict.ID().GetText();
         if (_dictionaries.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
-                TemplateErrorType.MapRedefinition, dictName, dict.Start, null, dictName);
+                TemplateErrorType.MapRedefinition, _sourceName, dict.Start, null, dictName);
             return;
         }
         if (_templates.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
-                TemplateErrorType.TemplateRedefinitionAsMap, dictName, dict.Start, null, dictName);
+                TemplateErrorType.TemplateRedefinitionAsMap, _sourceName, dict.Start, null, dictName);
             return;
         }
         if (dict.dictPairs() == null) {
@@ -314,8 +325,7 @@ internal class TemplateGroupReader {
             return new DictionaryValueResult(
                 CompileAnonymous(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
         }
-        _errorListener.CompileTimeError(TemplateErrorType.MissingValueForKey, kv.Start.TokenSource.SourceName,
-            kv.Start, kv.exception, keyName);
+        _errorListener.CompileTimeError(TemplateErrorType.MissingValueForKey, _sourceName, kv.Start, kv.exception, keyName);
         return DictionaryEmptyRes;
     }
 
@@ -353,18 +363,16 @@ internal class TemplateGroupReader {
      */
     private void AddTemplate(string fullName, CompiledTemplate template, IToken token, RegionType? regionType) {
         var unmangled =  TemplateGroup.UnmangledRegionName(fullName, out var t, out var r) ? $"{t}.{r}" : fullName;
-        var sourceName = token.TokenSource.SourceName;
         if (_templates.TryGetValue(fullName, out var existing)) {
             if (!existing.RegionType.HasValue) {
-                _errorListener.CompileTimeError(
-                    TemplateErrorType.TemplateRedefinition, sourceName, token, null, fullName);
+                _errorListener.CompileTimeError(TemplateErrorType.TemplateRedefinition, _sourceName, token, null, fullName);
                 return;
             }
             if (regionType != RegionType.Implicit && regionType == existing.RegionType) {
                 _errorListener.CompileTimeError(
                     regionType == RegionType.Embedded
                         ? TemplateErrorType.EmbeddedRegionRedefinition
-                        : TemplateErrorType.RegionRedefinition, sourceName, token, null, unmangled);
+                        : TemplateErrorType.RegionRedefinition, _sourceName, token, null, unmangled);
                 // keep the previous region definition
                 return;
             }
@@ -373,7 +381,7 @@ internal class TemplateGroupReader {
                 case RegionType.Embedded when existing.RegionType == RegionType.Explicit:
                 case RegionType.Explicit when existing.RegionType == RegionType.Embedded: {
                     _errorListener.CompileTimeError(TemplateErrorType.HiddenEmbeddedRegionDefinition,
-                        sourceName, token, null, unmangled);
+                        _sourceName, token, null, unmangled);
                     // keep the previous one only if that's the explicit definition
                     if (regionType == RegionType.Explicit) {
                         return;
@@ -386,7 +394,7 @@ internal class TemplateGroupReader {
                 }
             }
         } else if (regionType == RegionType.Explicit && _templates.ContainsKey(t!)) {
-            _errorListener.CompileTimeError(TemplateErrorType.NoSuchRegion, sourceName, token, null, t!, r!);
+            _errorListener.CompileTimeError(TemplateErrorType.NoSuchRegion, _sourceName, token, null, t!, r!);
             return;
         }
         _templates[fullName] = new (template, token, regionType);

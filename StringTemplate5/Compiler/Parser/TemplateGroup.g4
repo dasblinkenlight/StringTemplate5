@@ -7,7 +7,12 @@ using StringTemplate5.Compiler;
 // Parser rules
 
 group
-    :   delimiters? imports? (templateDef | dictDef)* EOF
+    :   delimiters? imports? definition* EOF
+    ;
+
+definition
+    :   templateDef
+    |   dictDef
     ;
 
 delimiters

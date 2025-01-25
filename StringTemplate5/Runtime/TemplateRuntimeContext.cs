@@ -692,7 +692,7 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     /// <summary>
-    /// Builds an accessor for an indexer property that returns a takes a string argument.
+    /// Builds an accessor for an indexer property that takes a string argument.
     /// </summary>
     private static Func<object,object> BuildAccessor(MethodInfo method, string argument) {
         var obj = Expression.Parameter(typeof(object), "obj");
@@ -702,7 +702,6 @@ public sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 Expression.Call(instance, method, Expression.Constant(argument)),
                 typeof(object)),
             obj);
-
         return expr.Compile();
     }
 

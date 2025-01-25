@@ -154,7 +154,7 @@ public class TestGroupSyntaxErrors : AbstractParserTester {
         var group = ParseGroup(templates);
         Assert.NotNull(group);
         const string expected =
-            "b 1:4: Optional parameters must appear after all required parameters";
+            "<str> 1:4: Optional parameters must appear after all required parameters";
         Assert.Equal([expected], Errors);
     }
 
@@ -208,6 +208,54 @@ public class TestGroupSyntaxErrors : AbstractParserTester {
         const string expected1 = "<str> 1:9: missing {STRING, BIGSTRING, BIGSTRING_NO_NL} at '<EOF>'";
         const string expected2 = "<str> 0:-1: line 1:8 token recognition error at: '\"'";
         Assert.Equal([expected1, expected2], Errors);
+    }
+
+    [Fact]
+    public void TestRedefineTemplateAsMap() {
+        const string templates = """
+            f() ::= ""
+            f ::= []
+            """;
+        var group = ParseGroup(templates);
+        Assert.NotNull(group);
+        const string expected = "<str> 2:0: redefinition of template f as a map";
+        Assert.Equal([expected], Errors);
+    }
+
+    [Fact]
+    public void TestRedefineMapAsTemplate() {
+        const string templates = """
+            f ::= []
+            f() ::= ""
+            """;
+        var group = ParseGroup(templates);
+        Assert.NotNull(group);
+        const string expected = "<str> 2:0: redefinition of map f as a template";
+        Assert.Equal([expected], Errors);
+    }
+
+    [Fact]
+    public void TestRedefineMap() {
+        const string templates = """
+            f ::= []
+            f ::= []
+            """;
+        var group = ParseGroup(templates);
+        Assert.NotNull(group);
+        const string expected = "<str> 2:0: redefinition of dictionary f";
+        Assert.Equal([expected], Errors);
+    }
+
+    [Fact]
+    public void TestRedefineTemplate() {
+        const string templates = """
+            f() ::= ""
+            f() ::= ""
+            """;
+        var group = ParseGroup(templates);
+        Assert.NotNull(group);
+        const string expected = "<str> 2:0: redefinition of template f";
+        Assert.Equal([expected], Errors);
     }
 
 }
