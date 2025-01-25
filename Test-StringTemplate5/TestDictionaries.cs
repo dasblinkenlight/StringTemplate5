@@ -143,7 +143,7 @@ public class TestDictionaries : AbstractParserTester {
     [Fact]
     public void TestDictEmptyValueAndAngleBracketStrings() {
         const string templates = """
-            typeInit ::= ["int":"0", "float":, "double":<<0.0L>>]
+            typeInit ::= ["int":"0", "float":null, "double":<<0.0L>>]
             var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
             """;
         var group = ParseGroup(templates);

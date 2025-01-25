@@ -169,12 +169,14 @@ public class TestGroupSyntaxErrors : AbstractParserTester {
         Assert.Equal([expected], Errors);
     }
 
-    [Fact (Skip = "Fix this")]
+    [Fact]
     public void TestMap2() {
-        const string templates = "d ::= [\"k\":]\n";
+        const string templates = """
+            d ::= ["k":]
+            """;
         var group = ParseGroup(templates);
         Assert.NotNull(group);
-        const string expected = "<str> 1:11: missing value for key at ']'";
+        const string expected = "<str> 1:11: missing value for key 'k'";
         Assert.Equal([expected], Errors);
     }
 

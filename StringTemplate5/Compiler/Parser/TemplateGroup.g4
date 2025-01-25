@@ -71,8 +71,8 @@ keyValue
     |   TRUE
     |   FALSE
     |   LBRACK RBRACK
-    |   KEY
-    |   // empty values are allowed
+    |   { TokenStream.LT(1).Text is "key" or "null" }? ID
+    |   // empty value is recognized, but reported as an error
     ;
 
 // Lexer rules
@@ -83,7 +83,6 @@ FALSE       : 'false' ;
 IMPORT      : 'import' ;
 DELIMITERS  : 'delimiters' ;
 DEFAULT     : 'default';
-KEY         : 'key';
 
 // symbols
 AT          : '@' ;

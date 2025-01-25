@@ -276,15 +276,22 @@ internal class TemplateGroupReader {
         new (pairs.keyValuePair().Select(VisitKeyValuePair).ToArray(),
             pairs.defaultKvp != null ? VisitDefaultValuePair(pairs.defaultKvp) : null);
 
-    private KeyValueResult VisitKeyValuePair(TemplateGroupParser.KeyValuePairContext kvp) =>
-        new (kvp.STRING().GetText().Unquote(), VisitKeyValue(kvp.keyValue()));
+    private KeyValueResult VisitKeyValuePair(TemplateGroupParser.KeyValuePairContext kvp) {
+        var key = kvp.STRING().GetText().Unquote();
+        return new KeyValueResult(key, VisitKeyValue(kvp.keyValue(), key));
+    }
 
     private DictionaryDefaultResult VisitDefaultValuePair(TemplateGroupParser.DefaultValuePairContext dkv) =>
-        new (VisitKeyValue(dkv.keyValue()));
+        new (VisitKeyValue(dkv.keyValue(), "default"));
 
-    private DictionaryResult VisitKeyValue(TemplateGroupParser.KeyValueContext kv) {
-        if (kv.KEY() != null) {
-            return new DictionaryKeyResult();
+    private DictionaryResult VisitKeyValue(TemplateGroupParser.KeyValueContext kv, string keyName) {
+        if (kv.ID() != null) {
+            Debug.Assert(kv.ID().GetText() is "key" or "null");
+            return kv.ID().GetText() switch {
+                "key" => DictionaryKeyRes,
+                "null" => DictionaryNullValueRes,
+                _ => throw new InvalidOperationException()
+            };
         }
         if (kv.STRING() != null) {
             return new DictionaryValueResult(kv.STRING().GetText().Unquote().ReplaceEscapes());
@@ -307,7 +314,9 @@ internal class TemplateGroupReader {
             return new DictionaryValueResult(
                 CompileAnonymous(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
         }
-        return new DictionaryEmptyResult();
+        _errorListener.CompileTimeError(TemplateErrorType.MissingValueForKey, kv.Start.TokenSource.SourceName,
+            kv.Start, kv.exception, keyName);
+        return DictionaryEmptyRes;
     }
 
     private CompiledTemplate CompileAnonymous(string template, string sourceName, bool ignoreNewLine = false) =>
@@ -410,6 +419,11 @@ internal class TemplateGroupReader {
     private abstract record DictionaryResult : ReaderResult;
     private record DictionaryKeyResult : DictionaryResult;
     private record DictionaryEmptyResult : DictionaryResult;
-    private record DictionaryValueResult(object Value) : DictionaryResult;
+    private record DictionaryValueResult(object? Value) : DictionaryResult;
+    private record DictionaryNullValueResult() : DictionaryValueResult(Value:null);
     private record Delimiters(char StartChar, char StopChar);
+
+    private static readonly DictionaryEmptyResult DictionaryEmptyRes = new ();
+    private static readonly DictionaryKeyResult DictionaryKeyRes = new ();
+    private static readonly DictionaryNullValueResult DictionaryNullValueRes = new ();
 }

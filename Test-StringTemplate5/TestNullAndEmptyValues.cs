@@ -323,7 +323,7 @@ public class TestNullAndEmptyValues : AbstractParserTester {
     [Fact]
     public void TestSeparatorEmittedForEmptyIteratorValueList() {
         const string templates = """
-            filter ::= ["b":, default: key]
+            filter ::= ["b":null, default: key]
             t() ::= <%<["a", "b", "c", "b"]:{it | <filter.(it)>}; separator=",">%>
             """;
         var group = ParseGroup(templates);
