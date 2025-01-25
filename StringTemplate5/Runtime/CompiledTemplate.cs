@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using StringTemplate5.Runtime;
 
-namespace StringTemplate5.Compiler;
+namespace StringTemplate5.Runtime;
 
 // Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
@@ -46,7 +45,7 @@ internal class CompiledTemplate : ITemplate {
         IEnumerable<CompiledTemplate>? subTemplates = null
     ) {
         Name = name;
-        Description = description.RemoveUnnecessarySlashes();
+        Description = description;
         _parameters = parameters;
         _argLookup = new SortedList<string,int>(parameters.ToDictionary(a => a.Name, a => a.Index));
         _subTemplates = subTemplates?.ToList() ?? [];

@@ -73,7 +73,7 @@ internal class TemplateCompiler {
         var parametersInOrder = visitor._symbolTable.ToFormalParameters();
         return new CompiledTemplate(
             name,
-            fullText,
+            fullText.RemoveUnnecessarySlashes(),
             parametersInOrder,
             impl,
             visitor._subTemplates);

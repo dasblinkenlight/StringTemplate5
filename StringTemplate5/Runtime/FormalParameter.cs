@@ -1,4 +1,4 @@
-namespace StringTemplate5.Compiler;
+namespace StringTemplate5.Runtime;
 
 internal class FormalParameter : IFormalParameter {
 

@@ -4,9 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using StringTemplate5.Runtime;
 
-namespace StringTemplate5.Compiler;
+namespace StringTemplate5.Runtime;
 
 internal partial class TemplateGroup : ITemplateGroup {
 

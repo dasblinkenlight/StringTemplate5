@@ -4,7 +4,7 @@ namespace StringTemplate5.Runtime;
 
 public sealed class TemplateArguments {
 
-    public static TemplateArguments Empty = new ([]);
+    public static readonly TemplateArguments Empty = new ([]);
 
     public object?[] Arguments { get; }
 

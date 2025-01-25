@@ -1,5 +1,5 @@
 using StringTemplate5;
-using StringTemplate5.Compiler;
+using StringTemplate5.Runtime;
 using Xunit.Abstractions;
 
 namespace Test_StringTemplate5;
