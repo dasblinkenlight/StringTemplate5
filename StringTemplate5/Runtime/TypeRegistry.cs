@@ -72,35 +72,39 @@ public class TypeRegistry<T> : IDictionary<Type,T?> {
                 return _backingStore.TryGetValue(candidates[0]!, out value);
             default: {
                 for (var i = 0 ; i != candidates.Count - 1 ; i++) {
-                    var candidate = candidates[i];
-                    if (candidate == null) {
+                    var candidateI = candidates[i];
+                    if (candidateI == null) {
                         continue;
                     }
                     for (var j = i + 1; j < candidates.Count; j++) {
-                        if (candidate.IsAssignableFrom(candidates[j])) {
+                        var candidateJ = candidates[j];
+                        if (candidateJ == null) {
+                            continue;
+                        }
+                        if (candidateI.IsAssignableFrom(candidateJ)) {
                             candidates[i] = null;
                             break;
                         }
-                        if (candidate.IsAssignableFrom(candidates[i])) {
+                        if (candidateJ.IsAssignableFrom(candidates[i])) {
                             candidates[j] = null;
                         }
                     }
                 }
                 candidates.RemoveAll(i => i == null);
-                if (candidates.Count != 1) {
-                    var builder = new StringBuilder();
-                    builder.Append(
-                        $"The type '{key.FullName}' does not match a single item in the registry. " +
-                        $"The {candidates.Count} ambiguous matches are:");
-                    foreach (var candidate in candidates) {
-                        builder.AppendLine();
-                        builder.Append($"    {candidate?.FullName ?? "<null>"}");
-                    }
-                    throw new AmbiguousMatchException(builder.ToString());
+                if (candidates.Count == 1) {
+                    var theCandidate = candidates[0]!;
+                    _cache[key] = theCandidate;
+                    return _backingStore.TryGetValue(theCandidate, out value);
                 }
-                var theCandidate = candidates[0]!;
-                _cache[key] = theCandidate;
-                return _backingStore.TryGetValue(theCandidate, out value);
+                var builder = new StringBuilder();
+                builder.Append(
+                    $"The type '{key.FullName}' does not match a single item in the registry. " +
+                    $"The {candidates.Count} ambiguous matches are:");
+                foreach (var candidate in candidates) {
+                    builder.AppendLine();
+                    builder.Append($"    {candidate?.FullName ?? "<null>"}");
+                }
+                throw new AmbiguousMatchException(builder.ToString());
             }
         }
     }
