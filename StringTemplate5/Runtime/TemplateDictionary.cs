@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace StringTemplate5.Runtime;
 
-public class TemplateDictionary {
+internal class TemplateDictionary {
 
     private const string DictionaryKeys = "keys";
 

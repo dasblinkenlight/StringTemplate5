@@ -42,7 +42,7 @@ public class AbstractParserTester {
     protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
         TemplateGroupReader.ReadGroup(string.Empty, content, errorListener ?? _errorListener);
 
-    protected string Render(
+    internal string Render(
         string template,
         string[] paramNames,
         TemplateRuntimeContext context,
@@ -55,7 +55,7 @@ public class AbstractParserTester {
         context,
         expectErrors);
 
-    protected string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
+    internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
         var compiledTemplate = template as CompiledTemplate;
         Assert.NotNull(compiledTemplate);
         var res = context.RunTopLevelTemplate(compiledTemplate);

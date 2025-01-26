@@ -2,7 +2,7 @@ using System;
 
 namespace StringTemplate5.Runtime;
 
-public sealed class TemplateArguments {
+internal sealed class TemplateArguments {
 
     public static readonly TemplateArguments Empty = new ([]);
 

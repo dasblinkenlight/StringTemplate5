@@ -7,7 +7,7 @@ using System.Text;
 
 namespace StringTemplate5.Runtime;
 
-public class TypeRegistry<T> : IDictionary<Type,T?> {
+internal class TypeRegistry<T> : IDictionary<Type,T?> {
 
     private readonly Dictionary<Type,T?> _backingStore = new ();
     private readonly Dictionary<Type,Type?> _cache = new ();

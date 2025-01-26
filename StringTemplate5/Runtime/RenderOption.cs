@@ -2,7 +2,7 @@ using System;
 
 namespace StringTemplate5.Runtime;
 
-public enum RenderOption {
+internal enum RenderOption {
     Anchor,
     Format,
     Null,

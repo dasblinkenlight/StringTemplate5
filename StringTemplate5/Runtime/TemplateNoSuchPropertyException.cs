@@ -2,7 +2,7 @@ using System;
 
 namespace StringTemplate5.Runtime;
 
-public class TemplateNoSuchPropertyException : Exception {
+internal class TemplateNoSuchPropertyException : Exception {
 
     public string PropertyName { get; }
 

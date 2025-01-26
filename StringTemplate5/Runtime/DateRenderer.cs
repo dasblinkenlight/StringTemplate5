@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace StringTemplate5.Runtime;
 
-public class DateRenderer : IAttributeRenderer {
+internal class DateRenderer : IAttributeRenderer {
 
     private static readonly IDictionary<string,string> _formatToInt =
         new Dictionary<string,string> {

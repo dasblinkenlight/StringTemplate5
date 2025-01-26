@@ -5,7 +5,7 @@ using System.Web;
 
 namespace StringTemplate5.Runtime;
 
-public class StringRenderer : IAttributeRenderer {
+internal class StringRenderer : IAttributeRenderer {
 
     // trim(s) and strlen(s) built-in funcs; these are Format options
     public string Render(object obj, string? formatString, CultureInfo culture) {

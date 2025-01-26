@@ -5,7 +5,7 @@ using System.Text;
 
 namespace StringTemplate5.Runtime;
 
-public class AutoIndentWritingController : ITemplateWritingController {
+internal class AutoIndentWritingController : ITemplateWritingController {
 
     private readonly StringBuilder _currentIndent = new ();
     /// <summary>

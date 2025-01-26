@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace StringTemplate5.Runtime;
 
-public class NumberRenderer : IAttributeRenderer {
+internal class NumberRenderer : IAttributeRenderer {
 
     public string Render(object obj, string? formatString, CultureInfo culture) {
         // o will be instanceof Number
