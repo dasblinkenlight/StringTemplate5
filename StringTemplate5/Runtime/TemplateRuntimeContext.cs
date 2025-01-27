@@ -562,22 +562,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     private static bool IsIndexer(PropertyInfo propertyInfo) {
-        if (propertyInfo == null) {
-            throw new ArgumentNullException(nameof(propertyInfo));
-        }
+        ArgumentNullException.ThrowIfNull(propertyInfo);
         var indexParameters = propertyInfo.GetIndexParameters();
         return indexParameters.Length > 0 && indexParameters[0].ParameterType == typeof(string);
-    }
-
-    private static Func<object,object> BuildAccessor(MethodInfo method) {
-        var obj = Expression.Parameter(typeof(object), "obj");
-        var instance = !method.IsStatic ? Expression.Convert(obj, method.DeclaringType!) : null;
-        var expr = Expression.Lambda<Func<object,object>>(
-            Expression.Convert(
-                Expression.Call(instance, method),
-                typeof(object)),
-            obj);
-        return expr.Compile();
     }
 
     private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args, bool allowMissingVars = false) {
@@ -691,15 +678,12 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return locals;
     }
 
-    /// <summary>
-    /// Builds an accessor for an indexer property that takes a string argument.
-    /// </summary>
-    private static Func<object,object> BuildAccessor(MethodInfo method, string argument) {
+    private static Func<object,object> BuildAccessor(MethodInfo method, string? argument = null) {
         var obj = Expression.Parameter(typeof(object), "obj");
         var instance = !method.IsStatic ? Expression.Convert(obj, method.DeclaringType!) : null;
         var expr = Expression.Lambda<Func<object,object>>(
             Expression.Convert(
-                Expression.Call(instance, method, Expression.Constant(argument)),
+                Expression.Call(instance, method, argument != null ? [Expression.Constant(argument)] : []),
                 typeof(object)),
             obj);
         return expr.Compile();
@@ -713,7 +697,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 Expression.Field(instance, field),
                 typeof(object)),
             obj);
-
         return expr.Compile();
     }
 
