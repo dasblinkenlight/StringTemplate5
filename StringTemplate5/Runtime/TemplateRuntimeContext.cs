@@ -18,7 +18,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private readonly ITemplateErrorListener _errorListener;
 
-    private TypeRegistry<IAttributeRenderer>? _renderers;
+    private TypeRegistry<AttributeRendererDelegate>? _renderers;
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
@@ -249,10 +249,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         if (options != null) {
             formatString = options[(int)RenderOption.Format];
         }
-        var r = GetAttributeRenderer(obj.GetType());
+        var renderer = GetAttributeRenderer(obj.GetType());
         string? val;
-        if (r != null) {
-            val = r.Render(obj, formatString, _culture);
+        if (renderer != null) {
+            val = renderer(obj, formatString, _culture);
         } else {
             if (obj is bool b) {
                 val = b ? "true" : "false";
@@ -265,12 +265,12 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             controller.Write(writer, val ?? "");
     }
 
-    public void RegisterRenderer(Type attributeType, IAttributeRenderer renderer) {
-        _renderers ??= new TypeRegistry<IAttributeRenderer>();
+    public void RegisterRenderer(Type attributeType, AttributeRendererDelegate renderer) {
+        _renderers ??= new TypeRegistry<AttributeRendererDelegate>();
         _renderers[attributeType] = renderer;
     }
 
-    private IAttributeRenderer? GetAttributeRenderer(Type attributeType) {
+    private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) {
         if (_renderers == null) {
             return null;
         }

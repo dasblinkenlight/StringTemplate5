@@ -1,5 +1,5 @@
 namespace StringTemplate5;
 
-public class ITemplateRuntimeContext {
+public interface ITemplateRuntimeContext {
 
 }

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace StringTemplate5;
 
 public interface ITemplate {
