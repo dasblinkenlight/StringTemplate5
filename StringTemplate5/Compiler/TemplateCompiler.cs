@@ -134,7 +134,7 @@ internal class TemplateCompiler {
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetFrameAttribute),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo writeObjectMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectCtx),
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectWithOptions),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo getObjectPropertyMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetObjectProperty),
@@ -145,11 +145,11 @@ internal class TemplateCompiler {
     private static readonly MethodInfo getTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static readonly MethodInfo runTemplateByNameMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplateByName),
+    private static readonly MethodInfo getImportedTemplateMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetImportedTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static readonly MethodInfo runImportedTemplateByNameMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunImportedTemplateByName),
+    private static readonly MethodInfo runTemplateMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo addToListMethodInfo =
         typeof(Builtin).GetMethod(nameof(Builtin.AddToList),
@@ -278,19 +278,24 @@ internal class TemplateCompiler {
     private MethodCallExpression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
         Expression.Call(
             contextParam,
-            runTemplateByNameMethodInfo,
-            nameExpr,
+            runTemplateMethodInfo,
+            Expression.Call(contextParam, getTemplateMethodInfo, nameExpr),
             ConstructTemplateArgs(argsResult),
-            BoolExpression(!_isIndirect),
+            BoolExpression(!_isIndirect), // preserveIndentation
+            falseExpression, // allowMissingVars
             iterationCountParam);
 
     private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult) =>
         Expression.Call(
             contextParam,
-            runImportedTemplateByNameMethodInfo,
-            Expression.Constant(TemplateGroup.MangledRegionName(_templateName, name)),
+            runTemplateMethodInfo,
+            Expression.Call(
+                contextParam,
+                getImportedTemplateMethodInfo,
+                Expression.Constant(TemplateGroup.MangledRegionName(_templateName, name))),
             ConstructTemplateArgs(argsResult),
-            falseExpression,
+            falseExpression, // preserveIndentation
+            falseExpression, // allowMissingVars
             iterationCountParam);
 
     private TemplateGenResult VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) =>
@@ -496,8 +501,7 @@ internal class TemplateCompiler {
             return memberExpr;
         }
         var mapRef = VisitMapTemplateRef(mapExpr.mapTemplateRef());
-        var templateRefs = Expression.NewArrayInit(
-            typeof(CompiledTemplate), mapRef.TemplateExpr);
+        var templateRefs = Expression.NewArrayInit(typeof(CompiledTemplate), mapRef.TemplateExpr);
         var mappedArgs = Expression.NewArrayInit(typeof(object), memberExpr.Expr);
         var extraArgs = Expression.NewArrayInit(typeof(TemplateArguments), ConstructTemplateArgs(mapRef.Args));
         return new ExpressionResult(Expression.Call(
@@ -519,8 +523,7 @@ internal class TemplateCompiler {
         var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Expr));
         Expression res = nullStrArrayExpr;
         foreach (var refGroup in templateRefGroups) {
-            var templateRefs = Expression.NewArrayInit(
-                typeof(CompiledTemplate), refGroup.Refs.Select(r => r.TemplateExpr));
+            var templateRefs = Expression.NewArrayInit(typeof(CompiledTemplate), refGroup.Refs.Select(r => r.TemplateExpr));
             var extraArgs = Expression.NewArrayInit(
                 typeof(TemplateArguments), refGroup.Refs.Select(r => ConstructTemplateArgs(r.Args)));
             res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs, BoolExpression(!_isIndirect));

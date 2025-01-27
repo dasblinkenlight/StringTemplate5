@@ -62,7 +62,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         NewLine = newLine ?? Environment.NewLine;
     }
 
-    internal int WriteObjectCtx(TextWriter writer, object? obj, string?[]? options = null) {
+    internal int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options = null) {
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         if (needAnchor) {
             Controller.PushAnchorPoint();
@@ -390,43 +390,22 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    internal string RunTemplateByName(
-        string name,
-        TemplateArguments args,
-        bool preserveIndentation,
-        int iterationNumber) =>
-        TemplateLookup.TryGetValue(name, out var template) ?
-            RunTemplate(template, args, preserveIndentation, iterationNumber) :
-            string.Empty;
+    internal CompiledTemplate? GetImportedTemplate(string name) =>
+        _topFrame!.TryGetImportedTemplate(name, out var template) ? template : null;
 
-    internal string RunImportedTemplateByName(
-        string name,
-        TemplateArguments args,
-        bool preserveIndentation,
-        int iterationNumber) {
-        if (_topFrame!.TryGetImportedTemplate(name, out var template)) {
-            return RunTemplate(template, args, preserveIndentation, iterationNumber);
-        }
-        return string.Empty;
-    }
-
-    private string RunTemplate(
-        CompiledTemplate template,
-        TemplateArguments args,
-        bool preserveIndentation,
-        int iterationNumber) => RunTemplateImpl(
-        template, args, preserveIndentation, allowMissingVars: false, iterationNumber);
-
-    internal string RunTopLevelTemplate(CompiledTemplate template) => RunTemplateImpl(
+    internal string RunTopLevelTemplate(CompiledTemplate template) => RunTemplate(
         template, TemplateArguments.Empty, preserveIndentation: true, allowMissingVars: true);
 
-    private string RunTemplateImpl(
-        CompiledTemplate template,
+    internal string RunTemplate(
+        CompiledTemplate? template,
         TemplateArguments args,
         bool preserveIndentation,
         bool allowMissingVars,
         int iterationNumber = 0
     ) {
+        if (template == null) {
+            return string.Empty;
+        }
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(template, args, allowMissingVars);
