@@ -52,12 +52,12 @@ public class TestStringUtility {
     };
 
     public static readonly TheoryData<string,string> unescapeData = new() {
-        { "",            ""           },
-        { "\\n",         "\n"         },
+        { "",            ""          },
+        { "\\n",         "\n"        },
         {@"\nx\ty\rz",  "\nx\ty\rz"  },
         {@"\n\r\n\r\n", "\n\r\n\r\n" },
-        {@"xyz\t",       "xyz\t"      },
-        { "xyz",          "xyz"        }
+        {@"xyz\t",       "xyz\t"     },
+        { "xyz",          "xyz"      }
     };
 
     [Theory]

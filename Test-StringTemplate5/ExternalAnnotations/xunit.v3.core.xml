@@ -1,0 +1,5 @@
+<assembly name="xunit.v3.core">
+    <member name="T:Xunit.FactAttribute">
+        <attribute ctor="M:JetBrains.Annotations.MeansImplicitUseAttribute.#ctor" />
+    </member>
+</assembly>

@@ -1,7 +1,5 @@
 using System.Globalization;
 using StringTemplate5.Runtime;
-using Xunit.Abstractions;
-
 namespace Test_StringTemplate5;
 
 public class TestRenderers : AbstractParserTester {
