@@ -20,7 +20,7 @@ internal class TemplateGroupReader {
 
     private string[] _imports = [];
 
-    internal bool _hasSyntaxErrors;
+    private bool _hasSyntaxErrors;
 
     private readonly Dictionary<string,TemplateDefinition> _templates = new();
 
@@ -29,7 +29,7 @@ internal class TemplateGroupReader {
     public static ITemplateGroup ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
         ReadGroup(prefix, new StringReader(template), "<str>", errorListener);
 
-    public static ITemplateGroup ReadGroup(string prefix, TextReader templateStr, string sourceName, ITemplateErrorListener errorListener) {
+    private static ITemplateGroup ReadGroup(string prefix, TextReader templateStr, string sourceName, ITemplateErrorListener errorListener) {
         var stream = new AntlrInputStream(templateStr) {
             name = sourceName
         };
@@ -76,6 +76,10 @@ internal class TemplateGroupReader {
         if (def.templateDef() != null) {
             VisitTemplateDef(def.templateDef());
         }
+
+        if (def.templateAlias() != null) {
+            VisitTemplateAlias(def.templateAlias());
+        }
     }
 
     private void VisitDelimiters(TemplateGroupParser.DelimitersContext delimiters) {
@@ -101,88 +105,84 @@ internal class TemplateGroupReader {
         _imports = imports.STRING().Select(import => import.GetText().Unquote()).ToArray();
     }
 
+    private void VisitTemplateAlias(TemplateGroupParser.TemplateAliasContext alias) {
+        Debug.Assert(alias.from != null);
+        Debug.Assert(alias.to != null);
+    }
+
     private void VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
-        if (templateDef.aliasFrom != null) {
-            Debug.Assert(templateDef.aliasTo != null);
-            // TODO: Actually define the alias
+        Debug.Assert(templateDef.name != null);
+        var name = templateDef.name.Text;
+        if (_templates.ContainsKey(name)) {
+            _errorListener.CompileTimeError(TemplateErrorType.TemplateRedefinition, _sourceName, templateDef.Start, null, name);
             return;
         }
-        if (templateDef.name != null) {
-            var name = templateDef.name.Text;
-            if (_templates.ContainsKey(name)) {
-                _errorListener.CompileTimeError(TemplateErrorType.TemplateRedefinition, _sourceName, templateDef.Start, null, name);
-                return;
+        if (_dictionaries.ContainsKey(name)) {
+            _errorListener.CompileTimeError(
+                TemplateErrorType.MapRedefinitionAsTemplate, _sourceName, templateDef.Start, null, name);
+            return;
+        }
+        string templateContent;
+        var ignoreNewLine = false;
+        if (templateDef.STRING() != null) {
+            templateContent = templateDef.STRING().GetText().Unquote();
+        } else if (templateDef.BIGSTRING_NO_NL() != null) {
+            templateContent = templateDef.BIGSTRING_NO_NL().GetText().Unquote(2).Replace(@"\%\>", "\\%>");
+            ignoreNewLine = true;
+        } else if (templateDef.BIGSTRING() != null) {
+            templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
+        } else {
+            return;
+        }
+        FormalParameter[]? args = null;
+        string templateName;
+        string fullyQualifiedTemplateName;
+        RegionType? regionType = null;
+        if (templateDef.enclosing == null) {
+            // this is a definition of a template
+            fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
+            templateName = fullyQualifiedTemplateName;
+            if (templateDef.formalArgs() != null) {
+                args = VisitFormalArgs(templateDef.formalArgs()).Arguments;
             }
-            if (_dictionaries.ContainsKey(name)) {
-                _errorListener.CompileTimeError(
-                    TemplateErrorType.MapRedefinitionAsTemplate, _sourceName, templateDef.Start, null, name);
-                return;
-            }
-            string templateContent;
-            var ignoreNewLine = false;
-            if (templateDef.STRING() != null) {
-                templateContent = templateDef.STRING().GetText().Unquote();
-            } else if (templateDef.BIGSTRING_NO_NL() != null) {
-                templateContent = templateDef.BIGSTRING_NO_NL().GetText().Unquote(2).Replace(@"\%\>", "\\%>");
-                ignoreNewLine = true;
-            } else if (templateDef.BIGSTRING() != null) {
-                templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
-            } else {
-                return;
-            }
-            FormalParameter[]? args = null;
-            string templateName;
-            string fullyQualifiedTemplateName;
-            RegionType? regionType = null;
-            if (templateDef.enclosing == null) {
-                // this is a definition of a template
-                fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
-                templateName = fullyQualifiedTemplateName;
-                if (templateDef.formalArgs() != null) {
-                    args = VisitFormalArgs(templateDef.formalArgs()).Arguments;
-                }
-            } else {
-                // this is a definition of a region
-                var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
-                fullyQualifiedTemplateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
-                templateName = templateDef.enclosing.Text;
-                regionType = RegionType.Explicit;
-            }
-            if (_hasSyntaxErrors) {
-                // do not continue to parsing the inner template
-                return;
-            }
-            var compiledTemplate = TemplateCompiler.Compile(
-                templateContent,
-                templateName,
-                templateDef.Start.TokenSource.SourceName,
-                _errorListener,
-                _delimiters?.StartChar,
-                _delimiters?.StopChar,
-                ignoreNewLine,
-                args);
-            AddTemplate(fullyQualifiedTemplateName, compiledTemplate, templateDef.name, regionType);
-            // make regions from this template available for look-up in the group
-            foreach (var regionTemplate in compiledTemplate.RegionTemplates) {
-                if (_templates.TryGetValue(regionTemplate.Name, out var existing) && existing.RegionType == RegionType.Embedded) {
-                    if (regionTemplate.IsEmpty) {
-                        // implicit definition following an explicit one is ignored
-                        continue;
-                    }
-                    var unmangled =  TemplateGroup.UnmangledRegionName(regionTemplate.Name, out var t, out var r) ?
-                        $"{t}.{r}" : compiledTemplate.Name;
-                    _errorListener.CompileTimeError(
-                        TemplateErrorType.HiddenEmbeddedRegionDefinition, _sourceName, existing.Token, null, unmangled);
+        } else {
+            // this is a definition of a region
+            var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
+            fullyQualifiedTemplateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
+            templateName = templateDef.enclosing.Text;
+            regionType = RegionType.Explicit;
+        }
+        if (_hasSyntaxErrors) {
+            // do not continue to parsing the inner template
+            return;
+        }
+        var compiledTemplate = TemplateCompiler.Compile(
+            templateContent,
+            templateName,
+            templateDef.Start.TokenSource.SourceName,
+            _errorListener,
+            _delimiters?.StartChar,
+            _delimiters?.StopChar,
+            ignoreNewLine,
+            args);
+        AddTemplate(fullyQualifiedTemplateName, compiledTemplate, templateDef.name, regionType);
+        // make regions from this template available for look-up in the group
+        foreach (var regionTemplate in compiledTemplate.RegionTemplates) {
+            if (_templates.TryGetValue(regionTemplate.Name, out var existing) && existing.RegionType == RegionType.Embedded) {
+                if (regionTemplate.IsEmpty) {
+                    // implicit definition following an explicit one is ignored
                     continue;
                 }
-                AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
-                    regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
+                var unmangled =  TemplateGroup.UnmangledRegionName(regionTemplate.Name, out var t, out var r) ?
+                    $"{t}.{r}" : compiledTemplate.Name;
+                _errorListener.CompileTimeError(
+                    TemplateErrorType.HiddenEmbeddedRegionDefinition, _sourceName, existing.Token, null, unmangled);
+                continue;
             }
-            return;
+            AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
+                regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
         }
-        _errorListener.InternalError(TemplateErrorType.InternalError, null,
-            "VisitTemplateDef parser does not cover all cases.");
-        throw new InvalidOperationException();
+        return;
     }
 
     private FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {

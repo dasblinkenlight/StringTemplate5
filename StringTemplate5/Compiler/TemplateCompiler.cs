@@ -384,9 +384,7 @@ internal class TemplateCompiler {
             }
             res = ExpressionWriteObject(expression, options);
         } else {
-            _errorListener.InternalError(TemplateErrorType.InternalError, null,
-                "VisitSingleElement does not cover all cases");
-            throw new InvalidOperationException();
+            throw new InvalidOperationException("VisitSingleElement does not cover all cases");
         }
         return new SingleElementResult(res);
     }
@@ -512,10 +510,8 @@ internal class TemplateCompiler {
         var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
         if (expr.COLON().Length == 0) {
             if (memberExprs.Count != 1) {
-                _errorListener.InternalError(
-                    TemplateErrorType.InternalError, null,
+                throw new InvalidOperationException(
                     $"Member expression visitor must return 1 item; returned: {memberExprs.Count}");
-                Debug.Fail("Internal error always throws");
             }
             return memberExprs.Single();
         }
@@ -557,10 +553,7 @@ internal class TemplateCompiler {
                 _isIndirect = oldIndirect;
             }
         }
-        _errorListener.InternalError(
-            TemplateErrorType.InternalError, null, "MapTemplateRefResult does not cover all cases");
-        Debug.Fail("Internal error always throws");
-        throw new InvalidOperationException();
+        throw new InvalidOperationException("MapTemplateRefResult does not cover all cases");
     }
 
     private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
@@ -590,10 +583,7 @@ internal class TemplateCompiler {
                 _isIndirect = oldIndirect;
             }
         }
-        _errorListener.InternalError(
-            TemplateErrorType.InternalError, null, "MemberRefResult does not cover all cases");
-        Debug.Fail("Internal error always throws");
-        throw new InvalidOperationException();
+        throw new InvalidOperationException("MemberRefResult does not cover all cases");
     }
 
     private ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
@@ -606,10 +596,8 @@ internal class TemplateCompiler {
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
             if (textInQuotes.Length < 2) {
-                _errorListener.InternalError(
-                    TemplateErrorType.InternalError, null,
+                throw new InvalidOperationException(
                     $"Parser ensures that quoted string is at least 2 char long; actual length: {textInQuotes.Length}");
-                Debug.Fail("Internal error always throws");
             }
             return new ExpressionResult(Expression.Constant(textInQuotes.Unquote()));
         }
@@ -673,11 +661,7 @@ internal class TemplateCompiler {
         if (primary.list() != null) {
             return VisitList(primary.list());
         }
-        _errorListener.InternalError(
-            TemplateErrorType.InternalError, null,
-            "Primary expression visitor detected an unexpected case.");
-        Debug.Fail("Internal error always throws");
-        throw new InvalidOperationException();
+        throw new InvalidOperationException("Internal error always throws");
     }
 
     private InvokeResult VisitInvoke(TemplateParser.InvokeContext invoke) =>

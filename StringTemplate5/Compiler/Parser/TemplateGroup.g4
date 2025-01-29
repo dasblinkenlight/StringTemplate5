@@ -12,6 +12,7 @@ group
 
 definition
     :   templateDef
+    |   templateAlias
     |   dictDef
     ;
 
@@ -23,6 +24,10 @@ imports
     :   ( IMPORT STRING )+
     ;
 
+templateAlias
+    :   to=ID TMPL_ASSIGN from=ID // alias one template to another
+    ;
+
 templateDef
     :   ( AT enclosing=ID DOT name=ID LPAREN RPAREN | name=ID LPAREN formalArgs? RPAREN )
         TMPL_ASSIGN
@@ -30,7 +35,6 @@ templateDef
         |   BIGSTRING       // <<...>>
         |   BIGSTRING_NO_NL // <%...%>
         )
-    |   aliasTo=ID TMPL_ASSIGN aliasFrom=ID // alias one template to another
     ;
 
 formalArgs

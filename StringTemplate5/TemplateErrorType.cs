@@ -43,8 +43,6 @@ public enum TemplateErrorType {
     RequiredParameterAfterOptional,
     InvalidDelimiter,
     DuplicateParameterName,
-    // Internal errors
-    InternalError,
     WriteIoError,
     CantLoadGroupFile
 }
@@ -92,7 +90,6 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.RequiredParameterAfterOptional => "Optional parameters must appear after all required parameters",
         TemplateErrorType.InvalidDelimiter => "Invalid template delimiter {0}, must be single-character string",
         TemplateErrorType.DuplicateParameterName => "Template already has a parameter called {0}",
-        TemplateErrorType.InternalError => "{0}",
         TemplateErrorType.WriteIoError => "error writing output caused by",
         TemplateErrorType.CantLoadGroupFile => "can't Load group file {0}",
         _ => "{0}"

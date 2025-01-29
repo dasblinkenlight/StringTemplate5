@@ -106,6 +106,64 @@ public class TestRegions : AbstractParserTester {
     }
 
     [Fact]
+    public void TestRedefineEmbeddedRegion() {
+        const string g = """
+            a() ::= <<[<@r>foo<@end>][<@r>bar<@end>]>>
+
+            """;
+        var group = ParseGroup(g);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var st = group.FindTemplate("a");
+        Assert.NotNull(st);
+        const string expected = "[foo][foo]";
+        var result = Render(st, ctx, expectErrors:true);
+        Assert.Equal(expected, result);
+        const string expectedError =
+            "<str> 1:0: the explicit definition of region a.r hides an embedded definition in the same group";
+        Assert.Equal([expectedError], Errors);
+    }
+
+    [Fact]
+    public void TestRedefineExplicitRegionAsEmbedded() {
+        const string g = """
+            @a.r() ::= <<foo>>
+            a() ::= <<[<@r>bar<@end>]>>
+
+            """;
+        var group = ParseGroup(g);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var st = group.FindTemplate("a");
+        Assert.NotNull(st);
+        const string expected = "[bar]";
+        var result = Render(st, ctx, expectErrors:true);
+        Assert.Equal(expected, result);
+        const string expectedError =
+            "<str> 2:0: the explicit definition of region a.r hides an embedded definition in the same group";
+        Assert.Equal([expectedError], Errors);
+    }
+
+    [Fact]
+    public void TestDefineExplicitRegionTwice() {
+        const string g = """
+            @a.r() ::= <<foo>>
+            @a.r() ::= <<baz>>
+            a() ::= <<[<@r>bar<@end>]>>
+
+            """;
+        var group = ParseGroup(g);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var st = group.FindTemplate("a");
+        Assert.NotNull(st);
+        const string expected = "[bar]";
+        var result = Render(st, ctx, expectErrors:true);
+        Assert.Equal(expected, result);
+        const string expectedError1 = "<str> 2:3: redefinition of region a.r";
+        const string expectedError2 =
+            "<str> 3:0: the explicit definition of region a.r hides an embedded definition in the same group";
+        Assert.Equal([expectedError1, expectedError2], Errors);
+    }
+
+    [Fact]
     public void TestAnonymousTemplateInRegion() {
         const string g = """
             a() ::= <<[<@r()>]>>

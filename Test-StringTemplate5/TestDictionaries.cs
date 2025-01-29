@@ -208,6 +208,23 @@ public class TestDictionaries : AbstractParserTester {
     }
 
     [Fact]
+    public void TestDictNonDefaultValueIsKey() {
+        const string templates = """
+            typeInit ::= ["int":key]
+            var(type,name) ::= "<type> <name> = <typeInit.(type)>;"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("var");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("type", "int"), ("name", "x"));
+        const string expected = "int x = int;";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestDictWithoutIteration() {
         const string templates = """
             t2(adr,line2={<adr.zip> <adr.city>}) ::= <<
@@ -559,6 +576,28 @@ public class TestDictionaries : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestDictionaryBehaviorDefaultEmptyList() {
+        const string templates = """
+            d ::= [
+                "x" : "hello",
+                default : []
+            ]
+
+            t() ::= <<
+            <d.("y")><if(d.("y"))>+<else>-<endif>
+            >>
+            """;
+
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("t");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        const string expected = "-";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
     /// <summary>
     /// This is a regression test for antlr/stringtemplate4#114. Before the fix the following test would return
     /// %hi%.
@@ -663,6 +702,13 @@ public class TestDictionaries : AbstractParserTester {
 
         ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("id", "_values".Substring(1)));
         Assert.Equal("values",  Render(st, ctx));
+    }
+
+    [Fact]
+        public void TestDictionaryErrorNoValue() {
+        const string templates = "d ::= [default :]";
+        ParseGroup(templates);
+        Assert.Equal(["<str> 1:16: missing value for key 'default'"], Errors);
     }
 
 }
