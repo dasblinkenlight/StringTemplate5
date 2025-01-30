@@ -108,6 +108,12 @@ internal class TemplateGroupReader {
     private void VisitTemplateAlias(TemplateGroupParser.TemplateAliasContext alias) {
         Debug.Assert(alias.from != null);
         Debug.Assert(alias.to != null);
+        if (!_templates.TryGetValue(alias.from.Text, out var template)) {
+            _errorListener.CompileTimeError(TemplateErrorType.AliasTargetUndefined,
+                _sourceName, alias.Start, null, alias.from.Text, alias.to.Text);
+            return;
+        }
+        AddTemplate(alias.to.Text, template.Template, alias.from, null);
     }
 
     private void VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {

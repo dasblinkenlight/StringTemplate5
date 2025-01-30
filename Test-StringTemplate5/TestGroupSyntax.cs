@@ -22,6 +22,42 @@ public class TestGroupSyntax : AbstractParserTester {
     }
 
     [Fact]
+    public void TestAlias() {
+        const string templates = """
+            t() ::= <<foo>>
+            w ::= t
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("w");
+        Assert.NotNull(st);
+        const string expected = "foo";
+        var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestAliasRedefine() {
+        const string templates = """
+            t() ::= <<foo>>
+            w() ::= <<bar>>
+            w ::= t
+            """;
+        ParseGroup(templates);
+        Assert.Equal(["<str> 3:6: redefinition of template w"], Errors);
+    }
+
+    [Fact]
+    public void TestAliasUndefined() {
+        const string templates = """
+            t() ::= <<foo>>
+            w ::= q
+            """;
+        ParseGroup(templates);
+        Assert.Equal(["<str> 2:0: cannot alias q to undefined template: w"], Errors);
+    }
+
+    [Fact]
     public void TestEscapedQuote() {
         // setTest(ranges) ::= "<ranges; separator=\"||\">"
         // has to unescape the strings.
@@ -92,6 +128,22 @@ public class TestGroupSyntax : AbstractParserTester {
     }
 
     [Fact]
+    public void TestAnonTemplateWithNonDefaultDelimiters() {
+        const string templates = """
+            delimiters "%", "%"
+            ta(x,y) ::= "[%x%][%{%y%}%]"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group)
+            .WithAttributes(("x", "hi"), ("y", "bye"));
+        var st = group.FindTemplate("ta");
+        Assert.NotNull(st);
+        const string expected = "[hi][bye]";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestSingleTemplateWithArgs() {
         const string templates = "t(a,b) ::= \"[<a>]\"";
         var group = ParseGroup(templates);
@@ -124,11 +176,11 @@ public class TestGroupSyntax : AbstractParserTester {
         const string templates = "t(x, y, a={def1}, b=\"def2\") ::= \"[<a>]\"";
         var group = ParseGroup(templates);
         const string expected = """
-        t(x,y,a={def1},b="def2") ::= <<
-        [<a>]
-        >>
+            t(x,y,a={def1},b="def2") ::= <<
+            [<a>]
+            >>
 
-        """;
+            """;
         var result = group.Description;
         Assert.Equal(expected, result);
     }
@@ -137,7 +189,7 @@ public class TestGroupSyntax : AbstractParserTester {
     public void TestDefaultValueTemplateWithArg() {
         const string templates = "t(a={x | 2*<x>}) ::= \"[<a>]\"";
         var group = ParseGroup(templates);
-        var expected ="""
+        const string expected ="""
            t(a={x | 2*<x>}) ::= <<
            [<a>]
            >>
