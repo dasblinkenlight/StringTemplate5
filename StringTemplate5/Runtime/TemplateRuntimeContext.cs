@@ -44,11 +44,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private ITemplateWritingController NoIndentController =>
         new NoIndentWritingController(Controller);
 
-    /** When we use key as a value in a dictionary, this is how we signify it. */
-    private const string DictionaryKey = "key";
     private const string DefaultKey = "default";
-    private const string DictionaryKeys = "keys";
-    private const string DictionaryValues = "values";
 
     public TemplateRuntimeContext(
         ITemplateWritingController controller,
@@ -437,15 +433,12 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             value = map[property];
         } else if (map.Contains(propertyName)) {
             value = map[propertyName]; // if we can't find the key, try ToString version
-        } else if (property.Equals(DictionaryKeys)) {
+        } else if (property.Equals(TemplateDictionary.DictionaryKeys)) {
             value = map.Keys;
-        } else if (property.Equals(DictionaryValues)) {
+        } else if (property.Equals(TemplateDictionary.DictionaryValues)) {
             value = map.Values;
         } else {
             value = map[DefaultKey]; // not found, use default
-        }
-        if (ReferenceEquals(value, DictionaryKey)) {
-            value = property;
         }
         return value;
     }

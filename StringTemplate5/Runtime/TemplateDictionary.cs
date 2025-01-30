@@ -4,9 +4,9 @@ namespace StringTemplate5.Runtime;
 
 internal class TemplateDictionary {
 
-    private const string DictionaryKeys = "keys";
+    public const string DictionaryKeys = "keys";
 
-    private const string DictionaryValues = "values";
+    public const string DictionaryValues = "values";
 
     public static TemplateDictionary Empty { get; } = new();
 

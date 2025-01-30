@@ -711,4 +711,80 @@ public class TestDictionaries : AbstractParserTester {
         Assert.Equal(["<str> 1:16: missing value for key 'default'"], Errors);
     }
 
+    [Fact]
+    public void TestDictionaryDefaultForNullValue() {
+        const string templates = """
+            t(dict,val) ::= "<dict.(val)>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithAttributes(
+            ("dict", new Dictionary<object,string> {
+                ["default"] = "aaa"
+            }),
+            ("val", null));
+        var st = group.FindTemplate("t");
+        Assert.NotNull(st);
+        var res = Render(st, ctx);
+        const string expected = "aaa";
+        Assert.Equal(expected, res);
+    }
+
+    [Fact]
+    public void TestDictionaryToStringKey() {
+        const string templates = """
+            t(dict,val) ::= "<dict.(val)>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithAttributes(
+            ("dict", new Dictionary<object,string> {
+                ["123"] = "aaa"
+            }),
+            ("val", 123));
+        var st = group.FindTemplate("t");
+        Assert.NotNull(st);
+        var res = Render(st, ctx);
+        const string expected = "aaa";
+        Assert.Equal(expected, res);
+    }
+
+    [Fact]
+    public void TestDictionaryKeys() {
+        const string templates = """
+            t(dict) ::= <<
+            <dict.("keys") : {hello <it>} ; separator="|">
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithAttributes(
+            ("dict", new Dictionary<object,string> {
+                ["123"] = "aaa",
+                ["456"] = "bbb"
+            }));
+        var st = group.FindTemplate("t");
+        Assert.NotNull(st);
+        var res = Render(st, ctx);
+        const string expected = "hello 123|hello 456";
+        Assert.Equal(expected, res);
+    }
+
+    [Fact]
+    public void TestDictionaryValues() {
+        const string templates = """
+            t(dict) ::= <<
+            <dict.("values") : {hello <it>} ; separator="|">
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithAttributes(
+            ("dict", new Dictionary<object,string> {
+                [123] = "aaa",
+                [456] = "bbb"
+            }));
+        var st = group.FindTemplate("t");
+        Assert.NotNull(st);
+        var res = Render(st, ctx);
+        const string expected = "hello aaa|hello bbb";
+        Assert.Equal(expected, res);
+    }
+
 }
