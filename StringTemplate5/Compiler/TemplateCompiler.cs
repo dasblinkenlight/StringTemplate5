@@ -151,6 +151,9 @@ internal class TemplateCompiler {
     private static readonly MethodInfo runTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly MethodInfo checkIsStringMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.CheckIsString),
+            BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo addToListMethodInfo =
         typeof(Builtin).GetMethod(nameof(Builtin.AddToList),
             BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -181,18 +184,6 @@ internal class TemplateCompiler {
         Expression.Call(controllerExpr, popIndentMethodInfo), zeroExpr);
 
     private static ConstantExpression BoolExpression(bool value) => value ? trueExpression : falseExpression;
-
-    private static readonly Dictionary<string,MethodInfo> _builtInFunctions = new() {
-        {"first", builtinFirstMethodInfo },
-        {"last", builtinLastMethodInfo },
-        {"rest", builtinRestMethodInfo },
-        {"trunc", builtinTruncMethodInfo},
-        {"strip", builtinStripMethodInfo},
-        {"trim", builtinTrimMethodInfo},
-        {"length", builtinLengthMethodInfo},
-        {"strlen", builtinStrlenMethodInfo},
-        {"reverse", builtinReverseMethodInfo},
-    };
 
     private static readonly Dictionary<string,RenderOption> _supportedOptions = new() {
         { "anchor", RenderOption.Anchor },
@@ -612,19 +603,31 @@ internal class TemplateCompiler {
         }
         if (primary.invoke() != null) {
             var invoke = VisitInvoke(primary.invoke());
-            Expression expr;
-            if (_builtInFunctions.TryGetValue(invoke.Name, out var builtin)) {
-                var args = invoke.Args switch {
-                    EmptyArgsResult _ => [],
-                    ArgListResult argList => argList.Exprs,
-                    _ => throw new InvalidOperationException()
-                };
-                expr = Expression.Call(builtin, args);
-            } else if (primary.invokeSuper != null) {
-                expr = RunTemplateSuperByNameExpression(invoke.Name, invoke.Args);
-            } else {
-                expr = RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args);
+            if (primary.invokeSuper != null) {
+                return new ExpressionResult(RunTemplateSuperByNameExpression(invoke.Name, invoke.Args));
             }
+            var expr = invoke.Name switch {
+                "first" => Expression.Call(builtinFirstMethodInfo, GetSingleArg(invoke.Args)),
+                "last" => Expression.Call(builtinLastMethodInfo,   GetSingleArg(invoke.Args)),
+                "rest" => Expression.Call(builtinRestMethodInfo,   GetSingleArg(invoke.Args)),
+                "trunc" => Expression.Call(builtinTruncMethodInfo, GetSingleArg(invoke.Args)),
+                "strip" => Expression.Call(builtinStripMethodInfo, GetSingleArg(invoke.Args)),
+                "trim" => Expression.Call(builtinTrimMethodInfo,
+                    Expression.Call(
+                        contextParam,
+                        checkIsStringMethodInfo,
+                        GetSingleArg(invoke.Args),
+                        Expression.Constant(invoke.Name))),
+                "length" => Expression.Call(builtinLengthMethodInfo, GetSingleArg(invoke.Args)),
+                "strlen" => Expression.Call(builtinStrlenMethodInfo,
+                    Expression.Call(
+                        contextParam,
+                        checkIsStringMethodInfo,
+                        GetSingleArg(invoke.Args),
+                        Expression.Constant(invoke.Name))),
+                "reverse" => Expression.Call(builtinReverseMethodInfo, GetSingleArg(invoke.Args)),
+                _ => RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args)
+            };
             return new ExpressionResult(expr);
         }
         if (primary.ID() != null) {
@@ -707,6 +710,11 @@ internal class TemplateCompiler {
         blockExprs.Add(retVar);
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
+
+    private Expression GetSingleArg(ArgsResult args) => args switch {
+        ArgListResult argList => argList.Exprs.Length == 1 ? argList.Exprs[0] : throw new InvalidOperationException(),
+        _ => throw new InvalidOperationException()
+    };
 
     private CodeGenResult DefaultResult { get; } = new NullResult();
 

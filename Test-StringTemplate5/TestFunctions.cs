@@ -665,12 +665,31 @@ public class TestFunctions : AbstractParserTester {
     }
 
     [Fact]
+    public void TestTrimInvalid() {
+        const string template = "<trim(name)>";
+        var ctx = MakeRuntimeContext().WithAttributes(("name", 12345));
+        var result = Render(template, ["name"], ctx, expectErrors: true);
+        Assert.Equal(string.Empty, result);
+        Assert.Equal(["function trim expects a string not System.Int32"], Errors);
+    }
+
+    [Fact]
     public void TestStrlen() {
         const string template = "<strlen(name)>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", "012345"));
         const string expected = "6";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestStrlenNonString() {
+        const string template = "<strlen(name)>";
+        var ctx = MakeRuntimeContext().WithAttributes(("name", 12345));
+        const string expected = "0";
+        var result = Render(template, ["name"], ctx, expectErrors: true);
+        Assert.Equal(expected, result);
+        Assert.Equal(["function strlen expects a string not System.Int32"], Errors);
     }
 
     [Fact]

@@ -161,9 +161,9 @@ internal static class Builtin {
         }
     }
 
-    internal static object? Trim(object? obj) => obj is string str ? str.Trim() : obj;
+    internal static object? Trim(string? str) => str?.Trim();
 
-    internal static object? Strlen(object? obj) => obj is string str ? str.Length : obj;
+    internal static object? Strlen(string? str) => str?.Length ?? 0;
 
     internal static void AddToList(IList<object?> list, object? arg) {
         var obj = GetEnumeratorFromEnumerable(arg);

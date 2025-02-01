@@ -16,8 +16,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    private readonly ITemplateErrorListener _errorListener;
-
     private TypeRegistry<AttributeRendererDelegate>? _renderers;
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
@@ -30,7 +28,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private readonly Dictionary<string,object?> _ctxVars = new ();
 
-    internal ITemplateErrorListener ErrorListener => _errorListener;
+    internal ITemplateErrorListener ErrorListener { get; }
 
     private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors = new() {
         {typeof(object), ObjectModelAdaptorDelegate },
@@ -53,7 +51,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         string? newLine = null
     ) {
         Controller = controller;
-        _errorListener = errorListener;
+        ErrorListener = errorListener;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
     }
@@ -184,7 +182,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 try {
                     controller.WriteWrap(writer, wrap);
                 } catch (IOException ioe) {
-                    _errorListener.IOError(TemplateErrorType.WriteIoError, ioe);
+                    ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
                 }
             }
             return ExecuteTemplate(template, writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
@@ -196,7 +194,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 WriteIterator(writer, controller, obj, options) :
                 WritePlainObject(writer, controller, obj!, options);
         } catch (IOException ioe) {
-            _errorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
+            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
         }
         return n;
     }
@@ -292,14 +290,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         foreach (var (template, args) in templates.Where(t => t != null).Zip(extraArgs, (t, a) => (t, a))) {
             var numArgs = args.Arguments.Length + enumerators.Length;
             if (numArgs != template!.Parameters.Count) {
-                _errorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
+                ErrorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
                     null, enumerators.Length, template.Parameters.Count);
                 return [];
             }
         }
         var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
-            _errorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
+            ErrorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
                 null, string.Join(", ", numParams));
             return [];
         }
@@ -348,7 +346,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         if (_ctxVars.TryGetValue(name, out res)) {
             return res;
         }
-        _errorListener.RuntimeError(TemplateErrorType.NoSuchAttribute, null, name);
+        ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttribute, null, name);
         return null;
     }
 
@@ -362,7 +360,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     internal object? GetObjectProperty(object? obj, object? property) {
         if (obj == null) {
-            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
+            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
         }
         if (!_adaptors.TryGetValue(obj.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
@@ -372,7 +370,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         try {
             return adaptorDelegate(obj, property, propName);
         } catch (TemplateNoSuchPropertyException e) {
-            _errorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
+            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
                 e, $"{obj.GetType().Name}.{propName}");
         }
         return null;
@@ -382,7 +380,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         if (name != null) {
             return TemplateLookup.GetValueOrDefault(name.ToString()!);
         }
-        _errorListener.RuntimeError(TemplateErrorType.InvalidTemplateNameSpecifier, null);
+        ErrorListener.RuntimeError(TemplateErrorType.InvalidTemplateNameSpecifier, null);
         return null;
     }
 
@@ -419,6 +417,16 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         var sw = new StringWriter();
         WriteObject(sw, NoIndentController, value, options: null);
         return sw.ToString();
+    }
+
+    internal string? CheckIsString(object? value, string errorContext) {
+        switch (value) {
+            case null: return null;
+            case string s: return s;
+            default:
+                ErrorListener.RuntimeError(TemplateErrorType.ExpectingString, null, errorContext, value.GetType());
+                return null;
+        }
     }
 
     private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
@@ -541,7 +549,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args, bool allowMissingVars = false) {
         if (args.Arguments.Length > template.Parameters.Count) {
-            _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
+            ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 args.Arguments.Length, template.Name, template.Parameters.Count);
             return new object?[template.Parameters.Count];
         }
@@ -558,7 +566,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                     argNameIndex[i] = idx;
                     includedInNames[idx] = true;
                 } else {
-                    _errorListener.RuntimeError(
+                    ErrorListener.RuntimeError(
                         TemplateErrorType.ArgumentNameUnknown, null, args.ArgNames[i]);
                     return new object?[template.Parameters.Count];
                 }
@@ -644,7 +652,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // sanity check: unassignedCount cannot go negative
         Debug.Assert(unassignedCount >= 0);
         if (unassignedCount != 0 && !allowMissingVars) {
-            _errorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
+            ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 template.Parameters.Count - unassignedCount, template.Name, template.Parameters.Count);
         }
         return locals;
