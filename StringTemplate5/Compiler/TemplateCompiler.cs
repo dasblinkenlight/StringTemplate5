@@ -276,18 +276,20 @@ internal class TemplateCompiler {
             falseExpression, // allowMissingVars
             iterationCountParam);
 
-    private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult) =>
-        Expression.Call(
+    private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult, bool isRegion) {
+        var effectiveName = isRegion ? TemplateGroup.MangledRegionName(_templateName, name) : name;
+        return Expression.Call(
             contextParam,
             runTemplateMethodInfo,
             Expression.Call(
                 contextParam,
                 getImportedTemplateMethodInfo,
-                Expression.Constant(TemplateGroup.MangledRegionName(_templateName, name))),
+                Expression.Constant(effectiveName)),
             ConstructTemplateArgs(argsResult),
             falseExpression, // preserveIndentation
             falseExpression, // allowMissingVars
             iterationCountParam);
+    }
 
     private TemplateGenResult VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) =>
         VisitTemplate(templateAndEof.template());
@@ -597,14 +599,14 @@ internal class TemplateCompiler {
             var mangledName = TemplateGroup.MangledRegionName(_templateName, regionName);
             _subTemplates.Add(CompiledTemplate.MakeEmpty(mangledName));
             Expression expr = primary.SUPER() != null ?
-                RunTemplateSuperByNameExpression(regionName, EmptyArgs) :
+                RunTemplateSuperByNameExpression(regionName, EmptyArgs, isRegion: true) :
                 RunTemplateByNameExpression(Expression.Constant(mangledName), EmptyArgs);
             return new ExpressionResult(expr);
         }
         if (primary.invoke() != null) {
             var invoke = VisitInvoke(primary.invoke());
             if (primary.invokeSuper != null) {
-                return new ExpressionResult(RunTemplateSuperByNameExpression(invoke.Name, invoke.Args));
+                return new ExpressionResult(RunTemplateSuperByNameExpression(invoke.Name, invoke.Args, isRegion: false));
             }
             var expr = invoke.Name switch {
                 "first" => Expression.Call(builtinFirstMethodInfo, GetSingleArg(invoke.Args)),

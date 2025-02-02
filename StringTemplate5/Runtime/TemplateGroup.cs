@@ -9,6 +9,8 @@ namespace StringTemplate5.Runtime;
 
 internal partial class TemplateGroup : ITemplateGroup {
 
+    private const string RegionPrefix = "/region__";
+
     public static TemplateGroup InvariantGroup { get; } = new ImmutableGroup();
 
     private readonly IList<TemplateGroup> _importedGroups = [];
@@ -30,6 +32,8 @@ internal partial class TemplateGroup : ITemplateGroup {
             return res.ToString();
         }
     }
+
+    public static bool IsRegionName(string name) => name.StartsWith(RegionPrefix);
 
     internal readonly IReadOnlyDictionary<string,CompiledTemplate> _templates;
 
@@ -78,10 +82,10 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public static string MangledRegionName(string enclosingTemplateName, string name) {
         var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;
-        return $"/region__{optionalSlash}{enclosingTemplateName}__{name}";
+        return $"{RegionPrefix}{optionalSlash}{enclosingTemplateName}__{name}";
     }
 
-    [GeneratedRegex("/region__/?(?<enclosingTemplate>(?:[^_]|_[^_])+)__(?<name>.+)")]
+    [GeneratedRegex(RegionPrefix + "/?(?<enclosingTemplate>(?:[^_]|_[^_])+)__(?<name>.+)")]
     private static partial Regex UnmangleRegionRegex();
 
     public static bool UnmangledRegionName(

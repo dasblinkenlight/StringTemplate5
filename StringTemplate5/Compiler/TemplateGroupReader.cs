@@ -76,7 +76,6 @@ internal class TemplateGroupReader {
         if (def.templateDef() != null) {
             VisitTemplateDef(def.templateDef());
         }
-
         if (def.templateAlias() != null) {
             VisitTemplateAlias(def.templateAlias());
         }
@@ -188,7 +187,6 @@ internal class TemplateGroupReader {
             AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
                 regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
         }
-        return;
     }
 
     private FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {

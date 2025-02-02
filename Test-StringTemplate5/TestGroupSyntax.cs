@@ -330,6 +330,17 @@ public class TestGroupSyntax : AbstractParserTester {
     }
 
     [Fact]
+    public void TestMissingTemplateCausesRuntimeError() {
+        const string templates = "main(p) ::= << <f()> >>";
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["no such template: f"], Errors);
+    }
+
+    [Fact]
     public void TestZipRotateExtraArgs() {
         const string templates = """
             main(x, y) ::= <<
@@ -380,6 +391,45 @@ public class TestGroupSyntax : AbstractParserTester {
         Assert.Equal(expected, result);
         // with DefaultTemplateErrorListener runtime errors are ignored
         Assert.Equal([], Errors);
+    }
+
+    [Fact]
+    public void TestImportGroup() {
+        const string templates1 = """
+            main(p) ::= <<
+            <p><super.f(x="abc")><p>
+            >>
+            f() ::= "ignored"
+            """;
+        const string templates2 = "f(x) ::= <<-<x>->>";
+        var group1 = ParseGroup(templates1);
+        var group2 = ParseGroup(templates2);
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group1).WithAttributes(("p", "xyz"));
+        var st = group1.FindTemplate("main");
+        Assert.NotNull(st);
+        const string expected = "xyz-abc-xyz";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestReferenceMissingImportedGroupError() {
+        const string templates1 = """
+            main(p) ::= <<
+            <p><super.f(x="abc")><p>
+            >>
+            f() ::= "ignored"
+            """;
+        const string templates2 = "g(x) ::= <<>>";
+        var group1 = ParseGroup(templates1);
+        var group2 = ParseGroup(templates2);
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group1);
+        var st = group1.FindTemplate("main");
+        Assert.NotNull(st);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["no such template: super.f"], Errors);
     }
 
 }

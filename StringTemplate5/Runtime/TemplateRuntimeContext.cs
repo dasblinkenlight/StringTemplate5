@@ -376,16 +376,28 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    internal CompiledTemplate? GetTemplate(object? name) {
-        if (name != null) {
-            return TemplateLookup.GetValueOrDefault(name.ToString()!);
+    internal CompiledTemplate? GetTemplate(object? nameObj) {
+        if (nameObj != null) {
+            var name = nameObj.ToString()!;
+            var res = TemplateLookup.GetValueOrDefault(name);
+            if (res == null) {
+                ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
+            }
+            return res;
         }
         ErrorListener.RuntimeError(TemplateErrorType.InvalidTemplateNameSpecifier, null);
         return null;
     }
 
-    internal CompiledTemplate? GetImportedTemplate(string name) =>
-        _topFrame!.TryGetImportedTemplate(name, out var template) ? template : null;
+    internal CompiledTemplate? GetImportedTemplate(string name) {
+        if (_topFrame!.TryGetImportedTemplate(name, out var template)) {
+            return template;
+        }
+        if (!TemplateGroup.IsRegionName(name)) {
+            ErrorListener.RuntimeError(TemplateErrorType.NoImportedTemplate, null, name);
+        }
+        return null;
+    }
 
     internal string RunTopLevelTemplate(CompiledTemplate template) => RunTemplate(
         template, TemplateArguments.Empty, preserveIndentation: true, allowMissingVars: true);
