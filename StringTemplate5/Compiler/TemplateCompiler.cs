@@ -477,9 +477,19 @@ internal class TemplateCompiler {
         try {
             // render options the same way as attributes for indirect references, i.e. no indentation
             _isIndirect = true;
-            var optValue = optCtx.mapExpr() != null
-                ? VisitMapExpr(optCtx.mapExpr()).Expr
-                : Expression.Constant(opt.GetRenderOptionDefault());
+            Expression optValue;
+            if (optCtx.mapExpr() != null) {
+                optValue = VisitMapExpr(optCtx.mapExpr()).Expr;
+            } else {
+                var defaultOptVal = opt.GetRenderOptionDefault();
+                if (defaultOptVal != null) {
+                    optValue =Expression.Constant(defaultOptVal);
+                } else {
+                    _errorListener.CompileTimeError(TemplateErrorType.NoDefaultOptionValue,
+                        optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
+                    optValue = nullStrExpr;
+                }
+            }
             return new OptionResult(opt, optValue);
         } finally {
             _isIndirect = oldIndirect;

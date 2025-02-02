@@ -618,6 +618,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             }
         }
         // assign pass-through values ahead of the defaults
+        var missingPassThroughNames = new HashSet<string>();
         if (args.HasPassThrough) {
             Debug.Assert(args.ArgNames != null);
             foreach (var param in template.Parameters.Where(p => !includedInNames[p.Index])) {
@@ -627,6 +628,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                         assigned[param.Index] = true;
                         unassignedCount--;
                     }
+                } else {
+                    missingPassThroughNames.Add(param.Name);
                 }
             }
         }
@@ -650,6 +653,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 if (!assigned[index]) {
                     assigned[index] = true;
                     unassignedCount--;
+                    missingPassThroughNames.Remove(param.Name);
                 }
                 continue;
             }
@@ -658,12 +662,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 if (!assigned[index]) {
                     assigned[index] = true;
                     unassignedCount--;
+                    missingPassThroughNames.Remove(param.Name);
                 }
             }
         }
         // sanity check: unassignedCount cannot go negative
         Debug.Assert(unassignedCount >= 0);
-        if (unassignedCount != 0 && !allowMissingVars) {
+        if (missingPassThroughNames.Count != 0) {
+            foreach (var missingPassThroughName in missingPassThroughNames) {
+                ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttributePassThrough, null, missingPassThroughName);
+            }
+        } else if (unassignedCount != 0 && !allowMissingVars) {
             ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 template.Parameters.Count - unassignedCount, template.Name, template.Parameters.Count);
         }

@@ -807,6 +807,23 @@ public class TestCoreBasics : AbstractParserTester {
     }
 
     [Fact]
+    public void TestParameterMismatchInRotationGroup() {
+        const string templates = """
+            main() ::= <<
+            <["a", "b", "c"],["x", "y", "z"]:foo(),bar()>
+            >>
+            foo(x,y) ::= "FOO:<x><y>"
+            bar(x) ::= "BAR:<x>"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["expected 2 formal parameters; got 1"], Errors);
+    }
+
+    [Fact]
     public void TestStackOverflow() {
         const string templates = """
             foo() ::= "<bar()>"

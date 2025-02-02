@@ -94,4 +94,15 @@ public class TestIndirection : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestIndirectInvalidtTemplateError() {
+        const string template = "main(x) ::= << <(x)(x)> >>";
+        var group = ParseGroup(template);
+        var ctx = MakeRuntimeContext();
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["invalid template name specifier in indirect template invocation"], Errors);
+    }
+
 }

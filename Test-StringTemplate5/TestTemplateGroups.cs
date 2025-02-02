@@ -55,6 +55,21 @@ public class TestTemplateGroups : AbstractParserTester {
     }
 
     [Fact]
+    public void TestMissingPassThrough() {
+        // should not set y when it sees "no definition" from above
+        const string templates = """
+            a(x) ::= "<b(...)>"
+            b(x,y) ::= "<x><y>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var a = group.FindTemplate("a");
+        Assert.NotNull(a);
+        Render(a, ctx, expectErrors: true);
+        Assert.Equal(["could not pass through undefined attribute y"], Errors);
+    }
+
+    [Fact]
     public void TestPassThruPartialArgs() {
         const string templates = """
             a(x,y) ::= "<b(y={99},...)>"

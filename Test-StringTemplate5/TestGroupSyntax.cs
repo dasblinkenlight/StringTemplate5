@@ -432,4 +432,20 @@ public class TestGroupSyntax : AbstractParserTester {
         Assert.Equal(["no such template: super.f"], Errors);
     }
 
+    [Fact]
+    public void TestPassInvalidNamedArgumentError() {
+        const string templates = """
+            main(p) ::= <<
+            <p><f(y="a")><p>
+            >>
+            f(x) ::= ""
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["argument name does not match argument names in template: y"], Errors);
+    }
+
 }

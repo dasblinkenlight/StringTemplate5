@@ -130,4 +130,12 @@ public class TestOptions : AbstractParserTester {
         Assert.Equal(["<anonymous> 0:7: no such option: bad"], Errors);
     }
 
+    [Fact]
+    public void TestMissingDefaultError() {
+        const string template = "hi <name; separator>!";
+        var ctx = MakeRuntimeContext();
+        Render(template, ["name"], ctx, expectErrors: true);
+        Assert.Equal(["<anonymous> 0:10: option separator does not have a default; needs a value"], Errors);
+    }
+
 }
