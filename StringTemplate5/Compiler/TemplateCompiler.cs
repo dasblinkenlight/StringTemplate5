@@ -677,10 +677,10 @@ internal class TemplateCompiler {
             return VisitArgExprList(args.argExprList());
         }
         if (args.namedArgList() != null) {
-            return new NamedArgsResult(VisitNamedArgList(args.namedArgList()).NamedArgs, args.ELLIPSIS() != null);
+            return new NamedArgsResult(VisitNamedArgList(args.namedArgList()).NamedArgs, HasPassThrough: args.ELLIPSIS() != null);
         }
         if (args.ELLIPSIS() != null) {
-            return new PassThroughArgsResult();
+            return PassThroughArgsRes;
         }
         return EmptyArgs;
     }
@@ -718,7 +718,7 @@ internal class TemplateCompiler {
         _ => throw new InvalidOperationException()
     };
 
-    private CodeGenResult DefaultResult { get; } = new NullResult();
+    private static CodeGenResult DefaultResult { get; } = new NullResult();
 
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;
@@ -789,4 +789,5 @@ internal class TemplateCompiler {
     private record IndirectMemberRefResult(Expression MemberExpr) : MemberRefResult;
 
     private static readonly EmptyArgsResult EmptyArgs = new ();
-}
+    private static readonly PassThroughArgsResult PassThroughArgsRes = new ();
+ }
