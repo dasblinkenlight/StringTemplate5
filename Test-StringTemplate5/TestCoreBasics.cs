@@ -164,7 +164,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")));
         var result = Render(template, ["u"], ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        Assert.Equal(["no such property or can't access: User.qqq"], Errors);
+        Assert.Equal(["no such property or can't access: Test_StringTemplate5.AbstractParserTester+User.qqq"], Errors);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")), ("qqq", null));
         var result = Render(template, ["u", "qqq"], ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        Assert.Equal(["no such property or can't access: User.null"], Errors);
+        Assert.Equal(["no such property or can't access: Test_StringTemplate5.AbstractParserTester+User.null"], Errors);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")), ("name", 100));
         var result = Render(template, ["u", "name"], ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
-        Assert.Equal(["no such property or can't access: User.100"], Errors);
+        Assert.Equal(["no such property or can't access: Test_StringTemplate5.AbstractParserTester+User.100"], Errors);
     }
 
     [Fact]

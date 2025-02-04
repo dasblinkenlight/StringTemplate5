@@ -60,6 +60,16 @@ public class TestStringUtility {
         { "xyz",          "xyz"      }
     };
 
+    public static readonly TheoryData<string,string> replaceEscapedRightAngleData = new() {
+        { "",        ""        },
+        { "<\\>",    "<\\>"    },
+        {@"<\\>",   @"<\\>"    },
+        { "<<a>\\>", "<<a>>"   },
+        { "\\n",     "\\n"     },
+        { "<<\\>>>", "<<\\>>>" },
+        { "<<\\>>",  "<<>>"    }
+    };
+
     [Theory]
     [MemberData(nameof(unquoteData))]
     public void TestUnquote(string input, string expected, int quoteLength) =>
@@ -79,5 +89,10 @@ public class TestStringUtility {
     [MemberData(nameof(unescapeData))]
     public void TestUnescape(string input, string expected) =>
         Assert.Equal(expected, input.Unescape());
+
+    [Theory]
+    [MemberData(nameof(replaceEscapedRightAngleData))]
+    public void TestReplaceEscapedRightAngle(string input, string expected) =>
+        Assert.Equal(expected, input.ReplaceEscapedRightAngle());
 
 }

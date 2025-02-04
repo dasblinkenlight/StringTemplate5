@@ -370,8 +370,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         try {
             return adaptorDelegate(obj, property, propName);
         } catch (TemplateNoSuchPropertyException e) {
-            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty,
-                e, $"{obj.GetType().Name}.{propName}");
+            ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, e, e.PropertyName);
         }
         return null;
     }

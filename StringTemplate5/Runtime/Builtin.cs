@@ -19,18 +19,14 @@ internal static class Builtin {
      *  itself if single-valued.  Used in &lt;names:First()&gt;
      */
     internal static object? First(object? obj) {
-        if (obj == null) {
-            return null;
+        switch (obj) {
+            case null:
+                return null;
+            case IList list:
+                return list.Count != 0 ? list[0] : null;
         }
-        var res = obj;
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return res;
-        }
-        if (it.MoveNext()) {
-            res = it.Current;
-        }
-        return res;
+        var it = GetEnumeratorOrSingleton(obj);
+        return it.MoveNext() ? it.Current : obj;
     }
 
     /** Return the last attribute if multiple valued or the attribute
@@ -42,13 +38,10 @@ internal static class Builtin {
             case null:
                 return null;
             case IList list:
-                return list[^1];
+                return list.Count != 0 ? list[^1] : null;
         }
         var last = obj;
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return last;
-        }
+        var it = GetEnumeratorOrSingleton(obj);
         while (it.MoveNext()) {
             last = it.Current;
         }
@@ -62,10 +55,7 @@ internal static class Builtin {
         if (obj == null) {
             return null;
         }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return null;
-        }
+        var it = GetEnumeratorOrSingleton(obj);
         if (!it.MoveNext()) {
             return null; // return null if empty
         }
@@ -81,30 +71,27 @@ internal static class Builtin {
         if (obj == null) {
             return null;
         }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return null;
-        }
+        var it = GetEnumeratorOrSingleton(obj);
         var a = new List<object?>();
         while (it.MoveNext()) {
             a.Add(it.Current);
         }
+        if (a.Count == 0) {
+            return null;
+        }
         // remove the last item
         a.RemoveAt(a.Count - 1);
 
-        // Trunc(x)==null when x single-valued attribute
+        // Trunc(x)==empty when x single-valued attribute
         return a;
     }
 
-    /** Return a new list null values removed. */
+    /** Return a new list with null values removed. */
     internal static object? Strip(object? obj) {
         if (obj == null) {
             return null;
         }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is not IEnumerator it) {
-            return obj; // Strip(x)==x when x single-valued attribute
-        }
+        var it = GetEnumeratorOrSingleton(obj);
         var res = new List<object?>();
         while (it.MoveNext()) {
             var current = it.Current;
@@ -122,16 +109,13 @@ internal static class Builtin {
         if (obj == null) {
             return null;
         }
-        obj = GetEnumeratorOrSingleton(obj);
-        if (obj is IEnumerator it) {
-            var res = new List<object?>();
-            while (it.MoveNext()) {
-                res.Add(it.Current);
-            }
-            res.Reverse();
-            return res;
+        var it = GetEnumeratorOrSingleton(obj);
+        var res = new List<object?>();
+        while (it.MoveNext()) {
+            res.Add(it.Current);
         }
-        return obj;
+        res.Reverse();
+        return res;
     }
 
     /** Return the length of a mult-valued attribute or 1 if it is a

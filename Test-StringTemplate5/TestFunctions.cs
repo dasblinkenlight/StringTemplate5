@@ -5,202 +5,149 @@ public class TestFunctions : AbstractParserTester {
     public TestFunctions(ITestOutputHelper output) : base(output) {
     }
 
-    [Fact]
-    public void TestFirst() {
-        const string template = "<first(names)>";
-        List<string> names = ["Ter", "Tom"];
-        var ctx = MakeRuntimeContext().WithAttributes(("names", names));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+    public static readonly TheoryDataRow<string?[]?,string,string>[] firstAndLastData = [
+        new (null, "", ""),
+        new ([], "", ""),
+        new (["Ter", "Tom", "Sriram"], "Ter", "Sriram"),
+        new (["Tom"], "Tom", "Tom")
+    ];
+
+    [Theory]
+    [MemberData(nameof(firstAndLastData))]
+    public void TestFirstLast(string?[]? input, string expectedFirst, string expectedLast) {
+        const string templateFirst = "<first(names)>";
+        const string templateLast = "<last(names)>";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", input));
+        var resultFirst = Render(templateFirst, ["names"], ctx);
+        Assert.Equal(expectedFirst, resultFirst);
+        var resultLast = Render(templateLast, ["names"], ctx);
+        Assert.Equal(expectedLast, resultLast);
+    }
+
+    [Theory]
+    [MemberData(nameof(firstAndLastData))]
+    public void TestFirstLastEnum(string?[]? input, string expectedFirst, string expectedLast) {
+        const string templateFirst = "<first(names)>";
+        const string templateLast = "<last(names)>";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", AsEnumerable(input)));
+        var resultFirst = Render(templateFirst, ["names"], ctx);
+        Assert.Equal(expectedFirst, resultFirst);
+        var resultLast = Render(templateLast, ["names"], ctx);
+        Assert.Equal(expectedLast, resultLast);
+    }
+
+    public static readonly TheoryDataRow<string?[]?,int,int>[] lengthData = [
+        new (null, 0, 0),
+        new ([], 0, 0),
+        new (["Ter", "Tom", "Sriram"],3, 3),
+        new (["Tom"], 1, 1),
+        new (["Tom", null], 2, 1),
+        new ([null, "Tom", null], 3, 1),
+        new ([null, null, null], 3, 0),
+    ];
+
+    [Theory]
+    [MemberData(nameof(lengthData))]
+    public void TestLength(string?[]? input, int expectedAll, int expectedStripped) {
+        const string templateAll = "<length(names)>";
+        const string templateStrip = "<length(strip(names))>";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", input));
+        var resultAll = Render(templateAll, ["names"], ctx);
+        Assert.Equal($"{expectedAll}", resultAll);
+        var resultStrip = Render(templateStrip, ["names"], ctx);
+        Assert.Equal($"{expectedStripped}", resultStrip);
+    }
+
+    [Theory]
+    [MemberData(nameof(lengthData))]
+    public void TestLengthEnum(string?[]? input, int expectedAll, int expectedStripped) {
+        const string templateAll = "<length(names)>";
+        const string templateStrip = "<length(strip(names))>";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", AsEnumerable(input)));
+        var resultAll = Render(templateAll, ["names"], ctx);
+        Assert.Equal($"{expectedAll}", resultAll);
+        var resultStrip = Render(templateStrip, ["names"], ctx);
+        Assert.Equal($"{expectedStripped}", resultStrip);
     }
 
     [Fact]
-    public void TestLength() {
+    public void TestLengthNotEnumerable() {
         const string template = "<length(names)>";
-        List<string> names = ["Ter", "Tom"];
-        var ctx = MakeRuntimeContext().WithAttributes(("names", names));
-        const string expected = "2";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", 5));
         var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+        Assert.Equal("1", result);
+        ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
+        result = Render(template, ["names"], ctx);
+        Assert.Equal("1", result);
     }
 
     [Fact]
-    public void TestLengthWithNullValues() {
+    public void TestLengthEnumerator() {
         const string template = "<length(names)>";
-        List<string?> names = ["Ter", null, "Tom", null];
-        var ctx = MakeRuntimeContext().WithAttributes(("names", names));
-        const string expected = "4";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+        string[] names = ["Ter", "Tom"];
+        var ctx = MakeRuntimeContext().WithAttributes(("names", names.GetEnumerator()));
+        var resultAll = Render(template, ["names"], ctx);
+        Assert.Equal("2", resultAll);
     }
 
-    [Fact]
-    public void TestFirstOp() {
-        const string template = "<first(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"),("names", "Tom"),("names", "Sriram"));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+    public static readonly TheoryDataRow<string?[]?,string,string>[] truncAndRestData = [
+        new (null, "", ""),
+        new ([], "", ""),
+        new (["Ter", "Tom", "Sriram"], "Ter, Tom", "Tom, Sriram"),
+        new (["Tom"], "", "")
+    ];
+
+    [Theory]
+    [MemberData(nameof(truncAndRestData))]
+    public void TestTruncRest(string?[]? input, string expectedFirst, string expectedLast) {
+        const string templateTrunc = "<trunc(names); separator=\", \">";
+        const string templateRest = "<rest(names); separator=\", \">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", input));
+        var resultTrunc = Render(templateTrunc, ["names"], ctx);
+        Assert.Equal(expectedFirst, resultTrunc);
+        var resultRest = Render(templateRest, ["names"], ctx);
+        Assert.Equal(expectedLast, resultRest);
     }
 
-    [Fact]
-    public void TestFirstOpList() {
-        const string template = "<first(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+    [Theory]
+    [MemberData(nameof(truncAndRestData))]
+    public void TestTruncRestEnum(string?[]? input, string expectedFirst, string expectedLast) {
+        const string templateTrunc = "<trunc(names); separator=\", \">";
+        const string templateRest = "<rest(names); separator=\", \">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", AsEnumerable(input)));
+        var resultTrunc = Render(templateTrunc, ["names"], ctx);
+        Assert.Equal(expectedFirst, resultTrunc);
+        var resultRest = Render(templateRest, ["names"], ctx);
+        Assert.Equal(expectedLast, resultRest);
     }
 
-    [Fact]
-    public void TestFirstOpArray() {
-        const string template = "<first(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+    public static readonly TheoryDataRow<string?[]?,string>[] stripData = [
+        new (null, ""),
+        new ([], ""),
+        new ([null], ""),
+        new ([null, null, null], ""),
+        new ([null, "Tom", null, null, "Sriram", null], "Tom, Sriram"),
+        new ([null, "Tom", null, null, "Sriram"], "Tom, Sriram"),
+        new (["Tom", null, null, "Sriram", null], "Tom, Sriram"),
+        new (["Tom"], "Tom")
+    ];
+
+    [Theory]
+    [MemberData(nameof(stripData))]
+    public void TestStrip(string?[]? input, string expected) {
+        const string template = "<strip(names); separator=\", \">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", input));
+        var resultTrunc = Render(template, ["names"], ctx);
+        Assert.Equal(expected, resultTrunc);
     }
 
-    [Fact]
-    public void TestFirstOpPrimitiveArray() {
-        const string template = "<first(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
-        const string expected = "0";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestTruncOp() {
-        const string template = "<trunc(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
-        const string expected = "Ter, Tom";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestTruncOpList() {
-        const string template = "<trunc(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
-        const string expected = "Ter, Tom";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestTruncOpArray() {
-        const string template = "<trunc(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
-        const string expected = "Ter, Tom";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestTruncOpPrimitiveArray() {
-        const string template = "<trunc(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
-        const string expected = "0, 1";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestRestOp() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
-        const string expected = "Tom, Sriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestRestOpList() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
-        const string expected = "Tom, Sriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestRestOpArray() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
-        const string expected = "Tom, Sriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestRestOpPrimitiveArray() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
-        const string expected = "1, 2";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestRestOpEmptyList() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>()));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
-    public void TestRestOpEmptyArray() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", Array.Empty<string>()));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
-    public void TestRestOpEmptyPrimitiveArray() {
-        const string template = "<rest(names); separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", Array.Empty<int>()));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
-    public void TestLastOp() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
-        const string expected = "Sriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastOpList() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>(["Ter", "Tom", "Sriram"])));
-        const string expected = "Sriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastOpArray() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter", "Tom", "Sriram" }));
-        const string expected = "Sriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastOpPrimitiveArray() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0, 1, 2 }));
-        const string expected = "2";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
+    [Theory]
+    [MemberData(nameof(stripData))]
+    public void TestStripEnum(string?[]? input, string expected) {
+        const string template = "<strip(names); separator=\", \">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", AsEnumerable(input)));
+        var resultTrunc = Render(template, ["names"], ctx);
+        Assert.Equal(expected, resultTrunc);
     }
 
     [Fact]
@@ -214,59 +161,6 @@ public class TestFunctions : AbstractParserTester {
             ("names", "Sriram"),
             ("names", null));
         const string expected = "TomSriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestStripOpList() {
-        const string template = "<strip(names); null=\"n/a\">";
-        var ctx = MakeRuntimeContext()
-            .WithAttributes(("names", new List<string?>([null, "Tom", null, null, "Sriram", null])));
-        const string expected = "TomSriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestStripOpArray() {
-        const string template = "<strip(names); null=\"n/a\">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { null, "Tom", null, null, "Sriram", null }));
-        const string expected = "TomSriram";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLengthStrip() {
-        const string template = "<length(strip(names))>";
-        var ctx = MakeRuntimeContext().WithAttributes(
-            ("names", null),
-            ("names", "Tom"),
-            ("names", null),
-            ("names", null),
-            ("names", "Sriram"),
-            ("names", null));
-        const string expected = "2";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLengthStripList() {
-        const string template = "<length(strip(names))>";
-        var ctx = MakeRuntimeContext()
-            .WithAttributes(("names", new List<string?>([null, "Tom", null, null, "Sriram", null])));
-        const string expected = "2";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLengthStripArray() {
-        const string template = "<length(strip(names))>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { null, "Tom", null, null, "Sriram", null }));
-        const string expected = "2";
         var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
     }
@@ -489,83 +383,6 @@ public class TestFunctions : AbstractParserTester {
     }
 
     [Fact]
-    public void TestFirstWithOneAttributeOp() {
-        const string template = "<first(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastWithOneAttributeOp() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastWithLengthOneListAttributeOp() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>{ "Ter" }));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastWithLengthOneArrayAttributeOp() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter" }));
-        const string expected = "Ter";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestLastWithLengthOnePrimitiveArrayAttributeOp() {
-        const string template = "<last(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0 }));
-        const string expected = "0";
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void TestRestWithOneAttributeOp() {
-        const string template = "<rest(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
-    public void TestRestWithLengthOneListAttributeOp() {
-        const string template = "<rest(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new List<string>{ "Ter" }));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
-    public void TestRestWithLengthOneArrayAttributeOp() {
-        const string template = "<rest(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { "Ter" }));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
-    public void TestRestWithLengthOnePrimitiveArrayAttributeOp() {
-        const string template = "<rest(names)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", new[] { 0 }));
-        var result = Render(template, ["names"], ctx);
-        Assert.Equal(string.Empty, result);
-    }
-
-    [Fact]
     public void TestRepeatedRestOp() {
         const string template = "<rest(names)>, <rest(names)>"; // gets 2nd element;
         var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"));
@@ -665,7 +482,7 @@ public class TestFunctions : AbstractParserTester {
     }
 
     [Fact]
-    public void TestTrimInvalid() {
+    public void TestTrimNonStringError() {
         const string template = "<trim(name)>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", 12345));
         var result = Render(template, ["name"], ctx, expectErrors: true);
@@ -683,13 +500,21 @@ public class TestFunctions : AbstractParserTester {
     }
 
     [Fact]
-    public void TestStrlenNonString() {
+    public void TestStrlenNonStringError() {
         const string template = "<strlen(name)>";
         var ctx = MakeRuntimeContext().WithAttributes(("name", 12345));
         const string expected = "0";
         var result = Render(template, ["name"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
         Assert.Equal(["function strlen expects a string not System.Int32"], Errors);
+    }
+
+    [Fact]
+    public void TestReversNull() {
+        const string template = "<reverse(names); separator=\", \">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", null));
+        var result = Render(template, ["names"], ctx);
+        Assert.Equal(String.Empty, result);
     }
 
     [Fact]
@@ -726,6 +551,12 @@ public class TestFunctions : AbstractParserTester {
         const string expected = "2, 1, 0";
         var result = Render(template, ["names"], ctx);
         Assert.Equal(expected, result);
+    }
+
+    private static IEnumerable<string?> AsEnumerable(string?[]? array) {
+        foreach (var s in array ?? []) {
+            yield return s;
+        }
     }
 
 }

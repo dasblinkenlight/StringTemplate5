@@ -62,14 +62,14 @@ internal static partial class StringUtility {
             var c = s[i];
             switch (c) {
                 case '<' when s[i..].StartsWith(@"<\\>"):
-                    res.Append("<\\\\>");
+                    res.Append(@"<\\>");
                     i += @"<\\>".Length;
                     continue;
-                case '>' when s.Substring(i).StartsWith(">\\>"):
+                case '>' when s[i..].StartsWith(">\\>"):
                     res.Append(">>");
                     i += ">\\>".Length;
                     continue;
-                case '\\' when s.Substring(i).StartsWith("\\>>") && !s.Substring(i).StartsWith("\\>>>"):
+                case '\\' when s[i..].StartsWith("\\>>") && !s[i..].StartsWith("\\>>>"):
                     res.Append(">>");
                     i += "\\>>".Length;
                     continue;
