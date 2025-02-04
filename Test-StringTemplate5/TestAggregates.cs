@@ -43,4 +43,16 @@ public class TestAggregates : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
+    [Fact]
+    public void TestAddManyErrors() {
+        var ctx = MakeRuntimeContext();
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{y,z}")); // no values
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x{y,z}", 1, 2)); // no dot
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.y,z}", 1, 2)); // no opening brace
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{y,z", 1, 2)); // no closing brace
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{ }", 1, 2)); // empty prop list
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{,}", 1, 2)); // empty props
+        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{y}", 1, 2)); // number of attributes and values mismatch
+    }
+
 }

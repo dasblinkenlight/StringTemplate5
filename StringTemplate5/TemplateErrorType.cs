@@ -2,6 +2,7 @@ namespace StringTemplate5;
 
 public enum TemplateErrorType {
     // Run-time semantic errors
+    ErrorRunningTemplate,
     NoSuchTemplate,
     NoImportedTemplate,
     NoSuchAttribute,
@@ -49,6 +50,7 @@ public enum TemplateErrorType {
 public static class TemplateErrorTypeExtensions {
 
     public static string GetMessageFormat(this TemplateErrorType errorType) => errorType switch {
+        TemplateErrorType.ErrorRunningTemplate => "Error detected while running template {0}: {1}",
         TemplateErrorType.NoSuchTemplate => "no such template: {0}",
         TemplateErrorType.NoImportedTemplate => "no such template: super.{0}",
         TemplateErrorType.NoSuchAttribute => "attribute {0} isn't defined",

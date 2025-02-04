@@ -9,13 +9,28 @@ public class TestRenderers : AbstractParserTester {
 
     [Fact]
     public void TestRendererForGroup() {
-        const string template = "datetime: <created>";
-        var ctx = MakeRuntimeContext().WithAttributes(("created", new DateTime(2005, 7, 5)));
+        const string template = "datetime: <dt> datetimeoffset: <dto>";
+        var ctx = MakeRuntimeContext().WithAttributes(
+            ("dt", new DateTime(2005, 7, 5)),
+            ("dto", new DateTimeOffset(new DateTime(2006, 8, 6))));
         ctx.RegisterRenderer(typeof(DateTime), Renderer.ForDate);
         ctx.RegisterRenderer(typeof(DateTimeOffset), Renderer.ForDate);
-        const string expecting = "datetime: 07/05/2005 00:00";
-        var result = Render(template, ["created"], ctx);
+        const string expecting = "datetime: 07/05/2005 00:00 datetimeoffset: 08/06/2006 00:00";
+        var result = Render(template, ["dt", "dto"], ctx);
         Assert.Equal(expecting, result);
+    }
+
+    [Fact]
+    public void TestRendererInvalidType() {
+        const string template = "invalid: <dt>";
+        var ctx = MakeRuntimeContext().WithAttributes(("dt", 123));
+        ctx.RegisterRenderer(typeof(int), Renderer.ForDate); // This is invalid
+        const string expecting = "invalid: ";
+        var result = Render(template, ["created"], ctx, expectErrors: true);
+        Assert.Equal(expecting, result);
+        Assert.Equal(
+            ["Error detected while running template <anonymous>: "+
+             "Date renderer expects DateTime or DateTimeOffset"], Errors);
     }
 
     [Fact]
@@ -62,12 +77,32 @@ public class TestRenderers : AbstractParserTester {
     }
 
     [Fact]
-    public void TestRendererWithFormatAndList() {
+    public void TestRendererWithFormatAndListUpper() {
         const string template = "The names: <names; format=\"upper\">";
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "ter"), ("names", "tom"), ("names", "sriram"));
+        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "tom"), ("names", "Sriram"));
         ctx.RegisterRenderer(typeof(string), Renderer.ForString);
         const string expecting = "The names: TERTOMSRIRAM";
         var result = Render(template, ["names"], ctx);
+        Assert.Equal(expecting, result);
+    }
+
+    [Fact]
+    public void TestRendererWithFormatAndListLower() {
+        const string template = "The names: <names; format=\"lower\">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
+        ctx.RegisterRenderer(typeof(string), Renderer.ForString);
+        const string expecting = "The names: tertomsriram";
+        var result = Render(template, ["names"], ctx);
+        Assert.Equal(expecting, result);
+    }
+
+    [Fact]
+    public void TestRendererWithFormatAndListNull() {
+        const string template = "The names: <names; format=fmt>";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"), ("fmt", null));
+        ctx.RegisterRenderer(typeof(string), Renderer.ForString);
+        const string expecting = "The names: TerTomSriram";
+        var result = Render(template, ["names", "fmt"], ctx);
         Assert.Equal(expecting, result);
     }
 

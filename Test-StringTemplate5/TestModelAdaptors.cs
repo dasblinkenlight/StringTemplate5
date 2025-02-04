@@ -79,8 +79,6 @@ public class TestModelAdaptors : AbstractParserTester {
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
-        Assert.NotNull(ctx.GetModelAdaptor(typeof(User))); // get User, SuperUser into cache
-        Assert.NotNull(ctx.GetModelAdaptor(typeof(SuperUser)));
         ctx.RegisterModelAdaptor(typeof(User), GetUserPropertyConst);
         // cache should be reset so we see new adaptor
         var st = group.FindTemplate("foo");

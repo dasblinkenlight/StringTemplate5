@@ -110,7 +110,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         var propString = aggregateSpec.Substring(dot + 2, aggregateSpec.Length - dot - 3);
         propString = propString.Trim();
         var propNames = propString.Split(',').Select(a => a.Trim()).ToArray();
-        if (propNames == null || propNames.Length == 0) {
+        if (propNames.Any(string.IsNullOrWhiteSpace)) {
             throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
         }
         if (values.Length != propNames.Length) {
@@ -129,9 +129,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public void RegisterModelAdaptor(Type forType, ModelAdaptorDelegate modelAdaptorDelegate) =>
         _adaptors[forType] = modelAdaptorDelegate;
-
-    internal ModelAdaptorDelegate? GetModelAdaptor(Type forType) =>
-        _adaptors.TryGetValue(forType, out var modelAdaptor) ? modelAdaptor : null;
 
     private static AttributeList ConvertToAttributeList(object? value) {
         AttributeList multi;
@@ -414,7 +411,13 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(template, args, allowMissingVars);
-        ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
+        try {
+            ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
+        } catch (InvalidOperationException) {
+            throw;
+        } catch (Exception e) {
+            ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
+        }
         return writer.ToString();
     }
 
