@@ -7,7 +7,7 @@ internal class CompileTimeTemplateMessage : TemplateMessage {
 
     private readonly IToken? _token;
 
-    private readonly string? _sourceName;
+    private readonly string _sourceName;
 
     public CompileTimeTemplateMessage(TemplateErrorType errorType, string sourceName,
         IToken? token, Exception? cause, object[] args)
@@ -21,20 +21,16 @@ internal class CompileTimeTemplateMessage : TemplateMessage {
             var re = Cause as RecognitionException;
             var line = 0;
             var charPos = -1;
-            if (_token != null) {
+            if (re?.OffendingToken != null) {
+                line = re.OffendingToken.Line;
+                charPos = re.OffendingToken.Column;
+            } else if (_token != null) {
                 line = _token.Line;
                 charPos = _token.Column;
             }
-            else if (re?.OffendingToken != null) {
-                line = re.OffendingToken.Line;
-                charPos = re.OffendingToken.Column;
-            }
             var filepos = line + ":" + charPos;
             var format = ErrorType.GetMessageFormat();
-            if (_sourceName != null) {
-                return _sourceName + " " + filepos + ": " + string.Format(format, _arg0, _arg1, _arg2);
-            }
-            return filepos + ": " + string.Format(format, _arg0, _arg1);
+            return _sourceName + " " + filepos + ": " + string.Format(format, _arg0, _arg1, _arg2);
         }
     }
 

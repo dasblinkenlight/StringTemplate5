@@ -95,7 +95,29 @@ public class TestIndirection : AbstractParserTester {
     }
 
     [Fact]
-    public void TestIndirectInvalidtTemplateError() {
+    public void TestIndirectTemplateLookupByTemplate() {
+        const string templates = """
+            main(data, name) ::= <<
+            <data:(name)()>
+            >>
+            thisOne(x) ::= "[<x>]"
+            theName() ::= "thisOne"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var name = group.FindTemplate("theName");
+        Assert.NotNull(name);
+        var ctx = MakeRuntimeContext()
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("data", new [] {1, 2, 3}), ("name", name));
+        var result = Render(st, ctx);
+        const string expected = "[1][2][3]";
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestIndirectInvalidTemplateError() {
         const string template = "main(x) ::= << <(x)(x)> >>";
         var group = ParseGroup(template);
         var ctx = MakeRuntimeContext();

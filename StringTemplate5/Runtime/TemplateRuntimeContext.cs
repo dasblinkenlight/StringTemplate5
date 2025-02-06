@@ -377,7 +377,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     internal CompiledTemplate? GetTemplate(object? nameObj) {
         if (nameObj != null) {
-            var name = nameObj.ToString()!;
+            var name = ToString(nameObj)!;
             var res = TemplateLookup.GetValueOrDefault(name);
             if (res == null) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
