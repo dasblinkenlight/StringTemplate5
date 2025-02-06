@@ -740,6 +740,15 @@ public class TestCoreBasics : AbstractParserTester {
     }
 
     [Fact]
+    public void TestSimpleSubtemplate() {
+        const string template = "<names:{xyz}; separator=\", \">";
+        var ctx = MakeRuntimeContext().WithAttributes(("names", 0), ("names", new[] { 1, 2 }));
+        const string expected = "xyz, xyz, xyz";
+        var result = Render(template, ["names"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestArrayOfTemplates() {
         const string template = "<foo>!";
         var t = new [] {
@@ -807,7 +816,18 @@ public class TestCoreBasics : AbstractParserTester {
     }
 
     [Fact]
-    public void TestParameterMismatchInRotationGroup() {
+    public void TestInvalidZipGroupError() {
+        const string template = "<x,y>";
+        var ctx = MakeRuntimeContext();
+        Render(template, ["x", "y"], ctx, expectErrors: true);
+        Assert.Equal(
+            ["<anonymous> 0:4: extraneous input '>' expecting {COLON, COMMA}",
+            "<anonymous> 0:3: Zip group of 2 elements needs to be mapped to a template group with 2 parameters"],
+            Errors);
+    }
+
+    [Fact]
+    public void TestInconsistentFormalParametersInRotationGroup() {
         const string templates = """
             main() ::= <<
             <["a", "b", "c"],["x", "y", "z"]:foo(),bar()>
@@ -820,7 +840,39 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         Render(st, ctx, expectErrors: true);
-        Assert.Equal(["expected 2 formal parameters; got 1"], Errors);
+        Assert.Equal(["all templates in rotation group must have the same number of formal parameters; got [2, 1]"], Errors);
+    }
+
+    [Fact]
+    public void TestNamedFormalParameterMismatchInRotationGroup() {
+        const string templates = """
+            main() ::= <<
+            <["a", "b", "c"],["x", "y", "z"]:foo(),bar()>
+            >>
+            foo(x) ::= "FOO:<x><y>"
+            bar(x) ::= "BAR:<x>"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["template has 1 declared parameter(s) but mapped across 2 value(s)"], Errors);
+    }
+
+    [Fact]
+    public void TestAnonymousFormalParameterMismatchInRotationGroup() {
+        const string templates = """
+            main() ::= <<
+            <["a", "b", "c"],["x", "y", "z"],["p","q","r"]:{x|<x>},{y|<y>}>
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        Render(st, ctx, expectErrors: true);
+        Assert.Equal(["anonymous template has 1 declared parameter(s) but mapped across 3 value(s)"], Errors);
     }
 
     [Fact]

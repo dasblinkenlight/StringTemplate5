@@ -283,20 +283,23 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         Debug.Assert(extraArgs.Length == templates.Length);
         var enumerators = inputs.Select(Builtin.GetEnumeratorOrSingleton).ToArray();
-        // all templates in a rotation group must match the number of explicit parameters with extra args
-        foreach (var (template, args) in templates.Where(t => t != null).Zip(extraArgs, (t, a) => (t, a))) {
-            var numArgs = args.Arguments.Length + enumerators.Length;
-            if (numArgs != template!.Parameters.Count) {
-                ErrorListener.RuntimeError(TemplateErrorType.FormalParametersMismatch,
-                    null, enumerators.Length, template.Parameters.Count);
-                return [];
-            }
-        }
         var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
             ErrorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
                 null, string.Join(", ", numParams));
             return [];
+        }
+        // all templates in a rotation group must match the number of explicit parameters with extra args
+        foreach (var (template, args) in templates.Where(t => t != null).Zip(extraArgs, (t, a) => (t, a))) {
+            var numArgs = args.Arguments.Length + enumerators.Length;
+            if (numArgs != template!.Parameters.Count) {
+                ErrorListener.RuntimeError(
+                    template.IsAnonymous ?
+                        TemplateErrorType.AnonMapArgumentCountMismatch :
+                        TemplateErrorType.MapArgumentCountMismatch,
+                    null, template.Parameters.Count, enumerators.Length);
+                return [];
+            }
         }
         // iterate until none of the iterators can produce a value
         var iterationCount = 0;

@@ -236,6 +236,32 @@ public class TestLineWrap : AbstractParserTester {
     }
 
     [Fact]
+    public void TestLineWrapForNamedTemplateAnchored() {
+        const string templates = """
+            main(data) ::= <<---<data:print(); wrap="!+\n!">===>>
+            print(x) ::= <<<x;wrap>[<i>]>>
+            name() ::= "r"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var name = group.FindTemplate("name");
+        Assert.NotNull(name);
+        var ctx = MakeRuntimeContext(lineWidth: 9)
+            .WithTemplatesInGroup(group)
+            .WithAttributes(("data", Enumerable.Range(0, 9).Select(_ => name)));
+        const string expected = """
+            ---r[1]r[2]!+
+            !r[3]r[4]!+
+            !r[5]r[6]!+
+            !r[7]r[8]!+
+            !r[9]===
+            """;
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestLineWrapForAnonTemplateComplicatedWrap() {
         const string templates = """
             top(s) ::= <<  <s>.>>

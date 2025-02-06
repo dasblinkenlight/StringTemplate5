@@ -173,17 +173,6 @@ internal class TemplateGroupReader {
         AddTemplate(fullyQualifiedTemplateName, compiledTemplate, templateDef.name, regionType);
         // make regions from this template available for look-up in the group
         foreach (var regionTemplate in compiledTemplate.RegionTemplates) {
-            if (_templates.TryGetValue(regionTemplate.Name, out var existing) && existing.RegionType == RegionType.Embedded) {
-                if (regionTemplate.IsEmpty) {
-                    // implicit definition following an explicit one is ignored
-                    continue;
-                }
-                var unmangled =  TemplateGroup.UnmangledRegionName(regionTemplate.Name, out var t, out var r) ?
-                    $"{t}.{r}" : compiledTemplate.Name;
-                _errorListener.CompileTimeError(
-                    TemplateErrorType.HiddenEmbeddedRegionDefinition, _sourceName, existing.Token, null, unmangled);
-                continue;
-            }
             AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
                 regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
         }
@@ -401,7 +390,7 @@ internal class TemplateGroupReader {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchRegion, _sourceName, token, null, t!, r!);
             return;
         }
-        _templates[fullName] = new (template, token, regionType);
+        _templates[fullName] = new (template, regionType);
     }
 
     private class ParseErrorListener : BaseErrorListener {
@@ -418,7 +407,7 @@ internal class TemplateGroupReader {
         }
     }
 
-    private record TemplateDefinition(CompiledTemplate Template, IToken Token, RegionType? RegionType = null);
+    private record TemplateDefinition(CompiledTemplate Template, RegionType? RegionType = null);
 
     private abstract record ReaderResult;
     private record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;

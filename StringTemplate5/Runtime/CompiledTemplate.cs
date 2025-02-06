@@ -14,7 +14,9 @@ internal class CompiledTemplate : ITemplate {
     public string Description { get; }
     public ITemplateGroup Group => _nativeGroup;
     public IReadOnlyList<IFormalParameter> Parameters => _parameters;
+    internal const string AnonymousSubtemplatePrefix = "_sub";
     internal bool IsEmpty { get; private set; }
+    internal bool IsAnonymous => Name.StartsWith(AnonymousSubtemplatePrefix);
 
     private readonly IReadOnlyList<FormalParameter> _parameters;
     private readonly SortedList<string,int> _argLookup;

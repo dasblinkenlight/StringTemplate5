@@ -107,10 +107,7 @@ public class TestRegions : AbstractParserTester {
 
     [Fact]
     public void TestRedefineEmbeddedRegion() {
-        const string g = """
-            a() ::= <<[<@r>foo<@end>][<@r>bar<@end>]>>
-
-            """;
+        const string g = "a() ::= <<[<@r>foo<@end>][<@r>bar<@end>]>>";
         var group = ParseGroup(g);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var st = group.FindTemplate("a");
@@ -119,7 +116,7 @@ public class TestRegions : AbstractParserTester {
         var result = Render(st, ctx, expectErrors:true);
         Assert.Equal(expected, result);
         const string expectedError =
-            "<str> 1:0: the explicit definition of region a.r hides an embedded definition in the same group";
+            "<str> 1:0: region a.r is embedded and thus already implicitly defined";
         Assert.Equal([expectedError], Errors);
     }
 

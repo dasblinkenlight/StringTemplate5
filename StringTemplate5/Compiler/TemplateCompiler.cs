@@ -20,8 +20,9 @@ internal class TemplateCompiler {
     private readonly string _templateName;
     private bool _isAfterIndent;
     private bool _isIndirect;
+    bool _hasSyntaxErrors;
+
     private SymbolTable _symbolTable = new();
-    private const string SubtemplatePrefix = "_sub";
     private const string SubtemplateArgI = "i";
     private const string SubtemplateArgI0 = "i0";
     private const string ImplicitParameterName = "it";
@@ -55,8 +56,6 @@ internal class TemplateCompiler {
             delimiterStopChar: delimiterStopChar ?? '>');
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateParser(tokens);
-        parser.RemoveErrorListeners();
-        parser.AddErrorListener(new ParseErrorListener(errorListener));
         return Compile(parser, name, template, errorListener, parameters);
     }
 
@@ -68,6 +67,8 @@ internal class TemplateCompiler {
         FormalParameter[]? parameters
     ) {
         var visitor = new TemplateCompiler(name, errorListener, parameters);
+        parser.RemoveErrorListeners();
+        parser.AddErrorListener(new ParseErrorListener(errorListener, visitor));
         var expression = visitor.VisitFullTemplate(parser.fullTemplate());
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression.Block, lambdaParams).Compile();
         var parametersInOrder = visitor._symbolTable.ToFormalParameters();
@@ -365,7 +366,8 @@ internal class TemplateCompiler {
             res = ExpressionWriteString(element.TEXT().GetText().Unescape());
         } else if (element.NEWLINE() != null) {
             res = ExpressionWriteNewline();
-        } else if (element.expr() != null) {
+        } else {
+            Debug.Assert(element.expr() != null);
             var expression = VisitExpr(element.expr()).Expr;
             Expression options = nullStrArrayExpr;
             if (element.option() != null && element.option().Length != 0) {
@@ -376,8 +378,6 @@ internal class TemplateCompiler {
                 options = Expression.NewArrayInit(typeof(string), initializers);
             }
             res = ExpressionWriteObject(expression, options);
-        } else {
-            throw new InvalidOperationException("VisitSingleElement does not cover all cases");
         }
         return new SingleElementResult(res);
     }
@@ -417,7 +417,7 @@ internal class TemplateCompiler {
         var parameters = _symbolTable.ToFormalParameters();
         // store new subtemplate
         var subtemplate = new CompiledTemplate(
-            $"{SubtemplatePrefix}{_subTemplates.Count}",
+            $"{CompiledTemplate.AnonymousSubtemplatePrefix}{_subTemplates.Count}",
             subTemplate.template().GetText(),
             parameters,
             impl);
@@ -511,12 +511,16 @@ internal class TemplateCompiler {
 
     private ExpressionResult VisitExpr(TemplateParser.ExprContext expr) {
         var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
+        Debug.Assert(memberExprs.Count != 0);
         if (expr.COLON().Length == 0) {
-            if (memberExprs.Count != 1) {
-                throw new InvalidOperationException(
-                    $"Member expression visitor must return 1 item; returned: {memberExprs.Count}");
+            if (memberExprs.Count == 1) {
+                return memberExprs.Single();
             }
-            return memberExprs.Single();
+            Debug.Assert(_hasSyntaxErrors);
+            var priorTok = expr.memberExpr().Last().Stop;
+            _errorListener.CompileTimeError(TemplateErrorType.ZipGroupRequiresTemplate,
+                priorTok.TokenSource.SourceName, priorTok, null, memberExprs.Count);
+            return memberExprs.Last();
         }
         var templateRefGroups = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
         var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Expr));
@@ -544,19 +548,17 @@ internal class TemplateCompiler {
         if (templateRef.subtemplate() != null) {
             return new MapTemplateRefResult(VisitSubtemplate(templateRef.subtemplate()).Expr, EmptyArgs);
         }
-        if (templateRef.expr() != null) {
-            var oldIndirect = _isIndirect;
-            try {
-                // indirect template reference inside parentheses
-                _isIndirect = true;
-                var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
-                var args = VisitArgs(templateRef.args());
-                return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr), args);
-            } finally {
-                _isIndirect = oldIndirect;
-            }
+        Debug.Assert(templateRef.expr() != null);
+        var oldIndirect = _isIndirect;
+        try {
+            // indirect template reference inside parentheses
+            _isIndirect = true;
+            var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
+            var args = VisitArgs(templateRef.args());
+            return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr), args);
+        } finally {
+            _isIndirect = oldIndirect;
         }
-        throw new InvalidOperationException("MapTemplateRefResult does not cover all cases");
     }
 
     private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
@@ -576,17 +578,15 @@ internal class TemplateCompiler {
         if (memberRef.ID() != null) {
             return new DirectMemberRefResult(memberRef.ID().GetText());
         }
-        if (memberRef.expr() != null) {
-            var oldIndirect = _isIndirect;
-            try {
-                // indirect member reference
-                _isIndirect = true;
-                return new IndirectMemberRefResult(VisitExpr(memberRef.expr()).Expr);
-            } finally {
-                _isIndirect = oldIndirect;
-            }
+        Debug.Assert(memberRef.expr() != null);
+        var oldIndirect = _isIndirect;
+        try {
+            // indirect member reference
+            _isIndirect = true;
+            return new IndirectMemberRefResult(VisitExpr(memberRef.expr()).Expr);
+        } finally {
+            _isIndirect = oldIndirect;
         }
-        throw new InvalidOperationException("MemberRefResult does not cover all cases");
     }
 
     private ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
@@ -598,10 +598,7 @@ internal class TemplateCompiler {
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
-            if (textInQuotes.Length < 2) {
-                throw new InvalidOperationException(
-                    $"Parser ensures that quoted string is at least 2 char long; actual length: {textInQuotes.Length}");
-            }
+            Debug.Assert(textInQuotes.Length >= 2);
             return new ExpressionResult(Expression.Constant(textInQuotes.Unquote()));
         }
         if (primary.includeRegion != null) {
@@ -673,10 +670,8 @@ internal class TemplateCompiler {
                 : indirect;
             return new ExpressionResult(res);
         }
-        if (primary.list() != null) {
-            return VisitList(primary.list());
-        }
-        throw new InvalidOperationException("Internal error always throws");
+        Debug.Assert(primary.list() != null);
+        return VisitList(primary.list());
     }
 
     private InvokeResult VisitInvoke(TemplateParser.InvokeContext invoke) =>
@@ -732,12 +727,15 @@ internal class TemplateCompiler {
 
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;
-        public ParseErrorListener(ITemplateErrorListener listener) {
+        private readonly TemplateCompiler _compilerVisitor;
+        public ParseErrorListener(ITemplateErrorListener listener, TemplateCompiler compilerVisitor) {
             _listener = listener;
+            _compilerVisitor = compilerVisitor;
         }
         public override void SyntaxError(TextWriter output, IRecognizer recognizer, IToken offendingSymbol, int line, int charPositionInLine,
             string msg, RecognitionException? e) {
             _listener.CompileTimeError(TemplateErrorType.SyntaxError, offendingSymbol.TokenSource.SourceName, offendingSymbol, e, msg);
+            _compilerVisitor._hasSyntaxErrors = true;
         }
     }
 
