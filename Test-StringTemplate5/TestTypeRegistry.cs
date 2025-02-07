@@ -85,6 +85,47 @@ public class TestTypeRegistry {
         Assert.Equal(expectedForStr, testTypeRegistry[typeof(string)]);
     }
 
+    [Fact]
+    public void TestCachingFailure() {
+        var testTypeRegistry = new TypeRegistry<int>(
+            new Dictionary<Type,int> {
+                [typeof(KeyType)] = 1
+            });
+        Assert.Throws<KeyNotFoundException>(() => testTypeRegistry[typeof(IKeyA)]);
+        Assert.Throws<KeyNotFoundException>(() => testTypeRegistry[typeof(IKeyA)]);
+    }
+
+    [Fact]
+    public void TestRemoveMissing() {
+        var testTypeRegistry = new TypeRegistry<int>(
+            new Dictionary<Type,int> {
+                [typeof(KeyType)] = 1
+            });
+        Assert.False(testTypeRegistry.Remove(new KeyValuePair<Type,int>(typeof(KeyType), 2)));
+        Assert.False(testTypeRegistry.Remove(new KeyValuePair<Type,int>(typeof(IKeyA), 1)));
+    }
+
+    [Fact]
+    public void TestCleanup() {
+        var testTypeRegistry = new TypeRegistry<int>(
+            new Dictionary<Type,int> {
+                [typeof(IKeyB)] = 1
+            });
+        Assert.Equal(1, testTypeRegistry[typeof(IKeyC)]);
+        testTypeRegistry.Remove(typeof(IKeyB));
+        Assert.Throws<KeyNotFoundException>(() => testTypeRegistry[typeof(IKeyC)]);
+    }
+
+    [Fact]
+    public void TestCaching() {
+        var testTypeRegistry = new TypeRegistry<int>(
+            new Dictionary<Type,int> {
+                [typeof(IKeyB)] = 1
+            });
+        Assert.Equal(1, testTypeRegistry[typeof(IKeyC)]);
+        Assert.True(testTypeRegistry.ContainsKey(typeof(IKeyC)));
+    }
+
     private interface IKeyA;
     private interface IKeyB;
     private interface IKeyC : IKeyB;
