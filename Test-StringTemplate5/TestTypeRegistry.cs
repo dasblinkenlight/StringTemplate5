@@ -1,5 +1,5 @@
 using System.Reflection;
-using StringTemplate5.Runtime;
+using StringTemplate5;
 
 namespace Test_StringTemplate5;
 

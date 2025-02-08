@@ -1,13 +1,10 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Text;
 
-namespace StringTemplate5.Runtime;
+namespace StringTemplate5;
 
-internal class TypeRegistry<T> : IDictionary<Type,T?> {
+public sealed class TypeRegistry<T> : IDictionary<Type,T?> {
 
     private readonly Dictionary<Type,T?> _backingStore = new ();
     private readonly Dictionary<Type,Type?> _cache = new ();
