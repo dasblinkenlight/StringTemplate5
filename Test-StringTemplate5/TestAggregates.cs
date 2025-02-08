@@ -9,9 +9,10 @@ public class TestAggregates : AbstractParserTester {
     public void TestApplyAnonymousTemplateToAggregateAttribute() {
         const string template = "<items:{it|<it.id>: <it.lastName>, <it.firstName>\n}>";
         // also testing wacky spaces in aggregate spec
-        var ctx = MakeRuntimeContext();
-        ctx.AddMany("items.{ firstName ,lastName, id }", "Ter", "Parr", 99);
-        ctx.AddMany("items.{firstName, lastName ,id}", "Tom", "Burns", 34);
+        var vars = MakeRuntimeVariables();
+        vars.AddMany("items.{ firstName ,lastName, id }", "Ter", "Parr", 99);
+        vars.AddMany("items.{firstName, lastName ,id}", "Tom", "Burns", 34);
+        var ctx = MakeRuntimeContext(runtimeVars: vars);
         var expecting =
             "99: Parr, Ter" + Environment.NewLine +
             "34: Burns, Tom" + Environment.NewLine;
@@ -30,11 +31,12 @@ public class TestAggregates : AbstractParserTester {
     [Fact]
     public void TestComplicatedIndirectTemplateApplication() {
         const string template = "<variables:{ v | <v.decl:(v.format)()>}; separator=\"\\n\">";
-        var ctx = MakeRuntimeContext().WithTemplates(
+        var vars = MakeRuntimeVariables();
+        vars.AddMany("variables.{ decl,format }", new Decl("i", "int"), "intdecl");
+        vars.AddMany("variables.{decl ,  format}", new Decl("a", "int-array"), "intarray");
+        var ctx = MakeRuntimeContext(runtimeVars: vars).WithTemplates(
             ("intdecl", "int <decl.name> = 0;", ["decl"]),
             ("intarray", "int[] <decl.name> = null;", ["decl"]));
-        ctx.AddMany("variables.{ decl,format }", new Decl("i", "int"), "intdecl");
-        ctx.AddMany("variables.{decl ,  format}", new Decl("a", "int-array"), "intarray");
         const string expecting = """ 
             int i = 0;
             int[] a = null;
@@ -45,14 +47,14 @@ public class TestAggregates : AbstractParserTester {
 
     [Fact]
     public void TestAddManyErrors() {
-        var ctx = MakeRuntimeContext();
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{y,z}")); // no values
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x{y,z}", 1, 2)); // no dot
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.y,z}", 1, 2)); // no opening brace
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{y,z", 1, 2)); // no closing brace
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{ }", 1, 2)); // empty prop list
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{,}", 1, 2)); // empty props
-        Assert.Throws<ArgumentException>(() => ctx.AddMany("x.{y}", 1, 2)); // number of attributes and values mismatch
+        var vars = MakeRuntimeVariables();
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{y,z}")); // no values
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x{y,z}", 1, 2)); // no dot
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x.y,z}", 1, 2)); // no opening brace
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{y,z", 1, 2)); // no closing brace
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{ }", 1, 2)); // empty prop list
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{,}", 1, 2)); // empty props
+        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{y}", 1, 2)); // number of attributes and values mismatch
     }
 
 }

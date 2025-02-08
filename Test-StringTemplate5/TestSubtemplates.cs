@@ -13,7 +13,8 @@ public class TestSubtemplates : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+            ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -32,7 +33,7 @@ public class TestSubtemplates : AbstractParserTester {
             ["tombu"] = "Tom",
             ["dmose"] = "Dan"
         };
-        var ctx = MakeRuntimeContext().WithAttributes(("emails", emails));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("emails", emails)));
         const string expected = "parrttombudmose!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -46,7 +47,8 @@ public class TestSubtemplates : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+            ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -60,10 +62,10 @@ public class TestSubtemplates : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("users", new User(1, "parrt")),
             ("users", new User(2, "tombu")),
-            ("users", new User(3, "sri")));
+            ("users", new User(3, "sri"))));
         const string expected = "1=parrt2=tombu3=sri!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -80,7 +82,7 @@ public class TestSubtemplates : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "a"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "a")));
         const string expected = """
             x: a
             y: aa
@@ -92,13 +94,13 @@ public class TestSubtemplates : AbstractParserTester {
     [Fact]
     public void TestParallelAttributeIteration() {
         const string template = "<names,phones,salaries:{n,p,s | <n>@<p>: <s>\n}>";
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
             ("phones", "1"),
             ("phones", "2"),
             ("salaries", "big"),
-            ("salaries", "huge"));
+            ("salaries", "huge")));
         const string expected = """
             Ter@1: big
             Tom@2: huge
@@ -111,14 +113,14 @@ public class TestSubtemplates : AbstractParserTester {
     [Fact]
     public void TestParallelAttributeIterationWithNullValue() {
         const string template = "<names,phones,salaries:{n,p,s | <n>@<p>: <s>\n}>";
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
             ("names", "Sriram"),
             ("phones", new List<string?> { "1", null, "3" }),
             ("salaries", "big"),
             ("salaries", "huge"),
-            ("salaries", "enormous"));
+            ("salaries", "enormous")));
         const string expected = """
             Ter@1: big
             Tom@: huge
@@ -132,13 +134,13 @@ public class TestSubtemplates : AbstractParserTester {
     [Fact]
     public void TestParallelAttributeIterationHasI() {
         const string template = "<names,phones,salaries:{n,p,s | <i0>. <n>@<p>: <s>\n}>";
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
             ("phones", "1"),
             ("phones", "2"),
             ("salaries", "big"),
-            ("salaries", "huge"));
+            ("salaries", "huge")));
         const string expected = """ 
            0. Ter@1: big
            1. Tom@2: huge
@@ -151,13 +153,13 @@ public class TestSubtemplates : AbstractParserTester {
     [Fact]
     public void TestParallelAttributeIterationWithDifferentSizes() {
         const string template = "<names,phones,salaries:{n,p,s | <n>@<p>: <s>}; separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
             ("names", "Sriram"),
             ("phones", "1"),
             ("phones", "2"),
-            ("salaries", "big"));
+            ("salaries", "big")));
         const string expected = "Ter@1: big, Tom@2: , Sriram@: ";
         var result = Render(template, ["names", "phones", "salaries"], ctx);
         Assert.Equal(expected, result);
@@ -166,10 +168,10 @@ public class TestSubtemplates : AbstractParserTester {
     [Fact]
     public void TestParallelAttributeIterationWithSingletons() {
         const string template = "<names,phones,salaries:{n,p,s | <n>@<p>: <s>}; separator=\", \">";
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("phones", "1"),
-            ("salaries", "big"));
+            ("salaries", "big")));
         const string expected = "Ter@1: big";
         var result = Render(template, ["names", "phones", "salaries"], ctx);
         Assert.Equal(expected, result);
@@ -185,13 +187,14 @@ public class TestSubtemplates : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("page");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
             ("names", "Sriram"),
             ("phones", "1"),
             ("phones", "2"),
-            ("salaries", "big"));
+            ("salaries", "big")))
+            .WithTemplatesInGroup(group);
         const string expected = " Ter@1: big, Tom@2: n/a, Sriram@n/a: n/a ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -212,9 +215,8 @@ public class TestSubtemplates : AbstractParserTester {
         var outerGroup = ParseGroup(outerGroupTemplates);
         var outerST = outerGroup.FindTemplate("errorMessage");
         Assert.NotNull(outerST);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(innerGroup)
-            .WithAttributes(("m", mValue), ("x", st));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("m", mValue), ("x", st)))
+            .WithTemplatesInGroup(innerGroup);
         var result = Render(outerST, ctx);
         Assert.Equal(expected, result);
     }
@@ -232,9 +234,8 @@ public class TestSubtemplates : AbstractParserTester {
             errorMessage(x) ::= "<x>"
             bob() ::= "outer"
             """;
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(innerGroup)
-            .WithAttributes(("x", st));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", st)))
+            .WithTemplatesInGroup(innerGroup);
         var outerGroup = ParseGroup(outerGroupTemplates);
         var outerST = outerGroup.FindTemplate("errorMessage");
         Assert.NotNull(outerST);

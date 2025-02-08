@@ -37,7 +37,7 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestSimpleAdaptor() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
@@ -50,7 +50,7 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestAdaptorAndBadProp() {
         const string templates = "foo(x) ::= \"<x.qqq>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
@@ -63,8 +63,8 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestAdaptorCoversSubclass() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext()
-            .WithAttributes(("x", new SuperUser(100, "parrt"))); // create subclass of User
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+            ("x", new SuperUser(100, "parrt")))); // create subclass of User
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
@@ -77,7 +77,7 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestWeCanResetAdaptorCacheInvalidatedUponAdaptorReset() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         ctx.RegisterModelAdaptor(typeof(User), GetUserPropertyConst);
         // cache should be reset so we see new adaptor
@@ -92,7 +92,8 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestSeesMostSpecificAdaptor() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", new User(100, "parrt")));
+        var vars = MakeRuntimeVariables(("x", new User(100, "parrt")));
+        var ctx = MakeRuntimeContext(runtimeVars: vars);
         ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         ctx.RegisterModelAdaptor(typeof(SuperUser), GetUserPropertyConst); // most specific
         var st = group.FindTemplate("foo");
@@ -100,8 +101,8 @@ public class TestModelAdaptors : AbstractParserTester {
         const string expected1 = "100: <parrt>";
         var result = Render(st, ctx);
         Assert.Equal(expected1, result);
-        ctx.Remove("x");
-        ctx.Add("x", new SuperUser(100, "parrt"));
+        vars.Remove("x");
+        vars.Add("x", new SuperUser(100, "parrt"));
         const string expected2 = "const id value: const name value"; // sees UserAdaptorConst
         result = Render(st, ctx);
         Assert.Equal(expected2, result);
@@ -114,7 +115,7 @@ public class TestModelAdaptors : AbstractParserTester {
             foo(x) ::= "<x.hello>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", dict));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", dict)));
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "world";

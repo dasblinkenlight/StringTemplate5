@@ -16,7 +16,7 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(("a", "Terence"), ("b", "Jim"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("a", "Terence"), ("b", "Jim")));
         const string expected = "  TerenceJim";
         Assert.Equal(expected, Render(t, ctx));
     }
@@ -32,10 +32,10 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Terence"),
             ("names", "Jim"),
-            ("names", "Sriram"));
+            ("names", "Sriram")));
         const string expected = """
               Terence
               Jim
@@ -55,10 +55,10 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
             ("names", "Terence\nis\na\nmaniac"),
             ("names", "Jim"),
-            ("names", "Sriram\nis\ncool"));
+            ("names", "Sriram\nis\ncool")));
         const string expected = """
               Terence
               is
@@ -83,7 +83,7 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Terence\n\nis a maniac"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Terence\n\nis a maniac")));
         // no indent on blank line
         const string expected = """
               Terence
@@ -106,7 +106,7 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("list");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Terence"), ("names", "Jim"), ("names", "Sriram"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Terence"), ("names", "Jim"), ("names", "Sriram")));
         const string expected = """
             Before:
               Terence
@@ -149,9 +149,8 @@ public class TestIndentation : AbstractParserTester {
                 new Assignment("z", "4")
             ])
         };
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("name", "foo"), ("stats", statementTree));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo"), ("stats", statementTree)))
+            .WithTemplatesInGroup(group);
         const string expected = """
             void foo() {
             	x=0;
@@ -173,7 +172,7 @@ public class TestIndentation : AbstractParserTester {
             end
 
             """, "anon", "x");
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         const string expected = """
             begin
                 foo
@@ -192,7 +191,7 @@ public class TestIndentation : AbstractParserTester {
             end
 
             """, "anon", "x");
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         const string expected = """
             begin
                 foo
@@ -211,7 +210,7 @@ public class TestIndentation : AbstractParserTester {
             end
 
             """, "anon", "x");
-        var ctx = MakeRuntimeContext().WithAttributes(("x", false));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", false)));
         const string expected = """
             begin
                 bar
@@ -238,7 +237,7 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("t");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         const string expected = """
             begin
             foo
@@ -263,7 +262,7 @@ public class TestIndentation : AbstractParserTester {
         var group = ParseGroup(templates);
         var t = group.FindTemplate("t");
         Assert.NotNull(t);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         const string expected = """
             begin
                 foo
@@ -308,7 +307,7 @@ public class TestIndentation : AbstractParserTester {
             end
 
             """, "anon", "x", "y");
-        var ctx = MakeRuntimeContext().WithAttributes(("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("y", "y")));
         const string expected = """
             begin
                y
@@ -331,7 +330,7 @@ public class TestIndentation : AbstractParserTester {
             end
 
             """, "anon", "x", "y");
-        var ctx = MakeRuntimeContext().WithAttributes(("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("y", "y")));
         const string expected = """
             begin
                  y
@@ -358,7 +357,7 @@ public class TestIndentation : AbstractParserTester {
             end
 
             """, "anon", ["x", "y", "z"]);
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"), ("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
         const string expected = """
             begin
                   foo
@@ -381,7 +380,7 @@ public class TestIndentation : AbstractParserTester {
             }>
 
             """, "anon", "x", "y");
-        var ctx = MakeRuntimeContext().WithAttributes(("names", "Ter"), ("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("y", "y")));
         const string expected = """
                y
 

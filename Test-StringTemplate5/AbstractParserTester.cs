@@ -18,10 +18,19 @@ public class AbstractParserTester {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
     }
 
+    internal RuntimeVariables MakeRuntimeVariables(params (string Attr, object? Val)[] attr) {
+        var res = new RuntimeVariables();
+        foreach (var (name, val) in attr) {
+            res.Add(name, val);
+        }
+        return res;
+    }
+
     internal TemplateRuntimeContext MakeRuntimeContext(
         string? newLine = null,
         CultureInfo? culture = null,
         ITemplateErrorListener? errorListener = null,
+        RuntimeVariables? runtimeVars = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
         bool noIndent = false,
         int? lineWidth = null) {
@@ -31,7 +40,8 @@ public class AbstractParserTester {
         var res = new TemplateRuntimeContext(
             ctrl,
             errorListener  ?? _errorListener,
-            attributeRendererLookup,
+            variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
+            rendererLookup: attributeRendererLookup,
             culture: culture);
         return res;
     }

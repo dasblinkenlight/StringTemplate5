@@ -26,7 +26,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public string NewLine { get; }
 
-    private readonly Dictionary<string,object?> _ctxVars = new ();
+    private readonly RuntimeVariableLookupDelegate _variableLookup;
 
     internal ITemplateErrorListener ErrorListener { get; }
 
@@ -34,7 +34,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         {typeof(object), ObjectModelAdaptorDelegate },
         {typeof(IDictionary), MapModelAdaptorDelegate },
         {typeof(TemplateDictionary), TemplateDictionaryModelAdaptorDelegate },
-        {typeof(Aggregate), AggregateModelAdaptorDelegate },
+        // TODO: Fix this!
+        {typeof(RuntimeVariables.Aggregate), AggregateModelAdaptorDelegate },
     };
 
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
@@ -47,12 +48,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public TemplateRuntimeContext(
         ITemplateWritingController controller,
         ITemplateErrorListener errorListener,
+        RuntimeVariableLookupDelegate? variableLookup = null,
         AttributeRendererLookupDelegate? rendererLookup = null,
         CultureInfo? culture = null,
         string? newLine = null
     ) {
         Controller = controller;
         ErrorListener = errorListener;
+        _variableLookup = variableLookup ?? EmptyLookup;
         _rendererLookup = rendererLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
@@ -70,92 +73,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return res;
     }
 
-    public TemplateRuntimeContext Add(string name, object? value) {
-        ArgumentNullException.ThrowIfNull(name);
-        if (!_ctxVars.TryGetValue(name, out var current)) {
-            _ctxVars[name] = value;
-            return this;
-        }
-        // If we get here, the attribute will be multivalued
-        // convert current attribute to list if it has not been converted yet
-        // copy a list inserted by user to Add new value (copy-on-Write semantics)
-        var multi = ConvertToAttributeList(current);
-        _ctxVars[name] = multi; // replace with list
-        // now, Add incoming value to multivalued attribute
-        if (value is IList list) {
-            // flatten incoming list into existing list
-            multi.AddRange(list.Cast<object>());
-        } else {
-            multi.Add(value);
-        }
-        return this;
-    }
-
-    internal void Remove(string name) => _ctxVars.Remove(name);
-
-    /** Split "aggregateName.{propName1,propName2}" into list [propName1,propName2]
-     *  and the aggregateName. Spaces are allowed around ','.
-     */
-    public void AddMany(string aggregateSpec, params object[] values) {
-        ArgumentNullException.ThrowIfNull(aggregateSpec);
-        ArgumentNullException.ThrowIfNull(values);
-        if (values.Length == 0) {
-            throw new ArgumentException($"missing values for aggregate attribute format: {aggregateSpec}",
-                nameof(aggregateSpec));
-        }
-        var dot = aggregateSpec.IndexOf(".{", StringComparison.Ordinal);
-        var finalCurly = aggregateSpec.IndexOf('}');
-        if (dot < 0 || finalCurly < 0) {
-            throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
-        }
-        var aggregateName = aggregateSpec[..dot];
-        var propString = aggregateSpec.Substring(dot + 2, aggregateSpec.Length - dot - 3);
-        propString = propString.Trim();
-        var propNames = propString.Split(',').Select(a => a.Trim()).ToArray();
-        if (propNames.Any(string.IsNullOrWhiteSpace)) {
-            throw new ArgumentException($"invalid aggregate attribute format: {aggregateSpec}", nameof(aggregateSpec));
-        }
-        if (values.Length != propNames.Length) {
-            throw new ArgumentException(
-                $"number of properties and values mismatch for aggregate attribute format: {aggregateSpec}",
-                nameof(aggregateSpec));
-        }
-        var i = 0;
-        var aggregate = new Aggregate();
-        foreach (var prop in propNames) {
-            var value = values[i++];
-            aggregate[prop] = value;
-        }
-        Add(aggregateName, aggregate); // now add as usual
-    }
-
     public void RegisterModelAdaptor(Type forType, ModelAdaptorDelegate modelAdaptorDelegate) =>
         _adaptors[forType] = modelAdaptorDelegate;
-
-    private static AttributeList ConvertToAttributeList(object? value) {
-        AttributeList multi;
-        switch (value) {
-            case AttributeList list:
-                // already a list made by Template
-                multi = list;
-                break;
-            case IList listAttr:
-                // existing attribute is non-Template List
-                // must copy to a Template-managed list before adding new attribute
-                // (can't alter incoming attributes)
-                multi = new AttributeList(listAttr.Count);
-                multi.AddRange(listAttr.Cast<object>());
-                break;
-            default:
-                // value is a non-list, and we want to Add an attribute
-                // must convert value existing to list
-                multi = [
-                    value // Add previous single-valued attribute
-                ]; // make list to hold multiple values
-                break;
-        }
-        return multi;
-    }
 
     /** Generic method to emit text for an object. It differentiates
      *  between templates, iterable objects, and plain old Java objects (POJOs)
@@ -329,7 +248,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         if (_topFrame?.TryGetValue(name, skipDictionaries, out var res) == true) {
             return res;
         }
-        if (_ctxVars.TryGetValue(name, out res)) {
+        if (_variableLookup(name, out res)) {
             return res;
         }
         ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttribute, null, name);
@@ -458,7 +377,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         obj is not TemplateDictionary dict ? null : dict.GetValueOrDefault(property, propertyName);
 
     private static object? AggregateModelAdaptorDelegate(object obj, object? property, string propertyName) =>
-        MapModelAdaptorDelegate(((Aggregate)obj).Properties, property, propertyName);
+        // TODO: Fix this!
+        MapModelAdaptorDelegate(((RuntimeVariables.Aggregate)obj).Properties, property, propertyName);
 
     private static object ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
         ArgumentNullException.ThrowIfNull(obj);
@@ -632,7 +552,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             if (locals[index] != null || (args.ArgNames == null && index < args.Arguments.Length)) {
                 continue;
             }
-            if (_ctxVars.TryGetValue(param.Name, out locals[index])) {
+            if (_variableLookup(param.Name, out locals[index])) {
                 if (!assigned[index]) {
                     assigned[index] = true;
                     unassignedCount--;
@@ -710,14 +630,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
     }
 
-    /** Just an alias for ArrayList, but this way I can track whether a
-     *  list is something Template created or it's an incoming list.
-     */
-    private sealed class AttributeList : List<object?> {
-        public AttributeList(int capacity) : base(capacity) {
-        }
-        public AttributeList() {
-        }
+    private static bool EmptyLookup(string name, out object? value) {
+        value = null;
+        return false;
     }
 
     internal sealed class NoIndentWritingController : AutoIndentWritingController {
@@ -728,13 +643,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return 0;
         }
         public override ITemplateWritingController Clone() => new NoIndentWritingController(this);
-    }
-
-    private sealed class Aggregate {
-        public Dictionary<string,object> Properties { get; } = new ();
-        public object this[string propertyName] {
-            set => Properties[propertyName] = value;
-        }
     }
 
     private sealed class ContextFrame {

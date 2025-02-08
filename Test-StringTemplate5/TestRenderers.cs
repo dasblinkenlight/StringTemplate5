@@ -14,10 +14,10 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext(
                attributeRendererLookup: MakeRendererLookup(
                    (typeof(DateTime), Renderer.ForDate),
-                   (typeof(DateTimeOffset), Renderer.ForDate)))
-            .WithAttributes(
+                   (typeof(DateTimeOffset), Renderer.ForDate)),
+               runtimeVars: MakeRuntimeVariables(
                 ("dt", new DateTime(2005, 7, 5)),
-                ("dto", new DateTimeOffset(new DateTime(2006, 8, 6))));
+                ("dto", new DateTimeOffset(new DateTime(2006, 8, 6)))));
         const string expecting = "datetime: 07/05/2005 00:00 datetimeoffset: 08/06/2006 00:00";
         var result = Render(template, ["dt", "dto"], ctx);
         Assert.Equal(expecting, result);
@@ -27,9 +27,9 @@ public class TestRenderers : AbstractParserTester {
     public void TestRendererInvalidType() {
         const string template = "invalid: <dt>";
         var ctx = MakeRuntimeContext(
-                attributeRendererLookup: MakeRendererLookup(
-                    (typeof(int), Renderer.ForDate)) // This is invalid
-            ).WithAttributes(("dt", 123));
+            attributeRendererLookup: MakeRendererLookup(
+                (typeof(int), Renderer.ForDate)), // This is invalid
+            runtimeVars: MakeRuntimeVariables(("dt", 123)));
         const string expecting = "invalid: ";
         var result = Render(template, ["created"], ctx, expectErrors: true);
         Assert.Equal(expecting, result);
@@ -44,8 +44,8 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             attributeRendererLookup: MakeRendererLookup(
                 (typeof(DateTime), Renderer.ForDate),
-                (typeof(DateTimeOffset), Renderer.ForDate)))
-            .WithAttributes(("created", new DateTime(2005, 7, 5)));
+                (typeof(DateTimeOffset), Renderer.ForDate)),
+            runtimeVars: MakeRuntimeVariables(("created", new DateTime(2005, 7, 5))));
         const string expecting = " date: 2005.07.05 ";
         var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
@@ -57,8 +57,8 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             attributeRendererLookup: MakeRendererLookup(
                 (typeof(DateTime), Renderer.ForDate),
-                (typeof(DateTimeOffset), Renderer.ForDate)))
-            .WithAttributes(("created", new DateTime(2005, 7, 5)));
+                (typeof(DateTimeOffset), Renderer.ForDate)),
+            runtimeVars: MakeRuntimeVariables(("created", new DateTime(2005, 7, 5))));
         const string expecting = " datetime: 07/05/2005 00:00 ";
         var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
@@ -70,8 +70,8 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             attributeRendererLookup: MakeRendererLookup(
                 (typeof(DateTime), Renderer.ForDate),
-                (typeof(DateTimeOffset), Renderer.ForDate)))
-            .WithAttributes(("created", new DateTime(2005, 7, 5)));
+                (typeof(DateTimeOffset), Renderer.ForDate)),
+            runtimeVars: MakeRuntimeVariables(("created", new DateTime(2005, 7, 5))));
         const string expecting = " datetime: Tuesday, 05 July 2005 00:00:00 ";
         var result = Render(template, ["created"], ctx);
         Assert.Equal(expecting, result);
@@ -81,8 +81,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithPrintfFormat() {
         const string template = " <x; format=\"{0,6}\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("x", "hi"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("x", "hi")));
         const string expecting = "     hi ";
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
@@ -92,8 +92,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestRendererWithFormatAndListUpper() {
         const string template = "The names: <names; format=\"upper\">";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("names", "Ter"), ("names", "tom"), ("names", "Sriram"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "tom"), ("names", "Sriram")));
         const string expecting = "The names: TERTOMSRIRAM";
         var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
@@ -103,8 +103,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestRendererWithFormatAndListLower() {
         const string template = "The names: <names; format=\"lower\">";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sriram")));
         const string expecting = "The names: tertomsriram";
         var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
@@ -114,8 +114,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestRendererWithFormatAndListNull() {
         const string template = "The names: <names; format=fmt>";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"), ("fmt", null));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sriram"), ("fmt", null)));
         const string expecting = "The names: TerTomSriram";
         var result = Render(template, ["names", "fmt"], ctx);
         Assert.Equal(expecting, result);
@@ -126,8 +126,8 @@ public class TestRenderers : AbstractParserTester {
         const string template =
             "The names: <names; separator=\" and \", format=\"upper\">";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("names", "ter"), ("names", "tom"), ("names", "sriram"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("names", "ter"), ("names", "tom"), ("names", "sriram")));
         const string expecting = "The names: TER and TOM and SRIRAM";
         var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
@@ -139,8 +139,8 @@ public class TestRenderers : AbstractParserTester {
             "The names: <names; separator=\" and \", null=\"n/a\", format=\"upper\">";
         var names = new List<string?> { "ter", null, "sriram" };
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("names", names));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("names", names)));
         const string expecting = "The names: TER and N/A and SRIRAM";
         var result = Render(template, ["names"], ctx);
         Assert.Equal(expecting, result);
@@ -150,8 +150,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithFormatCap() {
         const string template = " <x; format=\"cap\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("x", "hi"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("x", "hi")));
         const string expecting = " Hi ";
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
@@ -184,8 +184,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithFormatCapEmptyValue() {
         const string template = " <x; format=\"cap\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("x", ""));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("x", "")));
         const string expecting = " "; //FIXME: why not two spaces?
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
@@ -195,8 +195,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithFormatUrlEncode() {
         const string template = " <x; format=\"url-encode\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("x", "a b"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("x", "a b")));
         const string expecting = " a+b ";
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
@@ -206,8 +206,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithFormatXmlEncode() {
         const string template = " <x; format=\"xml-encode\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("x", "a<b> &\t\b"));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("x", "a<b> &\t\b")));
         const string expecting = " a&lt;b&gt; &amp;\t\b ";
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
@@ -217,8 +217,8 @@ public class TestRenderers : AbstractParserTester {
     public void TestStringRendererWithFormatXmlEncodeNull() {
         const string template = " <x; format=\"xml-encode\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithAttributes(("x", null));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("x", null)));
         const string expecting = " ";
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
@@ -231,8 +231,8 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             attributeRendererLookup: MakeRendererLookup(
                 (typeof(int), Renderer.ForNumber),
-                (typeof(double), Renderer.ForNumber)))
-            .WithAttributes(("x", -2100), ("y", 3.14159));
+                (typeof(double), Renderer.ForNumber)),
+            runtimeVars: MakeRuntimeVariables(("x", -2100), ("y", 3.14159)));
         const string expecting = " -2100 3.142 ";
         var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
@@ -244,8 +244,8 @@ public class TestRenderers : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             attributeRendererLookup: MakeRendererLookup(
                 (typeof(int), Renderer.ForNumber),
-                (typeof(double), Renderer.ForNumber)))
-            .WithAttributes(("x", -2100), ("y", 3.14159), ("z", "hi"));
+                (typeof(double), Renderer.ForNumber)),
+            runtimeVars: MakeRuntimeVariables(("x", -2100), ("y", 3.14159), ("z", "hi")));
         const string expecting = "numbers: -2100, 3.14159; hi";
         var result = Render(template, ["x", "y", "z"], ctx);
         Assert.Equal(expecting, result);
@@ -258,8 +258,8 @@ public class TestRenderers : AbstractParserTester {
                 culture:new CultureInfo("pl"),
             attributeRendererLookup: MakeRendererLookup(
                 (typeof(int), Renderer.ForNumber),
-                (typeof(double), Renderer.ForNumber)))
-            .WithAttributes(("x", -2100), ("y", 3.14159));
+                (typeof(double), Renderer.ForNumber)),
+            runtimeVars: MakeRuntimeVariables(("x", -2100), ("y", 3.14159)));
         // Polish uses ' ' (ASCII 160) for ',' and ',' for '.'
         const string expecting = " -2 100 3,142 "; // Ê
         var result = Render(template, ["x", "y"], ctx);

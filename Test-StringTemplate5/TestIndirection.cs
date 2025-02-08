@@ -8,7 +8,7 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestEarlyEval() {
         const string template = "<(name)>";
-        var ctx = MakeRuntimeContext().WithAttributes(("name", "Ter"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));
         const string expected = "Ter";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -17,7 +17,8 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectTemplateInclude() {
         const string template = "<(name)()>";
-        var ctx = MakeRuntimeContext().WithAttributes(("name", "foo")).WithTemplates(("foo", "bar", []));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo")))
+            .WithTemplates(("foo", "bar", []));
         const string expected = "bar";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -26,7 +27,8 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectTemplateIncludeWithArgs() {
         const string template = "<(name)({1},{2})>";
-        var ctx = MakeRuntimeContext().WithAttributes(("name", "foo")).WithTemplates(("foo", "<x><y>", ["x", "y"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo")))
+            .WithTemplates(("foo", "<x><y>", ["x", "y"]));
         const string expected = "12";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -63,7 +65,7 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectProp() {
         const string template = "<u.(propname)>: <u.name>";
-        var ctx = MakeRuntimeContext().WithAttributes(("u", new User(1, "parrt")), ("propname", "id"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("u", new User(1, "parrt")), ("propname", "id")));
         const string expected = "1: parrt";
         var result = Render(template, ["u", "propname"], ctx);
         Assert.Equal(expected, result);
@@ -72,10 +74,9 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectMap() {
         const string template = "hi <names:(templateName)()>!";
-        var ctx = MakeRuntimeContext()
-            .WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
                 ("names", "Ter"), ("names", "Tom"), ("names", "Sumana"),
-                ("templateName", "a"))
+                ("templateName", "a")))
             .WithTemplates(("a", "[<x>]", ["x"]));
         const string expected = "hi [Ter][Tom][Sumana]!";
         var result = Render(template, ["names", "templateName"], ctx);
@@ -88,7 +89,7 @@ public class TestIndirection : AbstractParserTester {
         var m = new Dictionary<int,string> {
             [36] = "foo"
         };
-        var ctx = MakeRuntimeContext().WithAttributes(("m", m), ("intkey", 36));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("m", m), ("intkey", 36)));
         const string expected = "foo";
         var result = Render(template, ["m", "intkey"], ctx);
         Assert.Equal(expected, result);
@@ -108,9 +109,8 @@ public class TestIndirection : AbstractParserTester {
         Assert.NotNull(st);
         var name = group.FindTemplate("theName");
         Assert.NotNull(name);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("data", new [] {1, 2, 3}), ("name", name));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("data", new [] {1, 2, 3}), ("name", name)))
+            .WithTemplatesInGroup(group);
         var result = Render(st, ctx);
         const string expected = "[1][2][3]";
         Assert.Equal(expected, result);

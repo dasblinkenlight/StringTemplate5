@@ -104,7 +104,8 @@ public class TestGroupSyntax : AbstractParserTester {
             ta(x) ::= "[<x>]"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "hi"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi")))
+            .WithTemplatesInGroup(group);
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
         const string expected = "[hi]";
@@ -119,7 +120,7 @@ public class TestGroupSyntax : AbstractParserTester {
             ta(x) ::= "[%x%]"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "hi"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi"))).WithTemplatesInGroup(group);
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
         const string expected = "[hi]";
@@ -134,8 +135,8 @@ public class TestGroupSyntax : AbstractParserTester {
             ta(x,y) ::= "[%x%][%{%y%}%]"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group)
-            .WithAttributes(("x", "hi"), ("y", "bye"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi"), ("y", "bye")))
+            .WithTemplatesInGroup(group);
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
         const string expected = "[hi][bye]";
@@ -355,12 +356,10 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
                 ("x", "1"), ("x", "2"), ("x", "3"), ("x", "4"), ("x", "5"), ("x", "6"),
-                ("y", "a"), ("y", "s"), ("y", "d"), ("y", "f")
-            );
+                ("y", "a"), ("y", "s"), ("y", "d"), ("y", "f")))
+            .WithTemplatesInGroup(group);
         const string expected = """
             D(A(1~a~#)|RRR)
             D(B(2+s+@)|RRR)
@@ -405,7 +404,7 @@ public class TestGroupSyntax : AbstractParserTester {
         var group1 = ParseGroup(templates1);
         var group2 = ParseGroup(templates2);
         group1.ImportTemplates(group2);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group1).WithAttributes(("p", "xyz"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("p", "xyz"))).WithTemplatesInGroup(group1);
         var st = group1.FindTemplate("main");
         Assert.NotNull(st);
         const string expected = "xyz-abc-xyz";

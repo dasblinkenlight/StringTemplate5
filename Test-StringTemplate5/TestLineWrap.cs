@@ -13,12 +13,12 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(newLine: "\n", lineWidth: 40) // force \n as newline
-            .WithAttributes(("values", new[] {
+        var ctx = MakeRuntimeContext(newLine: "\n", lineWidth: 40, // force \n as newline
+            runtimeVars: MakeRuntimeVariables(("values", new[] {
                 3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
                 4,9,20,2,1,4,63,9,20,2,1,4,6,32,5,6,77,6,32,5,6,77,
                 3,9,20,2,1,4,6,32,5,6,77,888,1,6,32,5
-            }));
+            })));
         const string expected = """
             int[] a = { 3,9,20,2,1,4,6,32,5,6,77,888,
             2,1,6,32,5,6,77,4,9,20,2,1,4,63,9,20,2,1,
@@ -37,12 +37,12 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 40)
-            .WithAttributes(("values", new[] {
+        var ctx = MakeRuntimeContext(lineWidth: 40, runtimeVars: MakeRuntimeVariables(
+            ("values", new[] {
                 3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
                 4,9,20,2,1,4,63,9,20,2,1,4,6,32,5,6,77,6,32,5,6,77,
                 3,9,20,2,1,4,6,32,5,6,77,888,1,6,32,5
-            }));
+            })));
         const string expected = """
             int[] a = { 3,9,20,2,1,4,6,32,5,6,77,888,
                         2,1,6,32,5,6,77,4,9,20,2,1,4,
@@ -61,12 +61,11 @@ public class TestLineWrap : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var x = CompileTemplate("<\\n>{ <stuff; anchor, separator=\",\\n\"> }<\\n>", "x");
-        var ctx = MakeRuntimeContext(lineWidth: 40)
-            .WithAttributes(
-                ("stuff", "1"),
-                ("stuff", "2"),
-                ("stuff", "3"),
-                ("values", new List<object> { "a", x, "b" }));
+        var ctx = MakeRuntimeContext(lineWidth: 40, runtimeVars: MakeRuntimeVariables(
+            ("stuff", "1"),
+            ("stuff", "2"),
+            ("stuff", "3"),
+            ("values", new List<object> { "a", x, "b" })));
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
         const string expected = """
@@ -88,8 +87,8 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("Function");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 30)
-            .WithAttributes(("args", new[] { "a", "b", "c", "d", "e", "f" }));
+        var ctx = MakeRuntimeContext(lineWidth: 30,
+            runtimeVars: MakeRuntimeVariables(("args", new[] { "a", "b", "c", "d", "e", "f" })));
         const string expected = """
                    FUNCTION line( a,b,c,d,
                   ce,f )
@@ -106,10 +105,10 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 30)
-            .WithAttributes(("values", new[] {
-                3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
-                4,9,20,2,1,4,63,9,20,2,1,4,6}));
+        var ctx = MakeRuntimeContext(lineWidth: 30, runtimeVars: MakeRuntimeVariables(
+            ("values", new[] {
+            3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
+            4,9,20,2,1,4,63,9,20,2,1,4,6})));
         const string expected = """
             int[] a = { 1,9,2,3,9,20,2,1,4,
                         6,32,5,6,77,888,2,
@@ -129,8 +128,8 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 3)
-            .WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }));
+        var ctx = MakeRuntimeContext(lineWidth: 3, runtimeVars: MakeRuntimeVariables(
+            ("chars", new[] { "a", "b", "c", "d", "e" })));
         // lineWidth==3 implies that we can have 3 characters at most
         const string expected = """
             abc
@@ -148,8 +147,8 @@ public class TestLineWrap : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(lineWidth: 3)
-            .WithAttributes(("chars", new[] { "a", "b", "\n", "d", "e" }));
+        var ctx = MakeRuntimeContext(lineWidth: 3, runtimeVars: MakeRuntimeVariables(
+            ("chars", new[] { "a", "b", "\n", "d", "e" })));
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         // don't do \n if it's last element anyway
@@ -169,8 +168,8 @@ public class TestLineWrap : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(lineWidth: 3)
-            .WithAttributes(("chars", new[] { "a", "b", "c", "\n", "d", "e" }));
+        var ctx = MakeRuntimeContext(lineWidth: 3, runtimeVars: MakeRuntimeVariables(
+            ("chars", new[] { "a", "b", "c", "\n", "d", "e" })));
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         // Once we wrap, we must dump chars as we see them.  A newline right
@@ -189,8 +188,8 @@ public class TestLineWrap : AbstractParserTester {
     public void TestLineWrapForList() {
         const string templates = "duh(data) ::= <<!<data; wrap>!>>";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(lineWidth: 4)
-            .WithAttributes(("data", new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
+        var ctx = MakeRuntimeContext(lineWidth: 4, runtimeVars: MakeRuntimeVariables(
+            ("data", new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 })));
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
         const string expected = """
@@ -208,7 +207,8 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 9).WithAttributes(("data", new[] { 1,2,3,4,5,6,7,8,9 }));
+        var ctx = MakeRuntimeContext(lineWidth: 9,
+            runtimeVars: MakeRuntimeVariables(("data", new[] { 1,2,3,4,5,6,7,8,9 })));
         // width=9 is the char '3'; don't break til after ]
         const string expected = """
             ![1][2][3]
@@ -225,7 +225,8 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 9).WithAttributes(("data", new[] { 1,2,3,4,5,6,7,8,9 }));
+        var ctx = MakeRuntimeContext(lineWidth: 9,
+            runtimeVars: MakeRuntimeVariables(("data", new[] { 1,2,3,4,5,6,7,8,9 })));
         const string expected = """
             ![1][2][3]
              [4][5][6]
@@ -247,9 +248,9 @@ public class TestLineWrap : AbstractParserTester {
         Assert.NotNull(st);
         var name = group.FindTemplate("name");
         Assert.NotNull(name);
-        var ctx = MakeRuntimeContext(lineWidth: 9)
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("data", Enumerable.Range(0, 9).Select(_ => name)));
+        var ctx = MakeRuntimeContext(lineWidth: 9,
+            runtimeVars: MakeRuntimeVariables(("data", Enumerable.Range(0, 9).Select(_ => name))))
+            .WithTemplatesInGroup(group);
         const string expected = """
             ---r[1]r[2]!+
             !r[3]r[4]!+
@@ -272,8 +273,8 @@ public class TestLineWrap : AbstractParserTester {
         Assert.NotNull(t);
         var s = group.FindTemplate("str");
         Assert.NotNull(s);
-        var ctx = MakeRuntimeContext(lineWidth: 9)
-            .WithAttributes(("data", new[] { 1,2,3,4,5,6,7,8,9 }), ("s", s));
+        var ctx = MakeRuntimeContext(lineWidth: 9, runtimeVars: MakeRuntimeVariables(
+            ("data", new[] { 1,2,3,4,5,6,7,8,9 }), ("s", s)));
         const string expected = """
               ![1][2]!+
               ![3][4]!+
@@ -295,7 +296,8 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 2).WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }));
+        var ctx = MakeRuntimeContext(lineWidth: 2, runtimeVars: MakeRuntimeVariables(
+            ("chars", new[] { "a", "b", "c", "d", "e" })));
         const string expected = """
                 a
                 b
@@ -317,7 +319,8 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var a = group.FindTemplate("duh");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 6).WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }));
+        var ctx = MakeRuntimeContext(lineWidth: 6,
+            runtimeVars: MakeRuntimeVariables(("chars", new[] { "a", "b", "c", "d", "e" })));
         const string expected = """
                 ab
                 cd
@@ -342,8 +345,8 @@ public class TestLineWrap : AbstractParserTester {
         Assert.NotNull(top);
         var duh = group.FindTemplate("duh");
         Assert.NotNull(duh);
-        var ctx = MakeRuntimeContext(lineWidth: 6)
-            .WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }), ("d", duh));
+        var ctx = MakeRuntimeContext(lineWidth: 6,
+            runtimeVars: MakeRuntimeVariables(("chars", new[] { "a", "b", "c", "d", "e" }), ("d", duh)));
         const string expected = """
                 ab
                 cd
@@ -367,8 +370,8 @@ public class TestLineWrap : AbstractParserTester {
         Assert.NotNull(top);
         var duh = group.FindTemplate("duh");
         Assert.NotNull(duh);
-        var ctx = MakeRuntimeContext(lineWidth: 7)
-            .WithAttributes(("chars", new[] { "a", "b", "c", "d", "e" }), ("d", duh));
+        var ctx = MakeRuntimeContext(lineWidth: 7, runtimeVars: MakeRuntimeVariables(
+            ("chars", new[] { "a", "b", "c", "d", "e" }), ("d", duh)));
         const string expected = """
               x: ab
                  cd
@@ -388,7 +391,8 @@ public class TestLineWrap : AbstractParserTester {
         Assert.NotNull(a);
         // make it wrap because of ") throws Ick { " literal
         var n = "[Fact] public voidfoo(a, b, c".Length;
-        var ctx = MakeRuntimeContext(lineWidth: n).WithAttributes(("args", new[] { "a", "b", "c" }), ("body", "i=3;"));
+        var ctx = MakeRuntimeContext(lineWidth: n,
+            runtimeVars: MakeRuntimeVariables(("args", new[] { "a", "b", "c" }), ("body", "i=3;")));
         const string expected =
             "[Fact] public voidfoo(a, b, c) throws Ick { i=3; }";
         var result = Render(a, ctx);
@@ -403,7 +407,7 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var m = group.FindTemplate("m");
         Assert.NotNull(m);
-        var ctx = MakeRuntimeContext(lineWidth: 2).WithAttributes(("body", "i=3;"));
+        var ctx = MakeRuntimeContext(lineWidth: 2, runtimeVars: MakeRuntimeVariables(("body", "i=3;")));
         // make it wrap because of ") throws Ick { " literal
         const string expected = """
             { 
@@ -423,13 +427,13 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(lineWidth:8).WithAttributes(
+        var ctx = MakeRuntimeContext(lineWidth:8, runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
             ("phones", "1"),
             ("phones", "2"),
             ("salaries", "big"),
-            ("salaries", "huge"));
+            ("salaries", "huge")));
         const string expecting = """
             Ter, Tom, 
             1, 2, big, 
@@ -449,13 +453,13 @@ public class TestLineWrap : AbstractParserTester {
         Assert.NotNull(top);
         var a = group.FindTemplate("array");
         Assert.NotNull(a);
-        var ctx = MakeRuntimeContext(lineWidth: 40).WithAttributes(
+        var ctx = MakeRuntimeContext(lineWidth: 40, runtimeVars: MakeRuntimeVariables(
             ("values", new[] {
             3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
             4,9,20,2,1,4,63,9,20,2,1,4,6,32,5,6,77,6,32,5,6,77,
             3,9,20,2,1,4,6,32,5,6,77,888,1,6,32,5}),
             ("arrays", a),
-            ("arrays", a)); // Add twice
+            ("arrays", a))); // Add twice
         const string expected = """
             Arrays: int[] a = { 3,9,20,2,1,4,6,32,5,
                                 6,77,888,2,1,6,32,5,

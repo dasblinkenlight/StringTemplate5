@@ -173,13 +173,11 @@ public class TestSyntaxErrors : AbstractParserTester {
             u(x,y,z) ::= "{<x>:<y>:<z>}"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
                 ("a", new[] { "quick", "brown", "fox" }),
                 ("b", new[] { "jumps", "over", "lazy", "dog" }),
                 ("c", new[] { "my", "sphinx", "of", "quartz" })
-            );
+            )).WithTemplatesInGroup(group);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "[quick~jumps~my]{brown:over:sphinx}[fox~lazy~of]{:dog:quartz}";

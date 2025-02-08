@@ -43,9 +43,8 @@ public class TestWhitespace : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
+            .WithTemplatesInGroup(group);
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -106,9 +105,9 @@ public class TestWhitespace : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+            ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
+            .WithTemplatesInGroup(group);
         const string expected = " foo  foo  foo ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -122,9 +121,9 @@ public class TestWhitespace : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
+            .WithTemplatesInGroup(group);
         const string expected = " Ter  Tom  Sumana !";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -140,9 +139,9 @@ public class TestWhitespace : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+                ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
+            .WithTemplatesInGroup(group);
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -159,9 +158,9 @@ public class TestWhitespace : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+                ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
+            .WithTemplatesInGroup(group);
         const string expected = """
             Ter
             Tom
@@ -184,9 +183,9 @@ public class TestWhitespace : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext()
-            .WithTemplatesInGroup(group)
-            .WithAttributes(("names", "Ter"), ("names", "Tom"), ("names", "Sumana"));
+        var ctx = MakeRuntimeContext(
+                runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
+            .WithTemplatesInGroup(group);
         // TODO: we should revisit the behavior of indented expressions spanning multiple lines for a future release
         const string expected = """
                   Ter
@@ -413,7 +412,7 @@ public class TestWhitespace : AbstractParserTester {
             <endif>
             end
             """;
-        var ctx = MakeRuntimeContext().WithAttributes(("b", true));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("b", true)));
         const string expecting = """
             begin
             bar
@@ -439,7 +438,7 @@ public class TestWhitespace : AbstractParserTester {
               foo
             end
             """;
-        var ctx = MakeRuntimeContext().WithAttributes(("a", true));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("a", true)));
         var result = Render(template, ["a", "b"], ctx);
         Assert.Equal(expecting, result);
     }
@@ -486,7 +485,7 @@ public class TestWhitespace : AbstractParserTester {
             end
 
             """;
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
     }
@@ -509,7 +508,7 @@ public class TestWhitespace : AbstractParserTester {
             end
 
             """;
-        var ctx = MakeRuntimeContext().WithAttributes(("x", "x"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         var result = Render(template, ["x", "y"], ctx);
         Assert.Equal(expecting, result);
     }
@@ -580,7 +579,8 @@ public class TestWhitespace : AbstractParserTester {
         const string template =
             "Foo\r\n" +
             "<name>\n";
-        var ctx = MakeRuntimeContext(newLine:"\n").WithAttributes(("name", "a\nb\r\nc")); // force \n as newline
+        var ctx = MakeRuntimeContext(newLine:"\n",
+            runtimeVars: MakeRuntimeVariables(("name", "a\nb\r\nc"))); // force \n as newline
         const string expecting = "Foo\na\nb\nc\n";     // expect \n in output
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expecting, result);
@@ -617,7 +617,7 @@ public class TestWhitespace : AbstractParserTester {
             end
 
             """;
-        var ctx = MakeRuntimeContext().WithAttributes(("items", new List<object>()));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("items", new List<object>())));
         var result = Render(template, ["items"], ctx);
         Assert.Equal(expecting, result);
     }

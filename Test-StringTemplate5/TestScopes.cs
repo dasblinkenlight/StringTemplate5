@@ -14,7 +14,8 @@ public class TestScopes : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")))
+            .WithTemplatesInGroup(group);
         var result = Render(st, ctx);
         const string expected = "xy";
         Assert.Equal(expected, result);
@@ -29,7 +30,8 @@ public class TestScopes : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")))
+            .WithTemplatesInGroup(group);
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["passed 0 arg(s) to template u with 1 declared arg(s)"], Errors);
     }
@@ -56,7 +58,8 @@ public class TestScopes : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("x", "x"), ("y", "y"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")))
+            .WithTemplatesInGroup(group);
         var result = Render(st, ctx, expectErrors: true);
         const string expected = "xx";
         Assert.Equal(expected, result);
@@ -71,7 +74,8 @@ public class TestScopes : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group).WithAttributes(("names", "Ter"));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Ter")))
+            .WithTemplatesInGroup(group);
         var result = Render(st, ctx, expectErrors: true);
         const string expected = "1:Ter";
         Assert.Equal(expected, result);

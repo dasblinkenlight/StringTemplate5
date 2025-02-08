@@ -36,13 +36,4 @@ internal static class Utilities {
         return context;
     }
 
-    public static TemplateRuntimeContext WithAttributes(
-        this TemplateRuntimeContext context,
-        params (string Attr, object? Val)[] attr) {
-        foreach (var (name, val) in attr) {
-            context.Add(name, val);
-        }
-        return context;
-    }
-
 }
