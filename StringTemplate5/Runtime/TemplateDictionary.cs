@@ -1,8 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
 
 namespace StringTemplate5.Runtime;
 
-internal class TemplateDictionary {
+internal class TemplateDictionary : IEnumerable<KeyValuePair<string,object?>> {
 
     public const string DictionaryKeys = "keys";
 
@@ -18,6 +19,8 @@ internal class TemplateDictionary {
 
     public IEnumerator<KeyValuePair<string,object?>> GetEnumerator() =>
         _dictionary.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public void Add(string key, object? value) => _dictionary.Add(key, value);
 

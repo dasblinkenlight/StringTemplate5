@@ -225,6 +225,51 @@ public class TestDictionaries : AbstractParserTester {
     }
 
     [Fact]
+    public void TestEmptyDictionaryIsFalse() {
+        const string templates = """
+            empty ::= []
+            main() ::= "<if(empty)>fail<else>success<endif>"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        const string expected = "success";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestEmptyDictionaryWithDefaultIsFalse() {
+        const string templates = """
+            empty ::= [default:"val"]
+            main() ::= "<if(empty)>fail<else>success<endif>"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        const string expected = "success";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestNonEmptyDictionaryIsTrue() {
+        const string templates = """
+            nonempty ::= ["key":"val"]
+            main() ::= "<if(nonempty)>success<else>fail<endif>"
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        const string expected = "success";
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestDictWithoutIteration() {
         const string templates = """
             t2(adr,line2={<adr.zip> <adr.city>}) ::= <<
