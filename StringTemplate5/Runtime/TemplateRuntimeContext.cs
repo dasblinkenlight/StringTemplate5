@@ -56,7 +56,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         NewLine = newLine ?? Environment.NewLine;
     }
 
-    internal int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options = null) {
+    internal int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options) {
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         if (needAnchor) {
             Controller.PushAnchorPoint();
@@ -164,14 +164,11 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         object? obj,
         string?[]? options
     ) {
-        var n = 0;
+        obj ??= options?[(int)RenderOption.Null];
         if (obj == null) {
-            if (options?[(int)RenderOption.Null] != null) {
-                obj = options[(int)RenderOption.Null] ?? string.Empty;
-            } else {
-                return 0;
-            }
+           return 0;
         }
+        var n = 0;
         if (obj is CompiledTemplate template) {
             var wrap = options?[(int)RenderOption.Wrap];
             if (wrap != null) {
@@ -184,7 +181,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             }
             return ExecuteTemplate(template, writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
         }
-        Debug.Assert(obj != null);
         obj = Builtin.GetEnumeratorFromEnumerable(obj); // normalize
         try {
             n = obj is IEnumerator ?
@@ -241,19 +237,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             formatString = options[(int)RenderOption.Format];
         }
         var renderer = GetAttributeRenderer(obj.GetType());
-        string? val;
+        string val;
         if (renderer != null) {
             val = renderer(obj, formatString, _culture);
         } else {
             if (obj is bool b) {
                 val = b ? "true" : "false";
             } else {
-                val = obj.ToString();
+                val = obj.ToString()!;
             }
         }
-        return options?[(int)RenderOption.Wrap] != null ?
-            controller.Write(writer, val ?? "", options[(int)RenderOption.Wrap]) :
-            controller.Write(writer, val ?? "");
+        return controller.Write(writer, val, options?[(int)RenderOption.Wrap]);
     }
 
     public void RegisterRenderer(Type attributeType, AttributeRendererDelegate renderer) {

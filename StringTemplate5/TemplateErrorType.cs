@@ -42,6 +42,7 @@ public enum TemplateErrorType {
     InvalidDelimiter,
     DuplicateParameterName,
     ZipGroupRequiresTemplate,
+    // Run-time errors
     WriteIoError,
     CantLoadGroupFile
 }
@@ -56,7 +57,6 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.NoSuchAttributePassThrough => "could not pass through undefined attribute {0}",
         TemplateErrorType.InconsistentFormalParameters => "all templates in rotation group must have the same number of formal parameters; got [{0}]",
         TemplateErrorType.NoSuchProperty => "no such property or can't access: {0}",
-
         TemplateErrorType.ArgumentNameUnknown => "argument name does not match argument names in template: {0}",
         TemplateErrorType.ArgumentCountMismatch => "passed {0} arg(s) to template {1} with {2} declared arg(s)",
         TemplateErrorType.ExpectingString => "function {0} expects a string not {1}",

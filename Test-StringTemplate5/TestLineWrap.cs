@@ -414,6 +414,31 @@ public class TestLineWrap : AbstractParserTester {
     }
 
     [Fact]
+    public void TestWrapAttributes() {
+        const string templates = """
+            main() ::= <<
+            <[names,phones,salaries]; separator=", ", wrap="\n">
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("main");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext(lineWidth:8).WithAttributes(
+            ("names", "Ter"),
+            ("names", "Tom"),
+            ("phones", "1"),
+            ("phones", "2"),
+            ("salaries", "big"),
+            ("salaries", "huge"));
+        const string expecting = """
+            Ter, Tom, 
+            1, 2, big, 
+            huge
+            """;
+        Assert.Equal(expecting, Render(st, ctx));
+    }
+
+    [Fact]
     public void TestLineWrapInNestedExpr() {
         const string templates = """
             top(arrays) ::= <<Arrays: <arrays>done>>
