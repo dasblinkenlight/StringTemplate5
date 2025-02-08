@@ -22,12 +22,17 @@ public class AbstractParserTester {
         string? newLine = null,
         CultureInfo? culture = null,
         ITemplateErrorListener? errorListener = null,
+        AttributeRendererLookupDelegate? attributeRendererLookup = null,
         bool noIndent = false,
         int? lineWidth = null) {
         var ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
             new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth);
-        var res = new TemplateRuntimeContext(ctrl, errorListener  ?? _errorListener, culture);
+        var res = new TemplateRuntimeContext(
+            ctrl,
+            errorListener  ?? _errorListener,
+            attributeRendererLookup,
+            culture: culture);
         return res;
     }
 

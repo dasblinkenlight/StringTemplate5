@@ -16,7 +16,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    private TypeRegistry<AttributeRendererDelegate>? _renderers;
+    private readonly AttributeRendererLookupDelegate? _rendererLookup;
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
@@ -47,11 +47,13 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public TemplateRuntimeContext(
         ITemplateWritingController controller,
         ITemplateErrorListener errorListener,
+        AttributeRendererLookupDelegate? rendererLookup = null,
         CultureInfo? culture = null,
         string? newLine = null
     ) {
         Controller = controller;
         ErrorListener = errorListener;
+        _rendererLookup = rendererLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
     }
@@ -250,18 +252,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return controller.Write(writer, val, options?[(int)RenderOption.Wrap]);
     }
 
-    public void RegisterRenderer(Type attributeType, AttributeRendererDelegate renderer) {
-        _renderers ??= new TypeRegistry<AttributeRendererDelegate>();
-        _renderers[attributeType] = renderer;
-    }
-
-    private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) {
-        if (_renderers == null) {
-            return null;
-        }
-        _renderers.TryGetValue(attributeType, out var renderer);
-        return renderer;
-    }
+    private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) =>
+        _rendererLookup != null && _rendererLookup(attributeType, out var res) ? res : null;
 
     internal object? GetFrameAttribute(int index) =>
         (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
