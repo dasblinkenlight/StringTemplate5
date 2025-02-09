@@ -76,7 +76,8 @@ public static class BuiltinModelAdaptors {
             }
             if (method != null) {
                 accessor = BuildAccessor(method);
-            } else {
+            }
+            if (accessor == null) {
                 // try getting an indexer
                 method = type.GetMethod("get_Item", [typeof(string)]);
                 if (method == null) {
@@ -87,7 +88,8 @@ public static class BuiltinModelAdaptors {
                 }
                 if (method != null) {
                     accessor = BuildAccessor(method, name);
-                } else {
+                }
+                if (accessor == null) {
                     // try for a visible field
                     var field = type.GetField(name);
                     // also check .NET naming convention for fields
@@ -110,12 +112,23 @@ public static class BuiltinModelAdaptors {
         return indexParameters.Length > 0 && indexParameters[0].ParameterType == typeof(string);
     }
 
-    private static Func<object,object> BuildAccessor(MethodInfo method, string? argument = null) {
+    private static Func<object,object>? BuildAccessor(MethodInfo method, string? argument = null) {
         var obj = Expression.Parameter(typeof(object), "obj");
         var instance = !method.IsStatic ? Expression.Convert(obj, method.DeclaringType!) : null;
+        var args = new List<Expression>();
+        if (argument != null) {
+            args.Add(Expression.Constant(argument));
+        }
+        var parameters = method.GetParameters();
+        for (var i = 1 ; i < parameters.Length ; i++) {
+            if (!parameters[i].HasDefaultValue) {
+                return null;
+            }
+            args.Add(Expression.Constant(parameters[i].DefaultValue!));
+        }
         var expr = Expression.Lambda<Func<object,object>>(
             Expression.Convert(
-                Expression.Call(instance, method, argument != null ? [Expression.Constant(argument)] : []),
+                Expression.Call(instance, method, args),
                 typeof(object)),
             obj);
         return expr.Compile();

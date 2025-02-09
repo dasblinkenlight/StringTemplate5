@@ -1,5 +1,6 @@
 using StringTemplate5;
 using StringTemplate5.Runtime;
+// ReSharper disable UnusedMember.Local
 
 namespace Test_StringTemplate5;
 
@@ -159,6 +160,24 @@ public class TestCoreBasics : AbstractParserTester {
             "no such property or can't access: null.id",
             "no such property or can't access: null.name"];
         Assert.Equal(expectedErrors, Errors);
+    }
+
+    [Fact]
+    public void TestIndexerMultiArgWithDefaults() {
+        const string template = "<u.missing>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("u", new WithIndexer())));
+        var result = Render(template, ["u"], ctx);
+        const string expected = "val_missing_123";
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestIndexerMultiArgNoDefaults() {
+        const string template = "<u.missing>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("u", new WithIndexerMissingDefault())));
+        var result = Render(template, ["u"], ctx);
+        const string expected = "missing";
+        Assert.Equal(expected, result);
     }
 
     [Fact]
@@ -903,6 +922,17 @@ public class TestCoreBasics : AbstractParserTester {
         var exception = Assert.Throws<InvalidOperationException>(() => Render(st, ctx));
         var expectedMessage = $"Template stack overflow: foo {string.Join(" ", Enumerable.Repeat("bar foo", 100))}";
         Assert.Equal(expectedMessage, exception.Message);
+    }
+
+    private sealed class WithIndexer {
+        // An indexer with defaults on all parameters except the initial one will be discovered and used
+        public object this[string key, int x = 123] => $"val_{key}_{x}";
+    }
+
+    private sealed class WithIndexerMissingDefault {
+        // An indexer with missing defaults will cause run-time error
+        public object this[string key, int x] => $"val_{key}{x}";
+        public const string missing = "missing";
     }
 
 }
