@@ -16,7 +16,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
-    private ContextFrame? _topFrame;
+    private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"), [], null);
 
     private readonly CultureInfo _culture;
 
@@ -76,7 +76,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         if (obj == null) {
            return 0;
         }
-        var n = 0;
         if (obj is CompiledTemplate template) {
             var wrap = options?[(int)RenderOption.Wrap];
             if (wrap != null) {
@@ -91,26 +90,23 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         obj = Builtin.GetEnumeratorFromEnumerable(obj); // normalize
         try {
-            n = obj is IEnumerator ?
-                WriteIterator(writer, controller, obj, options) :
-                WritePlainObject(writer, controller, obj!, options);
+            return obj switch {
+                IEnumerator enumerator => WriteIterator(writer, controller, enumerator, options),
+                _ => WritePlainObject(writer, controller, obj!, options)
+            };
         } catch (IOException ioe) {
             ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
+            return 0;
         }
-        return n;
     }
 
     private int WriteIterator(
         TextWriter writer,
         ITemplateWritingController controller,
-        object? obj,
+        IEnumerator it,
         string?[]? options
     ) {
-        if (obj == null) {
-            return 0;
-        }
         var n = 0;
-        var it = (IEnumerator)obj;
         string? separator = null;
         if (options != null) {
             separator = options[(int)RenderOption.Separator];
@@ -161,8 +157,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) =>
         _rendererLookup != null && _rendererLookup(attributeType, out var res) ? res : null;
 
-    internal object? GetFrameAttribute(int index) =>
-        (_topFrame ?? throw new InvalidOperationException("Context not initialized."))[index];
+    internal object? GetFrameAttribute(int index) => _topFrame[index];
 
     internal IList<string?> ApplyTemplate(
         object[] inputs,
@@ -232,7 +227,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     internal object? GetAttribute(string name, bool skipDictionaries = false) {
-        if (_topFrame?.TryGetValue(name, skipDictionaries, out var res) == true) {
+        if (_topFrame.TryGetValue(name, skipDictionaries, out var res)) {
             return res;
         }
         if (_variableLookup(name, out res)) {
@@ -243,7 +238,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     private bool TryGetFrameAttribute(string name, out object? res) {
-        if (_topFrame?.TryGetValue(name, skipDictionaries: true, out res) == true) {
+        if (_topFrame.TryGetValue(name, skipDictionaries: true, out res)) {
             return true;
         }
         res = null;
@@ -281,7 +276,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     internal CompiledTemplate? GetImportedTemplate(string name) {
-        if (_topFrame!.TryGetImportedTemplate(name, out var template)) {
+        if (_topFrame.TryGetImportedTemplate(name, out var template)) {
             return template;
         }
         if (!TemplateGroup.IsRegionName(name)) {
@@ -477,7 +472,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             Controller = controller;
             return template.Execute(writer, this, iterationCount);
         } finally {
-            _topFrame = _topFrame!.Parent;
+            _topFrame = _topFrame.Parent!; // sentinel "root" frame is never null
             Controller = tmpController;
         }
     }

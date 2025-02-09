@@ -920,7 +920,7 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
         var exception = Assert.Throws<InvalidOperationException>(() => Render(st, ctx));
-        var expectedMessage = $"Template stack overflow: foo {string.Join(" ", Enumerable.Repeat("bar foo", 100))}";
+        var expectedMessage = $"Template stack overflow: root-frame foo {string.Join(" ", Enumerable.Repeat("bar foo", 99))} bar";
         Assert.Equal(expectedMessage, exception.Message);
     }
 
