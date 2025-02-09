@@ -30,8 +30,9 @@ public class AbstractParserTester {
         string? newLine = null,
         CultureInfo? culture = null,
         ITemplateErrorListener? errorListener = null,
-        RuntimeVariables? runtimeVars = null,
+        ModelAdaptorLookupDelegate? adaptorLookup = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
+        RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null) {
         var ctrl = noIndent ?
@@ -40,8 +41,9 @@ public class AbstractParserTester {
         var res = new TemplateRuntimeContext(
             ctrl,
             errorListener  ?? _errorListener,
-            variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
+            adaptorLookup: adaptorLookup,
             rendererLookup: attributeRendererLookup,
+            variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
             culture: culture);
         return res;
     }

@@ -1,8 +1,6 @@
-using System;
+namespace StringTemplate5;
 
-namespace StringTemplate5.Runtime;
-
-internal class TemplateNoSuchPropertyException : Exception {
+public sealed class TemplateNoSuchPropertyException : Exception {
 
     public string PropertyName { get; }
 

@@ -1,4 +1,4 @@
-using StringTemplate5.Runtime;
+using StringTemplate5;
 
 namespace Test_StringTemplate5;
 
@@ -37,8 +37,11 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestSimpleAdaptor() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
-        ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors.Add(typeof(User), GetUserProperty);
+        var ctx = MakeRuntimeContext(
+            adaptorLookup: adaptors.TryGetValue,
+            runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "100: <parrt>";
@@ -50,8 +53,11 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestAdaptorAndBadProp() {
         const string templates = "foo(x) ::= \"<x.qqq>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
-        ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors.Add(typeof(User), GetUserProperty);
+        var ctx = MakeRuntimeContext(
+            adaptorLookup: adaptors.TryGetValue,
+            runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         var result = Render(st, ctx, expectErrors: true);
@@ -63,9 +69,12 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestAdaptorCoversSubclass() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors.Add(typeof(User), GetUserProperty);
+        var ctx = MakeRuntimeContext(
+            adaptorLookup: adaptors.TryGetValue,
+            runtimeVars: MakeRuntimeVariables(
             ("x", new SuperUser(100, "parrt")))); // create subclass of User
-        ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "100: <super parrt>";
@@ -77,9 +86,12 @@ public class TestModelAdaptors : AbstractParserTester {
     public void TestWeCanResetAdaptorCacheInvalidatedUponAdaptorReset() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
-        ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
-        ctx.RegisterModelAdaptor(typeof(User), GetUserPropertyConst);
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors[typeof(User)] = GetUserProperty;
+        adaptors[typeof(User)] = GetUserPropertyConst;
+        var ctx = MakeRuntimeContext(
+            adaptorLookup: adaptors.TryGetValue,
+            runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         // cache should be reset so we see new adaptor
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
@@ -93,9 +105,10 @@ public class TestModelAdaptors : AbstractParserTester {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);
         var vars = MakeRuntimeVariables(("x", new User(100, "parrt")));
-        var ctx = MakeRuntimeContext(runtimeVars: vars);
-        ctx.RegisterModelAdaptor(typeof(User), GetUserProperty);
-        ctx.RegisterModelAdaptor(typeof(SuperUser), GetUserPropertyConst); // most specific
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors.Add(typeof(User), GetUserProperty);
+        adaptors.Add(typeof(SuperUser), GetUserPropertyConst); // most specific
+        var ctx = MakeRuntimeContext(adaptorLookup: adaptors.TryGetValue, runtimeVars: vars);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected1 = "100: <parrt>";

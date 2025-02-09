@@ -5,10 +5,6 @@ namespace StringTemplate5.Runtime;
 
 internal class TemplateDictionary : IEnumerable<KeyValuePair<string,object?>> {
 
-    public const string DictionaryKeys = "keys";
-
-    public const string DictionaryValues = "values";
-
     public static TemplateDictionary Empty { get; } = new();
 
     private static readonly object _keyObj = new();
@@ -38,9 +34,9 @@ internal class TemplateDictionary : IEnumerable<KeyValuePair<string,object?>> {
             // value is set by TryGetValue
         } else if (_dictionary.TryGetValue(propertyName, out value)) {
             // value is set by TryGetValue
-        } else if (property.Equals(DictionaryKeys)) {
+        } else if (property.Equals(BuiltinModelAdaptors.DictionaryKeys)) {
             value = _dictionary.Keys;
-        } else if (property.Equals(DictionaryValues)) {
+        } else if (property.Equals(BuiltinModelAdaptors.DictionaryValues)) {
             value = _dictionary.Values;
         } else {
             value = DefaultValue;
