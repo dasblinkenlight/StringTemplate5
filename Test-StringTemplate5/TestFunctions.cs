@@ -568,6 +568,20 @@ public class TestFunctions : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    public static TheoryData<string,string> builtinErrorData =
+        new MatrixTheoryData<string,string>(
+            ["first", "last", "rest", "trunc", "strip", "trim", "length", "strlen", "reverse"],
+            ["", "x, y"]
+        );
+
+    [Theory]
+    [MemberData(nameof(builtinErrorData))]
+    public void TestInvalidArgListError(string function, string arguments) {
+        var template = $"<{function}({arguments})>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
+        Assert.Throws<InvalidOperationException>(() => Render(template, ["x", "y"], ctx));
+    }
+
     private static IEnumerable<string?> AsEnumerable(string?[]? array) {
         foreach (var s in array ?? []) {
             yield return s;
