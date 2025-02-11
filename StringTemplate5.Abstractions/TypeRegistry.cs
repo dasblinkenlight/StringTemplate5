@@ -103,7 +103,7 @@ public sealed class TypeRegistry<T> : IDictionary<Type,T> {
                     $"The {candidates.Count} ambiguous matches are:");
                 foreach (var candidate in candidates) {
                     builder.AppendLine();
-                    builder.Append($"    {candidate?.Key.FullName ?? "<null>"}");
+                    builder.Append($"    {candidate!.Value.Key.FullName}");
                 }
                 throw new AmbiguousMatchException(builder.ToString());
             }

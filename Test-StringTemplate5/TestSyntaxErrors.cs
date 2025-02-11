@@ -1,3 +1,6 @@
+using StringTemplate5;
+using StringTemplate5.Compiler.ErrorReporting;
+
 namespace Test_StringTemplate5;
 
 public class TestSyntaxErrors : AbstractParserTester {
@@ -183,6 +186,12 @@ public class TestSyntaxErrors : AbstractParserTester {
         const string expected = "[quick~jumps~my]{brown:over:sphinx}[fox~lazy~of]{:dog:quartz}";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestInvalidConstructorError() {
+        Assert.Throws<ArgumentException>(() =>
+            new GenericTemplateMessage(TemplateErrorType.SyntaxError, null, ["", "", "", ""]));
     }
 
 }

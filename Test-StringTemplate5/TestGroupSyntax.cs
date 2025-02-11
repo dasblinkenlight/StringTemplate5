@@ -201,6 +201,23 @@ public class TestGroupSyntax : AbstractParserTester {
     }
 
     [Fact]
+    public void TestDefaultValueTemplateNonDefaultDelimiters() {
+        const string templates = """
+            delimiters "%", "%"
+            t(a={x | 2*%x%}) ::= "[%a%]"
+            """;
+        var group = ParseGroup(templates);
+        const string expected ="""
+           t(a={x | 2*%x%}) ::= <<
+           [%a%]
+           >>
+
+           """;
+        var result = group.Description;
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestDefaultValueBehaviorTrue() {
         const string templates = """
             t(a=true) ::= <<

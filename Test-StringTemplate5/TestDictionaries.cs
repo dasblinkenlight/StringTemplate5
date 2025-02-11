@@ -544,6 +544,37 @@ public class TestDictionaries : AbstractParserTester {
     }
 
     [Fact]
+    public void TestNonDefaultDelimitersInDictionary() {
+        const string templates = """
+            delimiters "%", "%"
+            auxMap ::= [
+               "E": {electric %field%},
+               "C": {corn %field%},
+               default: {unknown %field%}
+            ]
+            
+            makeTmpl(type, field) ::= "%auxMap.(type)%"
+            
+            top() ::= <<
+              %makeTmpl("E", "foo")%
+              %makeTmpl("C", "foo")%
+              %makeTmpl("X", "foo")%
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var st = group.FindTemplate("top");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext(
+                runtimeVars: MakeRuntimeVariables()).WithTemplatesInGroup(group);
+        const string expected = """
+              electric foo
+              corn foo
+              unknown foo
+            """;
+        Assert.Equal(expected, Render(st, ctx));
+    }
+
+    [Fact]
     public void TestDictionaryBehaviorTrue() {
         const string templates = """
             d ::= [

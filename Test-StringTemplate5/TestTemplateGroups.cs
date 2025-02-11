@@ -1,3 +1,5 @@
+using StringTemplate5.Runtime;
+
 namespace Test_StringTemplate5;
 
 public class TestTemplateGroups : AbstractParserTester {
@@ -218,7 +220,7 @@ public class TestTemplateGroups : AbstractParserTester {
 
     [Fact]
     public void TestReUseOfRestPrimitiveArrayResult() {
-        var templates = """
+        const string  templates = """
             a(names) ::= "<b(rest(names))>"
             b(x) ::= "<x>, <x>"
             """;
@@ -235,7 +237,7 @@ public class TestTemplateGroups : AbstractParserTester {
 
     [Fact]
     public void TestReUseOfCat() {
-        var templates = """
+        const string templates = """
             a(mine,yours) ::= "<b([mine,yours])>"
             b(x) ::= "<x>, <x>"
             """;
@@ -253,6 +255,15 @@ public class TestTemplateGroups : AbstractParserTester {
         const string expected = "TerTomFoo, TerTomFoo";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestNoImportsIntoInvariantGroup() {
+        const string templates = """
+            a(x,y) ::= "<x><Y>"
+            """;
+        var group = ParseGroup(templates);
+        Assert.Throws<InvalidOperationException>(() => TemplateGroup.InvariantGroup.ImportTemplates(group));
     }
 
 }
