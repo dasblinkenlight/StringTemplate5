@@ -161,25 +161,23 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     internal IList<string?> ApplyTemplate(
         object[] inputs,
-        CompiledTemplate?[]? templates,
+        CompiledTemplate[] templates,
         TemplateArguments[] extraArgs,
         bool preserveIndentation
     ) {
-        if (templates == null || templates.Length == 0) {
-            return Array.Empty<string>();
-        }
+        Debug.Assert(templates.Length != 0);
         Debug.Assert(extraArgs.Length == templates.Length);
         var enumerators = inputs.Select(Builtin.GetEnumeratorOrSingleton).ToArray();
-        var numParams = templates.Where(t => t != null).Select(t => t!.Parameters.Count).Distinct().ToArray();
+        var numParams = templates.Select(t => t.Parameters.Count).Distinct().ToArray();
         if (numParams.Length != 1) {
             ErrorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
                 null, string.Join(", ", numParams));
             return [];
         }
         // all templates in a rotation group must match the number of explicit parameters with extra args
-        foreach (var (template, args) in templates.Where(t => t != null).Zip(extraArgs, (t, a) => (t, a))) {
+        foreach (var (template, args) in templates.Zip(extraArgs, (t, a) => (t, a))) {
             var numArgs = args.Arguments.Length + enumerators.Length;
-            if (numArgs != template!.Parameters.Count) {
+            if (numArgs != template.Parameters.Count) {
                 ErrorListener.RuntimeError(
                     template.IsAnonymous ?
                         TemplateErrorType.AnonMapArgumentCountMismatch :
@@ -213,10 +211,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 continue;
             }
             var template = templates[iterationCount % templates.Length];
-            if (template == null) {
-                res.Add(null);
-                continue;
-            }
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(template, amendedArgs);
