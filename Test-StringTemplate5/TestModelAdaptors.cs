@@ -136,6 +136,21 @@ public class TestModelAdaptors : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestRemovedModelAdaptor() {
+        const string templates = "foo(x) ::= \"<x.name>\"";
+        var group = ParseGroup(templates);
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors.Remove(typeof(object));
+        var ctx = MakeRuntimeContext(
+            adaptorLookup: adaptors.TryGetValue,
+            runtimeVars: MakeRuntimeVariables(("x", new User(1, ""))));
+        var st = group.FindTemplate("foo");
+        Assert.NotNull(st);
+        var result = Render(st, ctx);
+        Assert.Equal(string.Empty, result);
+    }
+
     private sealed class TestDict {
         // ReSharper disable once UnusedMember.Local
         // ReSharper disable once UnusedParameter.Local

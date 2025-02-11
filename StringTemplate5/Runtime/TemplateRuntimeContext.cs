@@ -250,7 +250,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
         }
-        if (!_adaptorLookup(obj.GetType(), out var adaptorDelegate) || adaptorDelegate == null) {
+        if (!_adaptorLookup(obj.GetType(), out var adaptorDelegate)) {
             return null;
         }
         var propName = ToString(property) ?? "null";
@@ -337,7 +337,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         preserveIndentation ? Controller.Clone() : NoIndentController;
 
     private static object? TemplateDictionaryModelAdaptorDelegate(object obj, object? property, string propertyName) =>
-        obj is not TemplateDictionary dict ? null : dict.GetValueOrDefault(property, propertyName);
+        // this adaptor is added only for TemplateDictionary, so the cast will always succeed
+        ((TemplateDictionary)obj).GetValueOrDefault(property, propertyName);
 
     private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args, bool allowMissingVars = false) {
         if (args.Arguments.Length > template.Parameters.Count) {

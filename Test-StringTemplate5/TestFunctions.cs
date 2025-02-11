@@ -487,6 +487,14 @@ public class TestFunctions : AbstractParserTester {
     }
 
     [Fact]
+    public void TestTrimNull() {
+        const string template = "<trim(name)>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", null)));
+        var result = Render(template, ["name"], ctx);
+        Assert.Equal(string.Empty, result);
+    }
+
+    [Fact]
     public void TestTrimNonStringError() {
         const string template = "<trim(name)>";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", 12345)));
