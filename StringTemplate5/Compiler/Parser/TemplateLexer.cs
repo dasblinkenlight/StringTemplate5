@@ -9,7 +9,7 @@ namespace StringTemplate5.Compiler.Parser;
 
 internal sealed class TemplateLexer : ITokenSource {
 
-    private const char EOF = char.MaxValue; // EOF char
+    internal const char EOF = char.MaxValue; // EOF char
 
     private static readonly IToken SkipToken = new TemplateToken(-1, "<skip>");
 
@@ -626,7 +626,7 @@ internal sealed class TemplateLexer : ITokenSource {
 
         public override string ToString() {
             var txt = Text != null ? Text.ReplaceEscapes() : "<no text>";
-            var tokenName = Type == TokenConstants.EOF ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(Type);
+            var tokenName = Type == EOF ? "EOF" : TemplateParser.DefaultVocabulary.GetSymbolicName(Type);
             return $"[@{TokenIndex},{StartIndex}:{StopIndex}='{txt}',<{tokenName}>,{Line+1}:{Column}]";
         }
     }

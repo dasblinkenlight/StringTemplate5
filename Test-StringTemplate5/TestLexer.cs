@@ -1,3 +1,6 @@
+using Antlr4.Runtime;
+using StringTemplate5.Compiler.Parser;
+
 namespace Test_StringTemplate5;
 
 public class TestLexer : AbstractLexerTester {
@@ -398,6 +401,17 @@ public class TestLexer : AbstractLexerTester {
         const string expected =
             "[[@0,0:4='hello',<TEXT>,1:0], [@1,17:21='world',<TEXT>,2:3]]";
         CheckTokens(template, expected);
+    }
+
+    [Fact]
+    public void TestTokenToString() {
+        var lexer = new TemplateLexer(_errorListener, new AntlrInputStream(""));
+        var factory = lexer.TokenFactory;
+        var simpleToken = factory.Create(1, "hello");
+        Assert.NotNull(simpleToken);
+        var eofToken = factory.Create(TemplateLexer.EOF, null);
+        Assert.NotNull(eofToken);
+        Assert.Equal("[@-1,0:0='<no text>',<EOF>,1:-1]", eofToken.ToString());
     }
 
 }

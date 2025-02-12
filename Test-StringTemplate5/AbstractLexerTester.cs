@@ -5,7 +5,7 @@ namespace Test_StringTemplate5;
 
 public class AbstractLexerTester {
 
-    private readonly BufferedErrorListener _errorListener = new ();
+    protected readonly BufferedErrorListener _errorListener = new ();
 
     protected IList<string> Errors => _errorListener.Errors;
 
