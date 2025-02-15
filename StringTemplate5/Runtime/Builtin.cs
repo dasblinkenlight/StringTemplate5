@@ -6,7 +6,7 @@ namespace StringTemplate5.Runtime;
 
 internal static class Builtin {
 
-    internal static bool CheckTrue(object? a) => a switch {
+    public static bool CheckTrue(object? a) => a switch {
         null => false,
         bool b => b,
         string => true,
@@ -18,7 +18,7 @@ internal static class Builtin {
     /** Return the first attribute if multiple valued or the attribute
      *  itself if single-valued.  Used in &lt;names:First()&gt;
      */
-    internal static object? First(object? obj) {
+    public static object? First(object? obj) {
         switch (obj) {
             case null:
                 return null;
@@ -33,7 +33,7 @@ internal static class Builtin {
      *  itself if single-valued. Unless it's a list or array, this is pretty
      *  slow as it iterates until the last element.
      */
-    internal static object? Last(object? obj) {
+    public static object? Last(object? obj) {
         switch (obj) {
             case null:
                 return null;
@@ -51,7 +51,7 @@ internal static class Builtin {
     /** Return everything but the first attribute if multiple valued
      *  or null if single-valued.
      */
-    internal static object? Rest(object? obj) {
+    public static object? Rest(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -67,7 +67,7 @@ internal static class Builtin {
         return res; // rest of single-valued attribute is null
     }
 
-    internal static object? Trunc(object? obj) {
+    public static object? Trunc(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -87,7 +87,7 @@ internal static class Builtin {
     }
 
     /** Return a new list with null values removed. */
-    internal static object? Strip(object? obj) {
+    public static object? Strip(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -105,7 +105,7 @@ internal static class Builtin {
     /** Return a list with the same elements as obj but in reverse order. null
      *  values are NOT stripped out. use Reverse(Strip(obj)) to do that.
      */
-    internal static object? Reverse(object? obj) {
+    public static object? Reverse(object? obj) {
         if (obj == null) {
             return null;
         }
@@ -122,7 +122,7 @@ internal static class Builtin {
      *  single attribute. If attribute is null return 0.
      *  Includes special cases for several common collections for speed.
      */
-    internal static object? Length(object? obj) {
+    public static object? Length(object? obj) {
         switch (obj) {
             case null:
                 return 0;
@@ -145,11 +145,11 @@ internal static class Builtin {
         }
     }
 
-    internal static object? Trim(string? str) => str?.Trim();
+    public static object? Trim(string? str) => str?.Trim();
 
-    internal static object? Strlen(string? str) => str?.Length ?? 0;
+    public static object? Strlen(string? str) => str?.Length ?? 0;
 
-    internal static void AddToList(IList<object?> list, object? arg) {
+    public static void AddToList(IList<object?> list, object? arg) {
         var obj = GetEnumeratorFromEnumerable(arg);
         if (obj is IEnumerator it) {
             // copy elements into the list
@@ -161,7 +161,7 @@ internal static class Builtin {
         }
     }
 
-    internal static IEnumerator GetEnumeratorOrSingleton(object obj) {
+    public static IEnumerator GetEnumeratorOrSingleton(object obj) {
         if (GetEnumeratorFromEnumerable(obj) is IEnumerator iter) {
             return iter;
         }
@@ -169,7 +169,7 @@ internal static class Builtin {
         return new [] { obj }.GetEnumerator();
     }
 
-    internal static object? GetEnumeratorFromEnumerable(object? obj) => obj switch {
+    public static object? GetEnumeratorFromEnumerable(object? obj) => obj switch {
         null => null,
         string str => str,
         IDictionary dictionary => dictionary.Keys.GetEnumerator(),

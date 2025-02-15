@@ -5,5 +5,4 @@ public interface ITemplate {
     string Description { get; }
     IReadOnlyList<IFormalParameter> Parameters { get; }
     ITemplateGroup Group { get; }
-    bool TryGetFrameVariableIndex(string name, out int index);
 }

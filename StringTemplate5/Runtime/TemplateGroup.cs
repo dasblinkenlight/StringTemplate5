@@ -35,7 +35,7 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public static bool IsRegionName(string name) => name.StartsWith(RegionPrefix);
 
-    internal readonly IReadOnlyDictionary<string,CompiledTemplate> _templates;
+    public readonly IReadOnlyDictionary<string,CompiledTemplate> _templates;
 
     private readonly IReadOnlyDictionary<string,TemplateDictionary> _dictionaries;
 

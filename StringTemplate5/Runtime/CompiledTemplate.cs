@@ -14,9 +14,9 @@ internal class CompiledTemplate : ITemplate {
     public string Description { get; }
     public ITemplateGroup Group => _nativeGroup;
     public IReadOnlyList<IFormalParameter> Parameters => _parameters;
-    internal const string AnonymousSubtemplatePrefix = "_sub";
-    internal bool IsEmpty { get; private set; }
-    internal bool IsAnonymous => Name.StartsWith(AnonymousSubtemplatePrefix);
+    public const string AnonymousSubtemplatePrefix = "_sub";
+    public bool IsEmpty { get; private set; }
+    public bool IsAnonymous => Name.StartsWith(AnonymousSubtemplatePrefix);
 
     private readonly IReadOnlyList<FormalParameter> _parameters;
     private readonly SortedList<string,int> _argLookup;
@@ -54,9 +54,9 @@ internal class CompiledTemplate : ITemplate {
         _impl = impl;
     }
 
-    internal int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>
+    public int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>
         _impl(writer, ctx, iterationCount);
 
-    internal IEnumerable<CompiledTemplate> RegionTemplates => _subTemplates.Where(r => r.Name.StartsWith("/region__"));
+    public IEnumerable<CompiledTemplate> RegionTemplates => _subTemplates.Where(r => r.Name.StartsWith("/region__"));
 
 }

@@ -20,7 +20,7 @@ internal class TemplateCompiler {
     private readonly string _templateName;
     private bool _isAfterIndent;
     private bool _isIndirect;
-    bool _hasSyntaxErrors;
+    private bool _hasSyntaxErrors;
 
     private SymbolTable _symbolTable = new();
     private const string SubtemplateArgI = "i";
@@ -102,62 +102,42 @@ internal class TemplateCompiler {
         GetMethod(nameof(ITemplateWritingController.PopIndentation))!;
 
     private static readonly MethodInfo checkTrueMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.CheckTrue), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinFirstMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.First), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinLastMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Last), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinRestMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Rest), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinTruncMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Trunc), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinStripMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Strip), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinTrimMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Trim), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinLengthMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Length), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinStrlenMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Strlen), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static readonly MethodInfo builtinReverseMethodInfo = typeof(Builtin).
-        GetMethod(nameof(Builtin.Reverse), BindingFlags.NonPublic | BindingFlags.Static)!;
+        GetMethod(nameof(Builtin.CheckTrue))!;
+    private static readonly MethodInfo builtinFirstMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.First))!;
+    private static readonly MethodInfo builtinLastMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Last))!;
+    private static readonly MethodInfo builtinRestMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Rest))!;
+    private static readonly MethodInfo builtinTruncMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Trunc))!;
+    private static readonly MethodInfo builtinStripMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Strip))!;
+    private static readonly MethodInfo builtinTrimMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Trim))!;
+    private static readonly MethodInfo builtinLengthMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Length))!;
+    private static readonly MethodInfo builtinStrlenMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Strlen))!;
+    private static readonly MethodInfo builtinReverseMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Reverse))!;
 
     private static readonly ConstructorInfo templateArgumentsConstructorInfo = typeof(TemplateArguments).
         GetConstructor([typeof(object[]), typeof(string[]), typeof(bool)])!;
 
     private static readonly MethodInfo toStringMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ToString),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ToString), [typeof(object)])!;
     private static readonly MethodInfo getAttrMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetAttribute),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetAttribute))!;
     private static readonly MethodInfo getFrameAttrMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetFrameAttribute),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetFrameAttribute))!;
     private static readonly MethodInfo writeObjectMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectWithOptions),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteObjectWithOptions))!;
     private static readonly MethodInfo getObjectPropertyMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetObjectProperty),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetObjectProperty))!;
     private static readonly MethodInfo applyTemplateMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ApplyTemplate),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.ApplyTemplate))!;
     private static readonly MethodInfo getTemplateMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetTemplate),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetTemplate))!;
     private static readonly MethodInfo getImportedTemplateMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetImportedTemplate),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.GetImportedTemplate))!;
     private static readonly MethodInfo runTemplateMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate))!;
     private static readonly MethodInfo checkIsStringMethodInfo =
-        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.CheckIsString),
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.CheckIsString))!;
     private static readonly MethodInfo addToListMethodInfo =
-        typeof(Builtin).GetMethod(nameof(Builtin.AddToList),
-            BindingFlags.NonPublic | BindingFlags.Static)!;
+        typeof(Builtin).GetMethod(nameof(Builtin.AddToList))!;
     private static readonly ConstructorInfo objListConstructorInfo =
         typeof(List<object>).GetConstructor(Type.EmptyTypes)!;
 

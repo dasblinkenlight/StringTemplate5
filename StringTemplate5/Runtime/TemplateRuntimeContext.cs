@@ -14,7 +14,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    internal Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
+    public Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"), [], null);
 
@@ -28,7 +28,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private readonly RuntimeVariableLookupDelegate _variableLookup;
 
-    internal ITemplateErrorListener ErrorListener { get; }
+    public ITemplateErrorListener ErrorListener { get; }
 
     private ITemplateWritingController NoIndentController =>
         new NoIndentWritingController(Controller);
@@ -51,7 +51,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         NewLine = newLine ?? Environment.NewLine;
     }
 
-    internal int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options) {
+    public int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options) {
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         if (needAnchor) {
             Controller.PushAnchorPoint();
@@ -157,9 +157,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) =>
         _rendererLookup != null && _rendererLookup(attributeType, out var res) ? res : null;
 
-    internal object? GetFrameAttribute(int index) => _topFrame[index];
+    public object? GetFrameAttribute(int index) => _topFrame[index];
 
-    internal IList<string?> ApplyTemplate(
+    public IList<string?> ApplyTemplate(
         object[] inputs,
         CompiledTemplate[] templates,
         TemplateArguments[] extraArgs,
@@ -220,7 +220,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return res;
     }
 
-    internal object? GetAttribute(string name, bool skipDictionaries = false) {
+    public object? GetAttribute(string name, bool skipDictionaries = false) {
         if (_topFrame.TryGetValue(name, skipDictionaries, out var res)) {
             return res;
         }
@@ -239,7 +239,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return false;
     }
 
-    internal object? GetObjectProperty(object? obj, object? property) {
+    public object? GetObjectProperty(object? obj, object? property) {
         if (obj == null) {
             ErrorListener.RuntimeError(TemplateErrorType.NoSuchProperty, null, $"null.{property}");
             return null;
@@ -256,7 +256,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    internal CompiledTemplate? GetTemplate(object? nameObj) {
+    public CompiledTemplate? GetTemplate(object? nameObj) {
         if (nameObj != null) {
             var name = ToString(nameObj)!;
             var res = TemplateLookup.GetValueOrDefault(name);
@@ -269,7 +269,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    internal CompiledTemplate? GetImportedTemplate(string name) {
+    public CompiledTemplate? GetImportedTemplate(string name) {
         if (_topFrame.TryGetImportedTemplate(name, out var template)) {
             return template;
         }
@@ -279,10 +279,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    internal string RunTopLevelTemplate(CompiledTemplate template) => RunTemplate(
+    public string RunTopLevelTemplate(CompiledTemplate template) => RunTemplate(
         template, TemplateArguments.Empty, preserveIndentation: true, allowMissingVars: true);
 
-    internal string RunTemplate(
+    public string RunTemplate(
         CompiledTemplate? template,
         TemplateArguments args,
         bool preserveIndentation,
@@ -305,7 +305,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return writer.ToString();
     }
 
-    internal string? ToString(object? value) {
+    public string? ToString(object? value) {
         switch (value) {
             case null:
                 return null;
@@ -317,7 +317,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return sw.ToString();
     }
 
-    internal string? CheckIsString(object? value, string errorContext) {
+    public string? CheckIsString(object? value, string errorContext) {
         switch (value) {
             case null: return null;
             case string s: return s;
@@ -485,7 +485,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
     }
 
-    internal sealed class NoIndentWritingController : AutoIndentWritingController {
+    public sealed class NoIndentWritingController : AutoIndentWritingController {
         public NoIndentWritingController(ITemplateWritingController? parent = null) :
             base(parent as AutoIndentWritingController) {
         }
