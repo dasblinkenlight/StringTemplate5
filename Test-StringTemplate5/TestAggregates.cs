@@ -1,3 +1,4 @@
+// ReSharper disable UnusedAutoPropertyAccessor.Local
 namespace Test_StringTemplate5;
 
 public class TestAggregates : AbstractParserTester {

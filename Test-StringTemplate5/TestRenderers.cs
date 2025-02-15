@@ -12,10 +12,10 @@ public class TestRenderers : AbstractParserTester {
     public void TestRendererForGroup() {
         const string template = "datetime: <dt> datetimeoffset: <dto>";
         var ctx = MakeRuntimeContext(
-               attributeRendererLookup: MakeRendererLookup(
-                   (typeof(DateTime), Renderer.ForDate),
-                   (typeof(DateTimeOffset), Renderer.ForDate)),
-               runtimeVars: MakeRuntimeVariables(
+            attributeRendererLookup: MakeRendererLookup(
+                (typeof(DateTime), Renderer.ForDate),
+                (typeof(DateTimeOffset), Renderer.ForDate)),
+            runtimeVars: MakeRuntimeVariables(
                 ("dt", new DateTime(2005, 7, 5)),
                 ("dto", new DateTimeOffset(new DateTime(2006, 8, 6)))));
         const string expecting = "datetime: 07/05/2005 00:00 datetimeoffset: 08/06/2006 00:00";

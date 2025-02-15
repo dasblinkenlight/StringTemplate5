@@ -186,7 +186,6 @@ public class TestWhitespace : AbstractParserTester {
         var ctx = MakeRuntimeContext(
                 runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
             .WithTemplatesInGroup(group);
-        // TODO: we should revisit the behavior of indented expressions spanning multiple lines for a future release
         const string expected = """
                   Ter
                   Tom
