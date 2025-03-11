@@ -123,16 +123,15 @@ public class TestTemplateGroups : AbstractParserTester {
     [Fact]
     public void TestFalseCondWithFormalArgs() {
         // insert of indent instr was not working; ok now
-        const string groupFile = """
+        const string template = """
             a(scope) ::= <<
             foo
                 <if(scope)>oops<endif>
             bar
             >>
             """;
-        var group = ParseGroup(groupFile);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
-        var st = group.FindTemplate("a");
+        var ctx = MakeRuntimeContext();
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var expected = $"foo{Environment.NewLine}bar";
         var result = Render(st, ctx);

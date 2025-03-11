@@ -29,10 +29,38 @@ internal class TemplateGroupReader {
     public static ITemplateGroup ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
         ReadGroup(prefix, new StringReader(template), "<str>", errorListener);
 
-    private static ITemplateGroup ReadGroup(string prefix, TextReader templateStr, string sourceName, ITemplateErrorListener errorListener) {
-        var stream = new AntlrInputStream(templateStr) {
-            name = sourceName
-        };
+    public static CompiledTemplate? ReadTemplate(
+        string prefix,
+        TextReader templateReader,
+        string sourceName,
+        ITemplateErrorListener errorListener) => Read(
+            prefix,
+            templateReader,
+            sourceName,
+            errorListener,
+            (visitor, parser) => visitor.VisitTemplateDef(parser.templateDef()),
+            null);
+
+    public static ITemplateGroup ReadGroup(
+        string prefix,
+        TextReader templateReader,
+        string sourceName,
+        ITemplateErrorListener errorListener) => Read(
+            prefix,
+            templateReader,
+            sourceName,
+            errorListener,
+            (visitor, parser) =>visitor.VisitGroup(parser.group()),
+            TemplateGroup.InvariantGroup);
+
+    private static T Read<T>(
+        string prefix,
+        TextReader templateReader,
+        string sourceName,
+        ITemplateErrorListener errorListener,
+        Func<TemplateGroupReader,TemplateGroupParser,T> process,
+        T defaultValue) {
+        var stream = new AntlrInputStream(templateReader) { name = sourceName };
         var lexerOutput = new StringWriter();
         var lexer = new TemplateGroupLexer(stream, lexerOutput, lexerOutput);
         var tokens = new CommonTokenStream(lexer);
@@ -40,14 +68,14 @@ internal class TemplateGroupReader {
         parser.RemoveErrorListeners();
         var visitor = new TemplateGroupReader(prefix, parser.SourceName, errorListener);
         parser.AddErrorListener(new ParseErrorListener(errorListener, visitor));
-        var res = visitor.VisitGroup(parser.group());
+        var res = process(visitor, parser);
         var lexerErrors = lexerOutput.ToString().Split(Environment.NewLine);
         var hasLexicalErrors = false;
         foreach (var line in lexerErrors.Where(s => !string.IsNullOrWhiteSpace(s))) {
             errorListener.CompileTimeError(TemplateErrorType.LexerError, sourceName, null, null, line);
             hasLexicalErrors = true;
         }
-        return !visitor._hasSyntaxErrors && !hasLexicalErrors ? res : TemplateGroup.InvariantGroup;
+        return !visitor._hasSyntaxErrors && !hasLexicalErrors ? res : defaultValue;
     }
 
     private TemplateGroupReader(string prefix, string sourceName, ITemplateErrorListener errorListener) {
@@ -115,17 +143,22 @@ internal class TemplateGroupReader {
         AddTemplate(alias.to.Text, template.Template, alias.from, null);
     }
 
-    private void VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
+    private CompiledTemplate? VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
         Debug.Assert(templateDef.name != null);
         var name = templateDef.name.Text;
         if (_templates.ContainsKey(name)) {
-            _errorListener.CompileTimeError(TemplateErrorType.TemplateRedefinition, _sourceName, templateDef.Start, null, name);
-            return;
+            _errorListener.CompileTimeError(
+                TemplateErrorType.TemplateRedefinition,
+                _sourceName,
+                templateDef.Start,
+                null,
+                name);
+            return null;
         }
         if (_dictionaries.ContainsKey(name)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.MapRedefinitionAsTemplate, _sourceName, templateDef.Start, null, name);
-            return;
+            return null;
         }
         string templateContent;
         var ignoreNewLine = false;
@@ -135,9 +168,11 @@ internal class TemplateGroupReader {
             templateContent = templateDef.BIGSTRING_NO_NL().GetText().Unquote(2).Replace(@"\%\>", "\\%>");
             ignoreNewLine = true;
         } else if (templateDef.BIGSTRING() != null) {
-            templateContent = templateDef.BIGSTRING().GetText().Unquote(2).TrimOneNewLineOnBothEnds().ReplaceEscapedRightAngle();
+            templateContent = templateDef.BIGSTRING().GetText().Unquote(2)
+                .TrimOneNewLineOnBothEnds()
+                .ReplaceEscapedRightAngle();
         } else {
-            return;
+            return null;
         }
         FormalParameter[]? args = null;
         string templateName;
@@ -159,7 +194,7 @@ internal class TemplateGroupReader {
         }
         if (_hasSyntaxErrors) {
             // do not continue to parsing the inner template
-            return;
+            return null;
         }
         var compiledTemplate = TemplateCompiler.Compile(
             templateContent,
@@ -176,6 +211,7 @@ internal class TemplateGroupReader {
             AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
                 regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
         }
+        return compiledTemplate;
     }
 
     private FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {
@@ -224,7 +260,10 @@ internal class TemplateGroupReader {
             var startDelim = _delimiters?.StartChar ?? '<';
             var stopDelim = _delimiters?.StopChar ?? '>';
             var templateAsExpr = $"{startDelim}{templateText}{stopDelim}";
-            return new FormalArgTemplateResult(name, CompileAnonymous(templateAsExpr, arg.Start.TokenSource.SourceName), templateText);
+            return new FormalArgTemplateResult(
+                name,
+                CompileAnonymous(templateAsExpr, arg.Start.TokenSource.SourceName),
+                templateText);
         }
         return new FormalArgResult(name);
     }
@@ -308,11 +347,16 @@ internal class TemplateGroupReader {
         }
         if (kv.BIGSTRING() != null) {
             return new DictionaryValueResult(
-                CompileAnonymous(kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start.TokenSource.SourceName));
+                CompileAnonymous(
+                    kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(),
+                    kv.Start.TokenSource.SourceName));
         }
         if (kv.BIGSTRING_NO_NL() != null) {
             return new DictionaryValueResult(
-                CompileAnonymous(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start.TokenSource.SourceName, ignoreNewLine: true));
+                CompileAnonymous(
+                    kv.BIGSTRING_NO_NL().GetText().Unquote(2),
+                    kv.Start.TokenSource.SourceName,
+                    ignoreNewLine: true));
         }
         if (kv.ANON_TEMPLATE() != null) {
             return new DictionaryValueResult(

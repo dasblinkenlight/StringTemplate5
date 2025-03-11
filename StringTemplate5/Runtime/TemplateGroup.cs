@@ -13,7 +13,7 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public static TemplateGroup InvariantGroup { get; } = new ImmutableGroup();
 
-    private readonly IList<TemplateGroup> _importedGroups = [];
+    private readonly IList<ITemplateLookup> _importedGroups = [];
 
     public string Description {
         get {
@@ -54,7 +54,7 @@ internal partial class TemplateGroup : ITemplateGroup {
         }
     }
 
-    public virtual void ImportTemplates(TemplateGroup group) {
+    public virtual void ImportTemplates(ITemplateLookup group) {
         _importedGroups.Add(group);
     }
 
@@ -104,7 +104,7 @@ internal partial class TemplateGroup : ITemplateGroup {
     }
 
     private sealed class ImmutableGroup : TemplateGroup {
-        public override void ImportTemplates(TemplateGroup _) {
+        public override void ImportTemplates(ITemplateLookup _) {
             throw new InvalidOperationException("Attempting to add an imported template to immutable group.");
         }
     }

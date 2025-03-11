@@ -896,15 +896,14 @@ public class TestCoreBasics : AbstractParserTester {
 
     [Fact]
     public void TestAnonymousFormalParameterMismatchInRotationGroup() {
-        const string templates = """
+        const string template = """
             main() ::= <<
             <["a", "b", "c"],["x", "y", "z"],["p","q","r"]:{x|<x>},{y|<y>}>
             >>
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("main");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext();
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["anonymous template has 1 declared parameter(s) but mapped across 3 value(s)"], Errors);
     }

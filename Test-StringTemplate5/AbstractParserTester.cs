@@ -55,6 +55,9 @@ public class AbstractParserTester {
     private CompiledTemplate CompileTemplate(string template, string name, FormalParameter[] parameters) =>
         TemplateCompiler.Compile(template, name, name, _errorListener, parameters: parameters);
 
+    internal CompiledTemplate? CompileTemplateDef(string template) =>
+        TemplateGroupReader.ReadTemplate("", new StringReader(template), "<str>", _errorListener);
+
     protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
         TemplateGroupReader.ReadGroup(string.Empty, content, errorListener ?? _errorListener);
 

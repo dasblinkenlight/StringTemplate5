@@ -7,11 +7,10 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestUnescapeInString() {
-        const string templates = """
+        const string template = """
             test() ::= "\n\t\r\n"
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -21,14 +20,13 @@ public class TestWhitespace : AbstractParserTester {
     [Fact]
     public void TestInitialNewlineBigString() {
         // Big Strings trim one newline on each end
-        const string templates = """
+        const string template = """
            test() ::= <<
 
 
            >>
            """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -37,14 +35,12 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestTrimmedSubtemplates() {
-        const string templates = """
+        const string template = """
             test(names) ::= "<names:{n | <n>}>!"
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
-            .WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -52,16 +48,15 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestTrimmedNewlinesBeforeAfterInTemplate() {
-        const string templates = """
+        const string template = """
             a(x) ::= <<
             foo
             >>
 
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("a");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext();
         const string expected = "foo";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -69,14 +64,13 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestDontTrimJustSpaceBeforeAfterInTemplate() {
-        const string templates = """
+        const string template = """
             a(x) ::= << foo >>
 
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("a");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext();
         const string expected = " foo ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -99,15 +93,13 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestTrimmedSubtemplatesArgs() {
-        const string templates = """
+        const string template = """
             test(names) ::= "<names:{x|  foo }>"
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
-            ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
-            .WithTemplatesInGroup(group);
+            ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = " foo  foo  foo ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -115,15 +107,13 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestTrimJustOneWSInSubtemplates() {
-        const string templates = """
+        const string template = """
             test(names) ::= "<names:{n |  <n> }>!"
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
-            .WithTemplatesInGroup(group);
+            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = " Ter  Tom  Sumana !";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -131,17 +121,15 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestTrimNewlineInSubtemplates() {
-        const string templates = """
+        const string template = """
             test(names) ::= <<
             <names:{n |
             <n>}>!>>
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
-                ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
-            .WithTemplatesInGroup(group);
+                ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = "TerTomSumana!";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -149,18 +137,16 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestLeaveNewlineOnEndInSubtemplates() {
-        const string templates = """
+        const string template = """
             test(names) ::= <<
             <names:{n |
             <n>
             }>!>>
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
-                ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
-            .WithTemplatesInGroup(group);
+                ("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = """
             Ter
             Tom
@@ -173,19 +159,17 @@ public class TestWhitespace : AbstractParserTester {
 
     [Fact]
     public void TestTabBeforeEndInSubtemplates() {
-        const string templates = """
+        const string template = """
             test(names) ::= <<
               <names:{n |
                 <n>
               }>!
             >>
             """;
-        var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
+        var st = CompileTemplateDef(template);
         Assert.NotNull(st);
         var ctx = MakeRuntimeContext(
-                runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")))
-            .WithTemplatesInGroup(group);
+                runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "Tom"), ("names", "Sumana")));
         const string expected = """
                   Ter
                   Tom

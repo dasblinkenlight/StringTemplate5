@@ -1,6 +1,5 @@
 namespace StringTemplate5;
 
-public interface ITemplateGroup {
+public interface ITemplateGroup : ITemplateLookup {
     string Description { get; }
-    ITemplate? FindTemplate(string name);
 }
