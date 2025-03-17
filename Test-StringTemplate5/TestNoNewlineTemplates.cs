@@ -126,7 +126,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
         var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99))).WithTemplatesInGroup(g);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)), templateLookup: g);
         const string expected = "Ignorenewlines and indents99";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -151,7 +151,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
         group2.ImportTemplates(group1); // define r in g2
         var st = group2.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group2);
+        var ctx = MakeRuntimeContext(templateLookup: group2);
         const string expected = "[foo]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);

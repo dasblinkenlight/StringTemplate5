@@ -32,16 +32,18 @@ internal class TemplateCompiler {
         string template,
         string sourceName,
         ITemplateErrorListener errorListener,
+        IToken? templateToken = null,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null,
         bool ignoreNewline = false
-    ) => Compile(template, "<anonymous>", sourceName, errorListener, delimiterStartChar, delimiterStopChar, ignoreNewline, []);
+    ) => Compile(template, "<anonymous>", sourceName, errorListener, templateToken, delimiterStartChar, delimiterStopChar, ignoreNewline, []);
 
     public static CompiledTemplate Compile(
         string template,
         string name,
         string sourceName,
         ITemplateErrorListener errorListener,
+        IToken? templateToken = null,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null,
         bool ignoreNewLine = false,
@@ -52,6 +54,7 @@ internal class TemplateCompiler {
             errorListener,
             stream,
             ignoreNewLine: ignoreNewLine,
+            templateToken: templateToken,
             delimiterStartChar: delimiterStartChar ?? '<',
             delimiterStopChar: delimiterStopChar ?? '>');
         var tokens = new CommonTokenStream(lexer);
@@ -180,6 +183,9 @@ internal class TemplateCompiler {
         newLineLengthExpr
     );
 
+    private static Expression BoxIfValueType(Expression expr) =>
+        expr.Type.IsValueType ? Expression.Convert(expr, typeof(object)) : expr;
+
     // makes a block entry from an expression X:
     // tmp = X,
     // totalChars += tmp,
@@ -211,7 +217,8 @@ internal class TemplateCompiler {
             ArgListResult argList => (argList.Exprs, null, false),
             NamedArgsResult namedArgs => (
                 namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
-                namedArgs.NamedArgs.Select(a => a.Name).ToArray(), namedArgs.HasPassThrough),
+                namedArgs.NamedArgs.Select(a => a.Name).ToArray(),
+                namedArgs.HasPassThrough),
             _ => throw new InvalidOperationException()
         };
         return Expression.New(templateArgumentsConstructorInfo,
@@ -671,13 +678,13 @@ internal class TemplateCompiler {
     }
 
     private ArgListResult VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
-        new (argList.mapExpr().Select(e => VisitMapExpr(e).Expr).ToArray());
+        new (argList.mapExpr().Select(e => BoxIfValueType(VisitMapExpr(e).Expr)).ToArray());
 
     private NamedArgListResult VisitNamedArgList(TemplateParser.NamedArgListContext argList) =>
         new (argList.namedArg().Select(VisitNamedArg).ToArray());
 
     private NamedArgResult VisitNamedArg(TemplateParser.NamedArgContext namedArg) =>
-        new (namedArg.ID().GetText(), VisitMapExpr(namedArg.mapExpr()).Expr);
+        new (namedArg.ID().GetText(), BoxIfValueType(VisitMapExpr(namedArg.mapExpr()).Expr));
 
     private ExpressionResult VisitListEntry(TemplateParser.ListEntryContext listEntry) =>
         listEntry.mapExpr() != null ? VisitMapExpr(listEntry.mapExpr()) : new ExpressionResult(nullStrExpr);

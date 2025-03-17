@@ -152,12 +152,13 @@ public class TestLists : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
-            ("names", "Ter"),
-            ("names", "Tom"),
-            ("phones", "1"),
-            ("phones", "2")))
-            .WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(
+                ("names", "Ter"),
+                ("names", "Tom"),
+                ("phones", "1"),
+                ("phones", "2")),
+            templateLookup: group);
         const string expecting = "*Ter**Tom**1**2*";
         var result = Render(st, ctx);
         Assert.Equal(expecting, result);

@@ -13,7 +13,9 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public static TemplateGroup InvariantGroup { get; } = new ImmutableGroup();
 
-    private readonly IList<ITemplateLookup> _importedGroups = [];
+    private readonly IList<ITemplateLookup> _imported = [];
+
+    internal IEnumerable<string> TemplateNames => _templates.Keys;
 
     public string Description {
         get {
@@ -35,7 +37,7 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public static bool IsRegionName(string name) => name.StartsWith(RegionPrefix);
 
-    public readonly IReadOnlyDictionary<string,CompiledTemplate> _templates;
+    private readonly IReadOnlyDictionary<string,CompiledTemplate> _templates;
 
     private readonly IReadOnlyDictionary<string,TemplateDictionary> _dictionaries;
 
@@ -54,8 +56,8 @@ internal partial class TemplateGroup : ITemplateGroup {
         }
     }
 
-    public virtual void ImportTemplates(ITemplateLookup group) {
-        _importedGroups.Add(group);
+    public virtual void ImportTemplates(ITemplateLookup lookup) {
+        _imported.Add(lookup);
     }
 
     public ITemplate? FindTemplate(string name) {
@@ -69,8 +71,8 @@ internal partial class TemplateGroup : ITemplateGroup {
     public TemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
 
     public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
-        foreach (var group in _importedGroups) {
-            var res = group.FindTemplate(name);
+        foreach (var lookup in _imported) {
+            var res = lookup.FindTemplate(name);
             if (res != null) {
                 template = (CompiledTemplate)res;
                 return true;

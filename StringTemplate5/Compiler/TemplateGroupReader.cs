@@ -10,6 +10,10 @@ namespace StringTemplate5.Compiler;
 
 internal class TemplateGroupReader {
 
+    public record GroupReaderResult(ITemplateGroup Group, string[] Imports);
+
+    private static readonly GroupReaderResult EmptyResult = new (TemplateGroup.InvariantGroup, []);
+
     private readonly string _prefix;
 
     private readonly string _sourceName;
@@ -26,7 +30,7 @@ internal class TemplateGroupReader {
 
     private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
 
-    public static ITemplateGroup ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
+    public static GroupReaderResult ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
         ReadGroup(prefix, new StringReader(template), "<str>", errorListener);
 
     public static CompiledTemplate? ReadTemplate(
@@ -41,7 +45,7 @@ internal class TemplateGroupReader {
             (visitor, parser) => visitor.VisitTemplateDef(parser.templateDef()),
             null);
 
-    public static ITemplateGroup ReadGroup(
+    public static GroupReaderResult ReadGroup(
         string prefix,
         TextReader templateReader,
         string sourceName,
@@ -50,8 +54,8 @@ internal class TemplateGroupReader {
             templateReader,
             sourceName,
             errorListener,
-            (visitor, parser) =>visitor.VisitGroup(parser.group()),
-            TemplateGroup.InvariantGroup);
+            (visitor, parser) => new GroupReaderResult(visitor.VisitGroup(parser.group()), visitor._imports),
+            EmptyResult);
 
     private static T Read<T>(
         string prefix,
@@ -79,7 +83,7 @@ internal class TemplateGroupReader {
     }
 
     private TemplateGroupReader(string prefix, string sourceName, ITemplateErrorListener errorListener) {
-        _prefix = prefix;
+        _prefix = !string.IsNullOrWhiteSpace(prefix) ? $"{prefix}/" : prefix;
         _sourceName = sourceName;
         _errorListener = errorListener;
     }
@@ -201,6 +205,7 @@ internal class TemplateGroupReader {
             templateName,
             templateDef.Start.TokenSource.SourceName,
             _errorListener,
+            templateDef.Start,
             _delimiters?.StartChar,
             _delimiters?.StopChar,
             ignoreNewLine,
@@ -256,13 +261,15 @@ internal class TemplateGroupReader {
             return new FormalArgValueResult(name, Array.Empty<object>(), "[]");
         }
         if (arg.ANON_TEMPLATE() != null) {
-            var templateText = arg.ANON_TEMPLATE().GetText();
-            var startDelim = _delimiters?.StartChar ?? '<';
-            var stopDelim = _delimiters?.StopChar ?? '>';
-            var templateAsExpr = $"{startDelim}{templateText}{stopDelim}";
+            var template = arg.ANON_TEMPLATE();
+            var templateText = template.GetText();
+            Debug.Assert(templateText.Length >= 2);
+            Debug.Assert(templateText[0] == '{');
+            Debug.Assert(templateText[^1] == '}');
+            var templateAsExpr = templateText.Unquote().TrimStart();
             return new FormalArgTemplateResult(
                 name,
-                CompileAnonymous(templateAsExpr, arg.Start.TokenSource.SourceName),
+                CompileAnonymous(templateAsExpr, template.Symbol),
                 templateText);
         }
         return new FormalArgResult(name);
@@ -348,26 +355,22 @@ internal class TemplateGroupReader {
         if (kv.BIGSTRING() != null) {
             return new DictionaryValueResult(
                 CompileAnonymous(
-                    kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(),
-                    kv.Start.TokenSource.SourceName));
+                    kv.BIGSTRING().GetText().Unquote(2).ReplaceEscapedRightAngle(), kv.Start));
         }
         if (kv.BIGSTRING_NO_NL() != null) {
             return new DictionaryValueResult(
-                CompileAnonymous(
-                    kv.BIGSTRING_NO_NL().GetText().Unquote(2),
-                    kv.Start.TokenSource.SourceName,
-                    ignoreNewLine: true));
+                CompileAnonymous(kv.BIGSTRING_NO_NL().GetText().Unquote(2), kv.Start, ignoreNewLine: true));
         }
         if (kv.ANON_TEMPLATE() != null) {
             return new DictionaryValueResult(
-                CompileAnonymous(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start.TokenSource.SourceName));
+                CompileAnonymous(kv.ANON_TEMPLATE().GetText().Unquote(), kv.Start));
         }
         _errorListener.CompileTimeError(TemplateErrorType.MissingValueForKey, _sourceName, kv.Start, kv.exception, keyName);
         return DictionaryEmptyRes;
     }
 
-    private CompiledTemplate CompileAnonymous(string template, string sourceName, bool ignoreNewLine = false) =>
-        TemplateCompiler.CompileAnonymous(template, sourceName, _errorListener, _delimiters?.StartChar, _delimiters?.StopChar, ignoreNewLine);
+    private CompiledTemplate CompileAnonymous(string template, IToken token, bool ignoreNewLine = false) =>
+        TemplateCompiler.CompileAnonymous(template, token.TokenSource.SourceName, _errorListener, token, _delimiters?.StartChar, _delimiters?.StopChar, ignoreNewLine);
 
     /* If this region was previously defined, the following actions should be taken:
      *

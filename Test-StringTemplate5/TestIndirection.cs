@@ -47,7 +47,7 @@ public class TestIndirection : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var result = Render(st, ctx);
         const string expected = "hello";
         Assert.Equal(expected, result);
@@ -109,8 +109,9 @@ public class TestIndirection : AbstractParserTester {
         Assert.NotNull(st);
         var name = group.FindTemplate("theName");
         Assert.NotNull(name);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("data", new [] {1, 2, 3}), ("name", name)))
-            .WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(("data", new [] {1, 2, 3}), ("name", name)),
+            templateLookup: group);
         var result = Render(st, ctx);
         const string expected = "[1][2][3]";
         Assert.Equal(expected, result);

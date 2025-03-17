@@ -25,7 +25,7 @@ public class TestSyntaxErrors : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         Assert.Empty(Errors);
 
         var template = group.FindTemplate("main");
@@ -145,7 +145,7 @@ public class TestSyntaxErrors : AbstractParserTester {
         const string templates = "foo() ::= << <f(\"foo>>\n";
         ParseGroup(templates);
         string[] expected = [
-            "<str> 0:-1: invalid character '<EOF>'",
+            "<str> 1:0: invalid character '<EOF>'",
             "<str> 0:8: mismatched input '<EOF>' expecting RPAREN"
         ];
         Assert.Equal(expected, Errors);
@@ -156,7 +156,7 @@ public class TestSyntaxErrors : AbstractParserTester {
         const string templates = "foo() ::= << <!foo> >>";
         ParseGroup(templates);
         const string expected =
-            "<str> 0:-1: non-terminated comment starting at 0:1: '!>' is missing";
+            "<str> 1:0: non-terminated comment starting at 0:1: '!>' is missing";
         Assert.Equal([expected], Errors);
     }
 
@@ -176,11 +176,12 @@ public class TestSyntaxErrors : AbstractParserTester {
             u(x,y,z) ::= "{<x>:<y>:<z>}"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(
                 ("a", new[] { "quick", "brown", "fox" }),
                 ("b", new[] { "jumps", "over", "lazy", "dog" }),
                 ("c", new[] { "my", "sphinx", "of", "quartz" })
-            )).WithTemplatesInGroup(group);
+            ), templateLookup: group);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
         const string expected = "[quick~jumps~my]{brown:over:sphinx}[fox~lazy~of]{:dog:quartz}";

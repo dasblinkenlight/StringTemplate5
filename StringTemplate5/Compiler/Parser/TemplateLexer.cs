@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using Antlr4.Runtime;
 using Antlr4.Runtime.Misc;
@@ -56,7 +57,7 @@ internal sealed class TemplateLexer : ITokenSource {
     public int Line { get; private set; }
     public int Column { get; private set; }
     public ICharStream InputStream { get; }
-    public string SourceName => InputStream.SourceName;
+    public string SourceName => Path.GetFileName(InputStream.SourceName);
     public ITokenFactory TokenFactory { get; set; }
     private char c; // current character
     private readonly Queue<IToken> _tokens = new();
@@ -121,8 +122,7 @@ internal sealed class TemplateLexer : ITokenSource {
     private void Match(char x) {
         if (c != x) {
             _errorListener.CompileTimeError(TemplateErrorType.UnexpectedCharacter,
-                InputStream.SourceName, _templateToken,
-                cause:null, GetCharString(c), GetCharString(x));
+                SourceName, _templateToken, cause:null, GetCharString(c), GetCharString(x));
         }
         if (c != EOF) {
             Consume();
@@ -283,8 +283,7 @@ internal sealed class TemplateLexer : ITokenSource {
                         };
                     }
                     _errorListener.CompileTimeError(TemplateErrorType.InvalidCharacter,
-                        InputStream.SourceName, _templateToken,
-                        cause:null, GetCharString(c));
+                        SourceName, _templateToken, cause:null, GetCharString(c));
                     if (c == EOF) {
                         return NewToken(TokenConstants.EOF);
                     }
@@ -369,8 +368,7 @@ internal sealed class TemplateLexer : ITokenSource {
                 break;
             default:
                 _errorListener.CompileTimeError(TemplateErrorType.InvalidEscapeSequence,
-                    InputStream.SourceName, _templateToken,
-                    cause:null, GetCharString(c));
+                    SourceName, _templateToken, cause:null, GetCharString(c));
                 Consume();
                 Match(_delimiterStopChar);
                 return SkipToken;
@@ -388,8 +386,7 @@ internal sealed class TemplateLexer : ITokenSource {
             Consume();
             if (!IsUnicodeLetter(c)) {
                 _errorListener.CompileTimeError(TemplateErrorType.InvalidUnicodeCharacter,
-                    InputStream.SourceName, _templateToken,
-                    cause:null, GetCharString(c));
+                    SourceName, _templateToken, cause:null, GetCharString(c));
                 valid = false;
             }
             chars[i] = c;
@@ -493,8 +490,7 @@ internal sealed class TemplateLexer : ITokenSource {
                 continue;
             }
             _errorListener.CompileTimeError(TemplateErrorType.InvalidCharacter,
-                InputStream.SourceName, _templateToken,
-                cause:null, GetCharString(EOF));
+                SourceName, _templateToken, cause:null, GetCharString(EOF));
             break;
         }
         if (c != EOF) {
@@ -519,8 +515,7 @@ internal sealed class TemplateLexer : ITokenSource {
         while (!(c == '!' && InputStream.LA(2) == _delimiterStopChar)) {
             if (c == EOF) {
                 _errorListener.CompileTimeError(TemplateErrorType.NonTerminatedComment,
-                    InputStream.SourceName, _templateToken,
-                    cause:null, startLine, startColumn, _delimiterStopChar);
+                    SourceName, _templateToken, cause:null, startLine, startColumn, _delimiterStopChar);
                 return NewToken(COMMENT);
             }
             Consume();
@@ -538,7 +533,7 @@ internal sealed class TemplateLexer : ITokenSource {
         }
         if (c == EOF) {
             _errorListener.CompileTimeError(TemplateErrorType.MissingNewlineAfterEscape,
-                InputStream.SourceName, _templateToken, cause:null);
+                SourceName, _templateToken, cause:null);
             return;
         }
         if (c == '\r') {

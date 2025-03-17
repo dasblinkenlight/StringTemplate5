@@ -14,7 +14,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    public Dictionary<string,CompiledTemplate> TemplateLookup { get; set; } = new ();
+    public ITemplateLookup TemplateLookup { get; set; }
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"), [], null);
 
@@ -37,6 +37,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         ITemplateWritingController controller,
         ITemplateErrorListener errorListener,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
+        ITemplateLookup? templateLookup = null,
         AttributeRendererLookupDelegate? rendererLookup = null,
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
@@ -45,6 +46,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Controller = controller;
         ErrorListener = errorListener;
         _adaptorLookup = adaptorLookup ?? DefaultAdaptorLookup;
+        TemplateLookup = templateLookup ?? EmptyTemplateLookup;
         _rendererLookup = rendererLookup;
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
@@ -177,7 +179,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // all templates in a rotation group must match the number of explicit parameters with extra args
         foreach (var (template, args) in templates.Zip(extraArgs, (t, a) => (t, a))) {
             var numArgs = args.Arguments.Length + enumerators.Length;
-            if (numArgs != template.Parameters.Count) {
+            if (numArgs > template.Parameters.Count || numArgs < template.RequiredParameterCount) {
                 ErrorListener.RuntimeError(
                     template.IsAnonymous ?
                         TemplateErrorType.AnonMapArgumentCountMismatch :
@@ -259,7 +261,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public CompiledTemplate? GetTemplate(object? nameObj) {
         if (nameObj != null) {
             var name = ToString(nameObj)!;
-            var res = TemplateLookup.GetValueOrDefault(name);
+            var res = (TemplateLookup.FindTemplate(name) ?? _topFrame.FindTemplate(name)) as CompiledTemplate;
             if (res == null) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
             }
@@ -542,6 +544,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return value != null;
         }
 
+        public ITemplate? FindTemplate(string name) => _template.NativeGroup.FindTemplate(name);
+
         public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)]  out CompiledTemplate template) =>
             _template.NativeGroup.TryLookUpImportedTemplate(name, out template);
 
@@ -562,5 +566,11 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
 
     }
+
+    private sealed class DefaultTemplateLookup : ITemplateLookup {
+        public ITemplate? FindTemplate(string name) => null;
+    }
+
+    private static readonly ITemplateLookup EmptyTemplateLookup = new DefaultTemplateLookup();
 
 }

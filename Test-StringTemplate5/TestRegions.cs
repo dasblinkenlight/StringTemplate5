@@ -15,7 +15,7 @@ public class TestRegions : AbstractParserTester {
         var group = ParseGroup(groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         const string expected = "[bar]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -30,7 +30,7 @@ public class TestRegions : AbstractParserTester {
         var group = ParseGroup(groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         const string expected = "[]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -43,7 +43,7 @@ public class TestRegions : AbstractParserTester {
         var group2 = ParseGroup("@a.r() ::= <<foo>>\n");
         Assert.NotNull(group2);
         group2.ImportTemplates(group1); // define r in g2
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group2);
+        var ctx = MakeRuntimeContext(templateLookup: group2);
         var st = group1.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -60,7 +60,7 @@ public class TestRegions : AbstractParserTester {
         var group2 = ParseGroup(g2);
         Assert.NotNull(group2);
         group2.ImportTemplates(group1); // define r in g2
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group2);
+        var ctx = MakeRuntimeContext(templateLookup: group2);
         var st = group2.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[(foo)]";
@@ -81,7 +81,7 @@ public class TestRegions : AbstractParserTester {
             """;
         var group2 = ParseGroup(g2);
         group1.ImportTemplates(group2); // opposite of previous; g1 imports g2
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group1);
+        var ctx = MakeRuntimeContext(templateLookup: group1);
         var st = group1.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[hello]"; // @a.r implicitly defined in g1; can't see g2's
@@ -97,7 +97,7 @@ public class TestRegions : AbstractParserTester {
 
             """;
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -109,7 +109,7 @@ public class TestRegions : AbstractParserTester {
     public void TestRedefineEmbeddedRegion() {
         const string g = "a() ::= <<[<@r>foo<@end>][<@r>bar<@end>]>>";
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo][foo]";
@@ -128,7 +128,7 @@ public class TestRegions : AbstractParserTester {
 
             """;
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[bar]";
@@ -148,7 +148,7 @@ public class TestRegions : AbstractParserTester {
 
             """;
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[bar]";
@@ -170,7 +170,7 @@ public class TestRegions : AbstractParserTester {
 
             """;
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -186,7 +186,7 @@ public class TestRegions : AbstractParserTester {
             "<[\"foo\"]:{x|<x>}>\n" +
             ">>\n";
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[foo]";
@@ -221,7 +221,7 @@ public class TestRegions : AbstractParserTester {
             """; // error; dup
         var group = ParseGroup(g);
         Assert.Empty(Errors);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = """
@@ -254,7 +254,7 @@ public class TestRegions : AbstractParserTester {
 
             """;
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = """
@@ -282,7 +282,7 @@ public class TestRegions : AbstractParserTester {
             """;
         var subGroup = ParseGroup(sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
+        var ctx = MakeRuntimeContext(templateLookup: subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -303,7 +303,7 @@ public class TestRegions : AbstractParserTester {
         subGroup.ImportTemplates(group);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
+        var ctx = MakeRuntimeContext(templateLookup: subGroup);
         var result = Render(st, ctx);
         const string expecting = "XAfooBY";
         Assert.Equal(expecting, result);
@@ -320,7 +320,7 @@ public class TestRegions : AbstractParserTester {
         const string sub = "@a.r() ::= \"<@super.r()>2\"\n";
         var subGroup = ParseGroup(sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
+        var ctx = MakeRuntimeContext(templateLookup: subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -346,7 +346,7 @@ public class TestRegions : AbstractParserTester {
             """;
         var subSubGroup = ParseGroup(subsub);
         subSubGroup.ImportTemplates(subGroup);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subSubGroup);
+        var ctx = MakeRuntimeContext(templateLookup: subSubGroup);
         var st = subSubGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -366,7 +366,7 @@ public class TestRegions : AbstractParserTester {
             """;
         var subGroup = ParseGroup(sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
+        var ctx = MakeRuntimeContext(templateLookup: subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -383,7 +383,7 @@ public class TestRegions : AbstractParserTester {
             @a.q() ::= "foo"
             """;
         var group = ParseGroup(g);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         Render(st, ctx, expectErrors: true);
@@ -405,7 +405,7 @@ public class TestRegions : AbstractParserTester {
             """;
         var subGroup = ParseGroup(sub);
         subGroup.ImportTemplates(group);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(subGroup);
+        var ctx = MakeRuntimeContext(templateLookup: subGroup);
         var st = subGroup.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -425,7 +425,7 @@ public class TestRegions : AbstractParserTester {
         var group = ParseGroup(groupFile);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var expected = $"[{Environment.NewLine}  bar{Environment.NewLine}]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -443,7 +443,7 @@ public class TestRegions : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(groupFile);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var expected = $"[{Environment.NewLine}  bar{Environment.NewLine}]";
@@ -466,7 +466,7 @@ public class TestRegions : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(groupFile);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         const string expected = "[\n\n    bar\n\n]";

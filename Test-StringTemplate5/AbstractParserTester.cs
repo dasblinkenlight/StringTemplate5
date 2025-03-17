@@ -5,13 +5,17 @@ using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
 
-public class AbstractParserTester {
+public class AbstractParserTester : IDisposable {
 
     protected readonly ITestOutputHelper _output;
 
     private readonly BufferedErrorListener _errorListener = new ();
 
     protected IList<string> Errors => _errorListener.Errors;
+
+    private DirectoryInfo? _root;
+
+    private DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
@@ -32,6 +36,7 @@ public class AbstractParserTester {
         ITemplateErrorListener? errorListener = null,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
+        ITemplateLookup? templateLookup = null,
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null) {
@@ -40,9 +45,10 @@ public class AbstractParserTester {
             new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth);
         var res = new TemplateRuntimeContext(
             ctrl,
-            errorListener  ?? _errorListener,
+            errorListener ?? _errorListener,
             adaptorLookup: adaptorLookup,
             rendererLookup: attributeRendererLookup,
+            templateLookup: templateLookup,
             variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
             culture: culture);
         return res;
@@ -58,8 +64,13 @@ public class AbstractParserTester {
     internal CompiledTemplate? CompileTemplateDef(string template) =>
         TemplateGroupReader.ReadTemplate("", new StringReader(template), "<str>", _errorListener);
 
-    protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
-        TemplateGroupReader.ReadGroup(string.Empty, content, errorListener ?? _errorListener);
+    protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) {
+        var groupRes = TemplateGroupReader.ReadGroup(string.Empty, content, errorListener ?? _errorListener);
+        return groupRes.Group; // TODO: Imports
+    }
+
+    protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "") =>
+        new (Root.FullName, _errorListener, logicalName);
 
     internal string Render(
         string template,
@@ -112,6 +123,24 @@ public class AbstractParserTester {
         public override int GetHashCode() => id;
         public override bool Equals(object? o) =>
             (o is HashableUser hu) && (id == hu.id && string.Equals(name, hu.name));
+    }
+
+    protected void WriteFile(string fileName, string content) {
+        if (Path.IsPathRooted(fileName)) {
+            throw new ArgumentException("Expected a non-rooted path", nameof(fileName));
+        }
+        var fullPath = Path.GetFullPath(Path.Combine(Root.FullName, fileName));
+        var absDir = Path.GetDirectoryName(fullPath);
+        if (!Directory.Exists(absDir)) {
+            Directory.CreateDirectory(absDir!);
+        }
+        File.WriteAllText(fullPath, content);
+    }
+
+    public void Dispose() {
+        if (_root != null) {
+            Directory.Delete(_root.FullName, recursive: true);
+        }
     }
 
 }

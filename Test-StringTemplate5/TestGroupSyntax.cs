@@ -104,8 +104,7 @@ public class TestGroupSyntax : AbstractParserTester {
             ta(x) ::= "[<x>]"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi")))
-            .WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi")), templateLookup: group);
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
         const string expected = "[hi]";
@@ -120,7 +119,7 @@ public class TestGroupSyntax : AbstractParserTester {
             ta(x) ::= "[%x%]"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi"))).WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi")), templateLookup: group);
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
         const string expected = "[hi]";
@@ -135,8 +134,7 @@ public class TestGroupSyntax : AbstractParserTester {
             ta(x,y) ::= "[%x%][%{%y%}%]"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi"), ("y", "bye")))
-            .WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi"), ("y", "bye")), templateLookup: group);
         var st = group.FindTemplate("ta");
         Assert.NotNull(st);
         const string expected = "[hi][bye]";
@@ -225,7 +223,7 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         const string expected = "true+";
@@ -241,7 +239,7 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         const string expected = "false-";
@@ -257,7 +255,7 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         const string expected = "+";
@@ -273,7 +271,7 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
         const string expected = "-";
@@ -337,7 +335,7 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         Render(st, ctx, expectErrors: true);
@@ -351,7 +349,7 @@ public class TestGroupSyntax : AbstractParserTester {
     public void TestMissingTemplateCausesRuntimeError() {
         const string templates = "main(p) ::= << <f()> >>";
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         Render(st, ctx, expectErrors: true);
@@ -373,10 +371,11 @@ public class TestGroupSyntax : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(
                 ("x", "1"), ("x", "2"), ("x", "3"), ("x", "4"), ("x", "5"), ("x", "6"),
-                ("y", "a"), ("y", "s"), ("y", "d"), ("y", "f")))
-            .WithTemplatesInGroup(group);
+                ("y", "a"), ("y", "s"), ("y", "d"), ("y", "f")),
+            templateLookup: group);
         const string expected = """
             D(A(1~a~#)|RRR)
             D(B(2+s+@)|RRR)
@@ -421,7 +420,7 @@ public class TestGroupSyntax : AbstractParserTester {
         var group1 = ParseGroup(templates1);
         var group2 = ParseGroup(templates2);
         group1.ImportTemplates(group2);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("p", "xyz"))).WithTemplatesInGroup(group1);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("p", "xyz")), templateLookup: group1);
         var st = group1.FindTemplate("main");
         Assert.NotNull(st);
         const string expected = "xyz-abc-xyz";
@@ -441,7 +440,7 @@ public class TestGroupSyntax : AbstractParserTester {
         var group1 = ParseGroup(templates1);
         var group2 = ParseGroup(templates2);
         group1.ImportTemplates(group2);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group1);
+        var ctx = MakeRuntimeContext(templateLookup: group1);
         var st = group1.FindTemplate("main");
         Assert.NotNull(st);
         Render(st, ctx, expectErrors: true);
@@ -457,7 +456,7 @@ public class TestGroupSyntax : AbstractParserTester {
             f(x) ::= ""
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext().WithTemplatesInGroup(group);
+        var ctx = MakeRuntimeContext(templateLookup: group);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         Render(st, ctx, expectErrors: true);

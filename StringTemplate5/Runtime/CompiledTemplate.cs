@@ -14,6 +14,7 @@ internal class CompiledTemplate : ITemplate {
     public string Description { get; }
     public ITemplateGroup Group => _nativeGroup;
     public IReadOnlyList<IFormalParameter> Parameters => _parameters;
+    public int RequiredParameterCount { get; }
     public const string AnonymousSubtemplatePrefix = "_sub";
     public bool IsEmpty { get; private set; }
     public bool IsAnonymous => Name.StartsWith(AnonymousSubtemplatePrefix);
@@ -49,6 +50,7 @@ internal class CompiledTemplate : ITemplate {
         Name = name;
         Description = description;
         _parameters = parameters;
+        RequiredParameterCount = parameters.Count(p => p.DefaultValueText == null);
         _argLookup = new SortedList<string,int>(parameters.ToDictionary(a => a.Name, a => a.Index));
         _subTemplates = subTemplates?.ToList() ?? [];
         _impl = impl;

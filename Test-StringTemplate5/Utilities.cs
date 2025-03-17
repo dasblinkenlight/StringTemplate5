@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using StringTemplate5;
 using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
@@ -6,34 +7,33 @@ namespace Test_StringTemplate5;
 
 internal static class Utilities {
 
-    public static void ImportTemplates(this ITemplateGroup group, ITemplateGroup toImport) {
-        if (group is not TemplateGroup theGroup || toImport is not TemplateGroup theGroupToImport) {
-            throw new InvalidCastException();
+    public static IEnumerable<string> GetTemplateNames(this ITemplateGroup group) {
+        if (group is not TemplateGroup tg) {
+            return ImmutableArray<string>.Empty;
         }
-        theGroup.ImportTemplates(theGroupToImport);
+        return tg.TemplateNames;
     }
 
     public static TemplateRuntimeContext WithTemplates(
         this TemplateRuntimeContext context,
         params (string name, string template, string[] paramNames)[] other) {
-        context.TemplateLookup = other.ToDictionary(
+        context.TemplateLookup = new DictionaryTemplateLookup(other.ToDictionary(
             t => t.name,
             t => TemplateCompiler.Compile(
                 t.template,
                 t.name,
                 t.name,
                 context.ErrorListener,
-                parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()));
+                parameters:t.paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray())));
         return context;
     }
 
-    public static TemplateRuntimeContext WithTemplatesInGroup(
-        this TemplateRuntimeContext context,
-        ITemplateGroup group) {
-        if (group is TemplateGroup templateGroup) {
-            context.TemplateLookup = new Dictionary<string, CompiledTemplate>(templateGroup._templates);
+    private sealed class DictionaryTemplateLookup : ITemplateLookup {
+        private readonly Dictionary<string,CompiledTemplate> _templates;
+        public DictionaryTemplateLookup(Dictionary<string, CompiledTemplate> templates) {
+            _templates = templates;
         }
-        return context;
+        public ITemplate? FindTemplate(string name) => _templates.GetValueOrDefault(name);
     }
 
 }
