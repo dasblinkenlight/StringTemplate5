@@ -9,7 +9,7 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
 
     private const string GroupExtension = "stg";
 
-    private const string TemplateExtension = "st";
+    protected const string TemplateExtension = "st";
 
     private readonly ITemplateErrorListener _errorListener;
 
@@ -28,6 +28,8 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
     private readonly Dictionary<string,ITemplateGroup?> _cacheGroup = new ();
 
     protected abstract Stream? LookUpStream(string templateName);
+
+    protected abstract IEnumerable<string>? GetTemplatesInGroup(string templateName);
 
     protected abstract string GetFullPath(string lookupKey);
 
@@ -74,13 +76,7 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
             if (group == null && lookupGroupKey != null) {
                 using var groupStream = LookUpStream(lookupGroupKey);
                 if (groupStream != null) {
-                    using var reader = new StreamReader(groupStream);
-                    (group, var imports) = TemplateGroupReader.ReadGroup(
-                        "", //lookupKeyBase[..lastSeparatorIndex],
-                        reader,
-                        GetFullPath(lookupGroupKey),
-                        _errorListener);
-                    ResolveImports(group, imports);
+                    group = ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey));
                     saveGroup = true;
                 }
             }
@@ -92,12 +88,7 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
         if (group == null) {
             using var templateStream = LookUpStream(lookupKey);
             if (templateStream != null) {
-                using var reader = new StreamReader(templateStream);
-                res = TemplateGroupReader.ReadTemplate(
-                    "",//lookupKeyBase[..lastSeparatorIndex],
-                    reader,
-                    GetFullPath(lookupKey),
-                    _errorListener);
+                res = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey));
                 // The name inside the definition must match the file name
                 if (res != null && res.Name != lookupKeyBase[(lastSeparatorIndex+1)..]) {
                     res = null;
@@ -139,13 +130,34 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
         }
         using var groupStream = LookUpStream(lookupGroupKey);
         if (groupStream != null) {
-            using var reader = new StreamReader(groupStream);
-            (res, var imports) = TemplateGroupReader.ReadGroup(
-                "", //lookupKeyBase[..lastSeparatorIndex],
-                reader,
-                GetFullPath(lookupGroupKey),
-                _errorListener);
-            ResolveImports(res, imports);
+            res = ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey));
+        } else {
+            var templateList = GetTemplatesInGroup(name[_logicalName.Length..]);
+            if (templateList != null) {
+                var templates = new Dictionary<string,CompiledTemplate>();
+                foreach (var templateKey in templateList) {
+                    var templateStream = LookUpStream(templateKey);
+                    if (templateStream == null) {
+                        continue;
+                    }
+                    var template = ReadTemplateFromStream(templateStream, GetFullPath(templateKey));
+                    if (template == null) {
+                        continue;
+                    }
+                    var expectedName = Path.GetFileNameWithoutExtension(templateKey);
+                    if (expectedName != template.Name) {
+                        continue;
+                    }
+                    var templateFullName = templateKey[name.Length..^(TemplateExtension.Length + 1)];
+                    if (templateFullName.StartsWith('/')) {
+                        templateFullName = templateFullName[1..];
+                    }
+                    templates.Add(templateFullName, template);
+                }
+                if (templates.Count != 0) {
+                    res = new TemplateGroup(templates, new Dictionary<string,TemplateDictionary>());
+                }
+            }
         }
         _cacheLock.EnterWriteLock();
         try {
@@ -165,6 +177,26 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
             }
             group.ImportTemplates(import);
         }
+    }
+
+    private ITemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName) {
+        using var reader = new StreamReader(groupStream);
+        var (res, imports) = TemplateGroupReader.ReadGroup(
+            "", //lookupKeyBase[..lastSeparatorIndex],
+            reader,
+            sourceName,
+            _errorListener);
+        ResolveImports(res, imports);
+        return res;
+    }
+
+    private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName) {
+        using var reader = new StreamReader(templateStream);
+        return TemplateGroupReader.ReadTemplate(
+            "",//lookupKeyBase[..lastSeparatorIndex],
+            reader,
+            sourceName,
+            _errorListener);
     }
 
 }

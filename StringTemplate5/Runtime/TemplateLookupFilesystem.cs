@@ -31,4 +31,22 @@ public class TemplateLookupFilesystem : HierarchicalLookup {
 
     protected override string GetFullPath(string lookupKey) => Path.Combine(_root, lookupKey);
 
+    protected override IEnumerable<string>? GetTemplatesInGroup(string groupName) {
+        var parts = new List<string> { _root };
+        parts.AddRange(groupName.Split('/').Where(s => !string.IsNullOrEmpty(s)));
+        var absName = Path.Combine(parts.ToArray());
+        if (!Directory.Exists(absName)) {
+            return null;
+        }
+        return Directory
+            .EnumerateFiles(absName, $"*.{TemplateExtension}", SearchOption.AllDirectories)
+            .Select(f => ToTemplateKey(f[absName.Length..], groupName));
+    }
+
+    private static string ToTemplateKey(string fileName, string groupName) {
+        List<string> parts = [groupName];
+        parts.AddRange(fileName.Split('/').Where(s => !string.IsNullOrEmpty(s)));
+        return Path.Combine(parts.ToArray());
+    }
+
 }

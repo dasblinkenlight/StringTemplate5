@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -27,5 +28,9 @@ public class TemplateLookupResource : HierarchicalLookup {
         _assembly.GetManifestResourceStream(Path.Combine(_root, templateName).Replace('/', '.'));
 
     protected override string GetFullPath(string lookupKey) => Path.Combine(_root, lookupKey);
+
+    protected override IEnumerable<string>? GetTemplatesInGroup(string templateName) {
+        return null; // TODO:
+    }
 
 }
