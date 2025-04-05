@@ -45,4 +45,14 @@
       </Content>
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="TestResources\dir1\r.st" />
+        <EmbeddedResource Include="TestResources\dir1\t.st" />
+        <EmbeddedResource Include="TestResources\dir2\p.st" />
+        <EmbeddedResource Include="TestResources\dir2\q.st" />
+        <EmbeddedResource Include="TestResources\invalid.st" />
+        <EmbeddedResource Include="TestResources\sample.stg" />
+        <EmbeddedResource Include="TestResources\top.st" />
+    </ItemGroup>
+
 </Project>

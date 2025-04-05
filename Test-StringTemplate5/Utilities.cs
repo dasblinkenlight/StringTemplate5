@@ -33,6 +33,9 @@ internal static class Utilities {
         public DictionaryTemplateLookup(Dictionary<string, CompiledTemplate> templates) {
             _templates = templates;
         }
+        public ITemplateDictionary FindDictionary(string name) {
+            throw new NotImplementedException("Test class does not support inlined dictionaries");
+        }
         public ITemplate? FindTemplate(string name) => _templates.GetValueOrDefault(name);
     }
 

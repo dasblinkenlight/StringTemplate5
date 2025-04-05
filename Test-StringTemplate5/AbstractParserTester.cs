@@ -72,6 +72,9 @@ public class AbstractParserTester : IDisposable {
     protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "") =>
         new (Root.FullName, _errorListener, logicalName);
 
+    protected TemplateLookupResource MakeResourceLookup(string logicalName = "") =>
+       new ($"{GetType().Namespace}.TestResources", _errorListener, logicalName);
+
     internal string Render(
         string template,
         string[] paramNames,

@@ -91,6 +91,7 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
                 res = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey));
                 // The name inside the definition must match the file name
                 if (res != null && res.Name != lookupKeyBase[(lastSeparatorIndex+1)..]) {
+                    _errorListener.CompileTimeError(TemplateErrorType.MismatchedTemplateName, "", null, null, lookupKey, res.Name);
                     res = null;
                 }
             }
@@ -105,6 +106,10 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
             _cacheLock.ExitWriteLock();
         }
         return res;
+    }
+
+    public ITemplateDictionary? FindDictionary(string name) {
+        throw new System.NotImplementedException("not implemented yet");
     }
 
     public ITemplateGroup? FindGroup(string name) {
@@ -192,11 +197,16 @@ public abstract class HierarchicalLookup : ITemplateLookup, ITemplateGroupLookup
 
     private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName) {
         using var reader = new StreamReader(templateStream);
-        return TemplateGroupReader.ReadTemplate(
+        var res = TemplateGroupReader.ReadTemplate(
             "",//lookupKeyBase[..lastSeparatorIndex],
             reader,
             sourceName,
             _errorListener);
+        if (res == null) {
+            return null;
+        }
+        res.NativeLookup = this;
+        return res;
     }
 
 }

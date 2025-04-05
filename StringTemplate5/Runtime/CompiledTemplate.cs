@@ -12,7 +12,6 @@ internal class CompiledTemplate : ITemplate {
 
     public string Name { get; }
     public string Description { get; }
-    public ITemplateGroup Group => _nativeGroup;
     public IReadOnlyList<IFormalParameter> Parameters => _parameters;
     public int RequiredParameterCount { get; }
     public const string AnonymousSubtemplatePrefix = "_sub";
@@ -23,14 +22,25 @@ internal class CompiledTemplate : ITemplate {
     private readonly SortedList<string,int> _argLookup;
     private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
-    private TemplateGroup _nativeGroup = TemplateGroup.InvariantGroup;
+    private ITemplateGroup _group = TemplateGroup.InvariantGroup;
+    private ITemplateLookup _nativeLookup = TemplateGroup.InvariantGroup;
 
-    public TemplateGroup NativeGroup {
-        get => _nativeGroup;
+    public ITemplateGroup Group {
+        get => _group;
         internal set {
-            _nativeGroup = value;
+            _group = value;
             foreach (var template in _subTemplates) {
-                template.NativeGroup = _nativeGroup;
+                template.Group = _group;
+            }
+        }
+    }
+
+    public ITemplateLookup NativeLookup {
+        get => _nativeLookup;
+        internal set {
+            _nativeLookup = value;
+            foreach (var template in _subTemplates) {
+                template.NativeLookup = _nativeLookup;
             }
         }
     }

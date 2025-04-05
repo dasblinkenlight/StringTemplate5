@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace StringTemplate5.Runtime;
 
-internal class TemplateDictionary : IEnumerable<KeyValuePair<string,object?>> {
+internal class TemplateDictionary : IEnumerable<KeyValuePair<string,object?>>, ITemplateDictionary {
 
     public static TemplateDictionary Empty { get; } = new();
 

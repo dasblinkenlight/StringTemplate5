@@ -52,7 +52,8 @@ internal partial class TemplateGroup : ITemplateGroup {
         _dictionaries = dictionaries;
         _templates = templates;
         foreach (var template in templates.Values) {
-            template.NativeGroup = this;
+            template.Group = this;
+            template.NativeLookup = this;
         }
     }
 
@@ -68,7 +69,7 @@ internal partial class TemplateGroup : ITemplateGroup {
         return TryLookUpImportedTemplate(name, out res) ? res : null;
     }
 
-    public TemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
+    public ITemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
 
     public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
         foreach (var lookup in _imported) {

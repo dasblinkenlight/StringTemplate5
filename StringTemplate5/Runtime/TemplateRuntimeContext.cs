@@ -528,12 +528,12 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         public bool TryGetValue(string name, bool skipDictionaries, out object? value) {
             var scope = this;
             // first non-null dictionary we find as we travel down the stack
-            TemplateDictionary? dictionary = null;
+            ITemplateDictionary? dictionary = null;
             do {
                 if (scope.TryGetLocal(name, out value)) {
                     return true;
                 }
-                dictionary ??= scope._template.NativeGroup.FindDictionary(name);
+                dictionary ??= scope._template.NativeLookup.FindDictionary(name);
                 scope = scope.Parent;
             } while (scope != null);
             if (skipDictionaries) {
@@ -544,10 +544,11 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return value != null;
         }
 
-        public ITemplate? FindTemplate(string name) => _template.NativeGroup.FindTemplate(name);
+        public ITemplate? FindTemplate(string name) => _template.NativeLookup.FindTemplate(name);
 
-        public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)]  out CompiledTemplate template) =>
-            _template.NativeGroup.TryLookUpImportedTemplate(name, out template);
+        public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) =>
+            ((TemplateGroup)_template.Group).TryLookUpImportedTemplate(name, out template);
+
 
         /** If an instance of x is enclosed in a y which is in a z, return
          *  a String of these instance names in order from topmost to lowest;
@@ -569,6 +570,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private sealed class DefaultTemplateLookup : ITemplateLookup {
         public ITemplate? FindTemplate(string name) => null;
+        public ITemplateDictionary? FindDictionary(string name) => null;
     }
 
     private static readonly ITemplateLookup EmptyTemplateLookup = new DefaultTemplateLookup();
