@@ -71,6 +71,8 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public ITemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
 
+    public ITemplateGroup? FindGroup(string _) => null;
+
     public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
         foreach (var lookup in _imported) {
             var res = lookup.FindTemplate(name);

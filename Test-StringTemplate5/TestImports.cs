@@ -28,7 +28,7 @@ public class TestImports : AbstractParserTester {
         Assert.NotNull(st);
         const string expected = "dir2 b";
         var ctx = MakeRuntimeContext();
-        var result = Render(st, ctx, expectErrors: true);
+        var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
 

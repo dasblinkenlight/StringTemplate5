@@ -1,0 +1,49 @@
+using StringTemplate5;
+using StringTemplate5.Runtime;
+
+namespace Test_StringTemplate5;
+
+public class TestAggregateLookup : AbstractParserTester {
+
+    public TestAggregateLookup(ITestOutputHelper output) : base(output) {
+    }
+
+    private ITemplateLookup MakeAggregateLookup() {
+        var resLookup = MakeResourceLookup("rs", "agg");
+        var fileLookup = MakeFilesystemLookup("fs");
+        var lookup = new TemplateLookupAggregate();
+        lookup.RegisterLookup(fileLookup);
+        lookup.RegisterLookup(resLookup);
+        return lookup;
+    }
+
+    [Fact]
+    public void TestLookupFileFromResource() {
+        const string templates = "supp() ::= <<from-file>>";
+        WriteFile("filefromres.stg", templates);
+        var lookup = MakeAggregateLookup();
+        var st = lookup.FindTemplate("rs/filefromres/main");
+        Assert.NotNull(st);
+        const string expected = "from-file";
+        var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestLookupResourceFromFile() {
+        const string templates = """
+            import "rs/resfromfile.stg"
+            main() ::= "<supp()>"
+            """;
+        WriteFile("filefromres.stg", templates);
+        var lookup = MakeAggregateLookup();
+        var st = lookup.FindTemplate("fs/filefromres/main");
+        Assert.NotNull(st);
+        const string expected = "from-resource";
+        var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+}

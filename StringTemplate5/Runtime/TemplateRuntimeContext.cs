@@ -571,6 +571,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private sealed class DefaultTemplateLookup : ITemplateLookup {
         public ITemplate? FindTemplate(string name) => null;
         public ITemplateDictionary? FindDictionary(string name) => null;
+        public ITemplateGroup? FindGroup(string name) => null;
     }
 
     private static readonly ITemplateLookup EmptyTemplateLookup = new DefaultTemplateLookup();

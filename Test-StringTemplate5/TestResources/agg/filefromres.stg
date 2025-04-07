@@ -1,0 +1,3 @@
+import "fs/filefromres.stg"
+
+main() ::= "<supp()>"

@@ -5,15 +5,18 @@ namespace StringTemplate5.Runtime;
 
 public class TemplateLookupAggregate : ITemplateLookup {
 
-    private readonly List<ITemplateLookup> _lookups = [];
+    private readonly List<DirectTemplateLookup> _lookups = [];
 
     public ITemplate? FindTemplate(string name) =>
-        _lookups.Select(lookup => lookup.FindTemplate(name)).FirstOrDefault();
+        _lookups.Select(lookup => lookup.FindTemplate(name, this)).FirstOrDefault(t => t != null);
 
     public ITemplateDictionary? FindDictionary(string name) =>
-        _lookups.Select(lookup => lookup.FindDictionary(name)).FirstOrDefault();
+        _lookups.Select(lookup => lookup.FindDictionary(name)).FirstOrDefault(t => t != null);
 
-    public void RegisterLookup(ITemplateLookup lookup) {
+    public ITemplateGroup? FindGroup(string name) =>
+        _lookups.Select(lookup => lookup.FindGroup(name, this)).FirstOrDefault(t => t != null);
+
+    public void RegisterLookup(DirectTemplateLookup lookup) {
         _lookups.Add(lookup);
     }
 

@@ -36,6 +36,9 @@ internal static class Utilities {
         public ITemplateDictionary FindDictionary(string name) {
             throw new NotImplementedException("Test class does not support inlined dictionaries");
         }
+        public ITemplateGroup? FindGroup(string name) {
+            throw new NotImplementedException("Test class does not support inlined groups");
+        }
         public ITemplate? FindTemplate(string name) => _templates.GetValueOrDefault(name);
     }
 

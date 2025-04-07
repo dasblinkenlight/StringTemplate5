@@ -7,3 +7,5 @@ riderModule.iml
 *.nupkg
 .DS_Store
 *.sln.DotSettings.user
+coveragereport
+Test-StringTemplate5/coverage.cobertura.xml
