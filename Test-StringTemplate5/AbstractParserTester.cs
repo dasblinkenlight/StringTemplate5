@@ -69,8 +69,8 @@ public class AbstractParserTester : IDisposable {
         return groupRes.Group; // TODO: Imports
     }
 
-    protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "") =>
-        new (Root.FullName, _errorListener, logicalName);
+    protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
+        new (Path.Combine(Root.FullName, prefix), _errorListener, logicalName);
 
     protected TemplateLookupResource MakeResourceLookup(string logicalName = "", string prefix = "") {
         var resourcePrefix = prefix.Length > 0 ?

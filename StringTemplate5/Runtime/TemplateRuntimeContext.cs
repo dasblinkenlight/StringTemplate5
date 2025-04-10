@@ -549,7 +549,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) =>
             ((TemplateGroup)_template.Group).TryLookUpImportedTemplate(name, out template);
 
-
         /** If an instance of x is enclosed in a y which is in a z, return
          *  a String of these instance names in order from topmost to lowest;
          *  here that would be "[z y x]".

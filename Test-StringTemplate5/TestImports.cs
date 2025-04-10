@@ -530,4 +530,17 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestSelfImportIsAllowed() {
+        const string templates = """
+            a() ::= "a: <b()>"
+            """;
+        var group = ParseGroup(templates);
+        group.ImportTemplates(group);
+        var a = group.FindTemplate("a");
+        Assert.NotNull(a);
+        var b = group.FindTemplate("b");
+        Assert.Null(b);
+    }
+
 }

@@ -46,4 +46,38 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestFileLookupRootDoesNotExist() {
+        Assert.Throws<ArgumentException>(() => MakeFilesystemLookup("fs", "doesNotExist"));
+    }
+
+    [Fact]
+    public void TestFileLookupGroupDirectoryDoesNotExist() {
+        var lookup = MakeFilesystemLookup("fs");
+        Assert.Null(lookup.FindGroup("fs/doesNotExist"));
+    }
+
+    [Fact]
+    public void TestResourceLookupRootDoesNotExist() {
+        Assert.Throws<ArgumentException>(() => MakeResourceLookup("rs", "doesNotExist"));
+    }
+
+    [Fact]
+    public void TestResourceLookupGroupDirectoryWithNoTemplates() {
+        var lookup = MakeResourceLookup("rs");
+        Assert.Null(lookup.FindGroup("rs/agg"));
+    }
+
+    [Fact]
+    public void TestResourceLookupEmptyTemplateName() {
+        var lookup = MakeResourceLookup("rs");
+        Assert.Null(lookup.FindTemplate("rs/"));
+    }
+
+    [Fact]
+    public void TestResourceLookupEmptyGroupName() {
+        var lookup = MakeResourceLookup("rs");
+        Assert.Null(lookup.FindGroup("rs/"));
+    }
+
 }

@@ -178,7 +178,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         foreach (var importName in importNames) {
             var import = rootLookup.FindGroup(importName);
             if (import == null) {
-                _errorListener.CompileTimeError(TemplateErrorType.CantImport, "", null, null, importName);
+                _errorListener.CompileTimeError(TemplateErrorType.CantImport, _logicalName, null, null, importName);
                 continue;
             }
             group.ImportTemplates(import);

@@ -55,4 +55,12 @@ public class TestGroupFromResource : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestInvalidImport() {
+        var lookup = MakeResourceLookup("rs");
+        var group = lookup.FindGroup("rs/invalid_import");
+        Assert.NotNull(group);
+        Assert.Equal(["rs/ 0:-1: can't find template(s) in import \"does/not/exist\""], Errors);
+    }
+
 }

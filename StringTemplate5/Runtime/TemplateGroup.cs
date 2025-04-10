@@ -13,7 +13,7 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     public static TemplateGroup InvariantGroup { get; } = new ImmutableGroup();
 
-    private readonly IList<ITemplateLookup> _imported = [];
+    private readonly IList<TemplateGroup> _imported = [];
 
     internal IEnumerable<string> TemplateNames => _templates.Keys;
 
@@ -57,16 +57,16 @@ internal partial class TemplateGroup : ITemplateGroup {
         }
     }
 
-    public virtual void ImportTemplates(ITemplateLookup lookup) {
-        _imported.Add(lookup);
+    public virtual void ImportTemplates(ITemplateGroup group) {
+        _imported.Add((TemplateGroup)group);
     }
 
     public ITemplate? FindTemplate(string name) {
         var res = _templates.GetValueOrDefault(name);
-        if (res != null) {
-            return res;
+        if (res == null) {
+            TryLookUpImportedTemplate(name, out res);
         }
-        return TryLookUpImportedTemplate(name, out res) ? res : null;
+        return res;
     }
 
     public ITemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
@@ -74,15 +74,23 @@ internal partial class TemplateGroup : ITemplateGroup {
     public ITemplateGroup? FindGroup(string _) => null;
 
     public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
-        foreach (var lookup in _imported) {
-            var res = lookup.FindTemplate(name);
+        var res = LookUpTemplateSafe(name, []);
+        template = res;
+        return res != null;
+    }
+
+    private CompiledTemplate? LookUpTemplateSafe(string name, HashSet<TemplateGroup> excluded) {
+        if (!excluded.Add(this)) {
+            return null;
+        }
+        foreach (var group in _imported) {
+            var res = group._templates.GetValueOrDefault(name) ??
+                group.LookUpTemplateSafe(name, excluded);
             if (res != null) {
-                template = (CompiledTemplate)res;
-                return true;
+                return res;
             }
         }
-        template = null;
-        return false;
+        return null;
     }
 
     public static string MangledRegionName(string enclosingTemplateName, string name) {
@@ -109,7 +117,7 @@ internal partial class TemplateGroup : ITemplateGroup {
     }
 
     private sealed class ImmutableGroup : TemplateGroup {
-        public override void ImportTemplates(ITemplateLookup _) {
+        public override void ImportTemplates(ITemplateGroup _) {
             throw new InvalidOperationException("Attempting to add an imported template to immutable group.");
         }
     }
