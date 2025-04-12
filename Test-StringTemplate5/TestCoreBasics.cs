@@ -872,7 +872,7 @@ public class TestCoreBasics : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["all templates in rotation group must have the same number of formal parameters; got [2, 1]"], Errors);
     }
@@ -889,7 +889,7 @@ public class TestCoreBasics : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["template has 1 declared parameter(s) but mapped across 2 value(s)"], Errors);
     }
@@ -917,7 +917,7 @@ public class TestCoreBasics : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("foo");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         var exception = Assert.Throws<InvalidOperationException>(() => Render(st, ctx));
         var expectedMessage = $"Template stack overflow: root-frame foo {string.Join(" ", Enumerable.Repeat("bar foo", 99))} bar";
         Assert.Equal(expectedMessage, exception.Message);

@@ -249,8 +249,7 @@ public class TestLineWrap : AbstractParserTester {
         var name = group.FindTemplate("name");
         Assert.NotNull(name);
         var ctx = MakeRuntimeContext(lineWidth: 9,
-            runtimeVars: MakeRuntimeVariables(("data", Enumerable.Range(0, 9).Select(_ => name))),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("data", Enumerable.Range(0, 9).Select(_ => name))));
         const string expected = """
             ---r[1]r[2]!+
             !r[3]r[4]!+

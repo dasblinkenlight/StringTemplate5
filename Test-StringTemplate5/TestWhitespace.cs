@@ -86,7 +86,7 @@ public class TestWhitespace : AbstractParserTester {
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         const string expected = "[ foo ]";
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }

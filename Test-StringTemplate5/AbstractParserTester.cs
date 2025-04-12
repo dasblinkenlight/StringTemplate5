@@ -39,7 +39,8 @@ public class AbstractParserTester : IDisposable {
         ITemplateLookup? templateLookup = null,
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
-        int? lineWidth = null) {
+        int? lineWidth = null
+    ) {
         var ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
             new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth);

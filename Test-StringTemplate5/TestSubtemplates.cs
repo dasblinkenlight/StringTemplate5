@@ -194,8 +194,7 @@ public class TestSubtemplates : AbstractParserTester {
                 ("names", "Sriram"),
                 ("phones", "1"),
                 ("phones", "2"),
-                ("salaries", "big")),
-            templateLookup: group);
+                ("salaries", "big")));
         const string expected = " Ter@1: big, Tom@2: n/a, Sriram@n/a: n/a ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -217,8 +216,7 @@ public class TestSubtemplates : AbstractParserTester {
         var outerST = outerGroup.FindTemplate("errorMessage");
         Assert.NotNull(outerST);
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("m", mValue), ("x", st)),
-            templateLookup: innerGroup);
+            runtimeVars: MakeRuntimeVariables(("m", mValue), ("x", st)));
         var result = Render(outerST, ctx);
         Assert.Equal(expected, result);
     }
@@ -236,7 +234,7 @@ public class TestSubtemplates : AbstractParserTester {
             errorMessage(x) ::= "<x>"
             bob() ::= "outer"
             """;
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", st)), templateLookup: innerGroup);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", st)));
         var outerGroup = ParseGroup(outerGroupTemplates);
         var outerST = outerGroup.FindTemplate("errorMessage");
         Assert.NotNull(outerST);

@@ -13,8 +13,7 @@ public class TestDictionaries : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("type", "int"), ("name", "x")),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("type", "int"), ("name", "x")));
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         const string expected = "int x = 0;";
@@ -222,7 +221,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "success";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -237,7 +236,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "success";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -252,7 +251,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "success";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -374,7 +373,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = " default ";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -427,7 +426,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "[foo]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -448,7 +447,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "[foo]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -477,7 +476,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = """
               electric <field>
               <field> force
@@ -509,7 +508,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = """
               electric foo
               foo force
@@ -539,7 +538,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("top");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = """
               electric foo
               corn foo
@@ -564,7 +563,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "true+";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -586,7 +585,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "false-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -608,7 +607,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "+";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -630,7 +629,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -652,7 +651,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -678,7 +677,7 @@ public class TestDictionaries : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expected = "hi";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -706,26 +705,21 @@ public class TestDictionaries : AbstractParserTester {
         Assert.NotNull(st);
 
         // try with mapped values
-        var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "keyword")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "keyword")));
         Assert.Equal("@keyword", Render(st, ctx));
 
         // try with non-mapped values
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "nonkeyword")), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "nonkeyword")));
         Assert.Equal("nonkeyword", Render(st, ctx));
 
         // try with non-mapped values that might break (Substring here guarantees unique instances)
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "_default".Substring(1))), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "_default"[1..])));
         Assert.Equal("default", Render(st, ctx));
 
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "_keys".Substring(1))), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "_keys"[1..])));
         Assert.Equal("keywordMonkeyDonkey", Render(st, ctx));
 
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "_values".Substring(1))), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "_values"[1..])));
         Assert.Equal("@keywordTigerZebra", Render(st, ctx));
     }
 
@@ -751,26 +745,21 @@ public class TestDictionaries : AbstractParserTester {
         Assert.NotNull(st);
 
         // try with mapped values
-        var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "keyword")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "keyword")));
         Assert.Equal("@keyword",  Render(st, ctx));
 
         // try with non-mapped values
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "nonkeyword")), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "nonkeyword")));
         Assert.Equal("nonkeyword",  Render(st, ctx));
 
         // try with non-mapped values that might break (Substring here guarantees unique instances)
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "_default".Substring(1))), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "_default"[1..])));
         Assert.Equal("default",  Render(st, ctx));
 
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "_keys".Substring(1))), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "_keys"[1..])));
         Assert.Equal("keys",  Render(st, ctx));
 
-        ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("id", "_values".Substring(1))), templateLookup: group);
+        ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", "_values"[1..])));
         Assert.Equal("values",  Render(st, ctx));
     }
 

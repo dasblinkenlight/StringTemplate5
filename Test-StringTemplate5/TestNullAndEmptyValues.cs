@@ -333,7 +333,7 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         var group = ParseGroup(templates);
         var st = group.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         const string expecting = "a,,c,";
         var result = Render(st, ctx);
         Assert.Equal(expecting, result);

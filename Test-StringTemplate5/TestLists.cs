@@ -157,8 +157,7 @@ public class TestLists : AbstractParserTester {
                 ("names", "Ter"),
                 ("names", "Tom"),
                 ("phones", "1"),
-                ("phones", "2")),
-            templateLookup: group);
+                ("phones", "2")));
         const string expecting = "*Ter**Tom**1**2*";
         var result = Render(st, ctx);
         Assert.Equal(expecting, result);

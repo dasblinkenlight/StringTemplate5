@@ -150,8 +150,7 @@ public class TestIndentation : AbstractParserTester {
             ])
         };
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "foo"), ("stats", statementTree)),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("name", "foo"), ("stats", statementTree)));
         const string expected = """
             void foo() {
             	x=0;

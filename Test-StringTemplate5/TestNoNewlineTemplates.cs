@@ -126,7 +126,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
         var g = ParseGroup(templates);
         var st = g.FindTemplate("t");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)), templateLookup: g);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         const string expected = "Ignorenewlines and indents99";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);

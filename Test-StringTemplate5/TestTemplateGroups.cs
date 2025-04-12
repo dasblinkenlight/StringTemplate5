@@ -14,7 +14,7 @@ public class TestTemplateGroups : AbstractParserTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "xy";
@@ -30,7 +30,7 @@ public class TestTemplateGroups : AbstractParserTester {
             b(x,y={99}) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "x99";
@@ -46,7 +46,7 @@ public class TestTemplateGroups : AbstractParserTester {
             b(x,y={99}) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x")));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "x99";
@@ -62,7 +62,7 @@ public class TestTemplateGroups : AbstractParserTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         Render(a, ctx, expectErrors: true);
@@ -76,7 +76,7 @@ public class TestTemplateGroups : AbstractParserTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"),("y", "y")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"),("y", "y")));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected= "x99";
@@ -91,7 +91,7 @@ public class TestTemplateGroups : AbstractParserTester {
             b(x,y) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"),("y", "y")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"),("y", "y")));
         var a = group.FindTemplate("a");
         Assert.NotNull(a);
         const string expected = "199";
@@ -108,8 +108,7 @@ public class TestTemplateGroups : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
         var st = group.FindTemplate("test");
         Assert.NotNull(st);
         const string expected = "*Ter**Tom**Sumana*";
@@ -157,7 +156,7 @@ public class TestTemplateGroups : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(templateLookup: group);
+        var ctx = MakeRuntimeContext();
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -182,7 +181,7 @@ public class TestTemplateGroups : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var ctx = MakeRuntimeContext(noIndent:true, templateLookup: group);
+        var ctx = MakeRuntimeContext(noIndent:true);
         var st = group.FindTemplate("main");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -208,8 +207,7 @@ public class TestTemplateGroups : AbstractParserTester {
             "Tom"
         ];
         var ctx = MakeRuntimeContext(noIndent:true,
-            runtimeVars: MakeRuntimeVariables(("names", names)),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("names", names)));
         var result = Render(st, ctx);
         const string expected = "Tom, Tom";
         Assert.Equal(expected, result);
@@ -223,8 +221,7 @@ public class TestTemplateGroups : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(noIndent:true,
-            runtimeVars: MakeRuntimeVariables(("names", new[] { 0, 1 })),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("names", new[] { 0, 1 })));
         var st = group.FindTemplate("a");
         Assert.NotNull(st);
         var result = Render(st, ctx);
@@ -247,8 +244,7 @@ public class TestTemplateGroups : AbstractParserTester {
         ];
         List<string> yours = ["Foo"];
         var ctx = MakeRuntimeContext(noIndent:true,
-            runtimeVars: MakeRuntimeVariables(("mine", mine), ("yours", yours)),
-            templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("mine", mine), ("yours", yours)));
         const string expected = "TerTomFoo, TerTomFoo";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
