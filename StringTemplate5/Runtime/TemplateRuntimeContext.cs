@@ -307,6 +307,18 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return writer.ToString();
     }
 
+    private string RunTopLevelTemplateWithTemporaryLocals(CompiledTemplate template, object?[] locals) {
+        using var writer = new StringWriter();
+        try {
+            ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation: true), locals, iterationCount: 0);
+        } catch (InvalidOperationException) {
+            throw;
+        } catch (Exception e) {
+            ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
+        }
+        return writer.ToString();
+    }
+
     public string? ToString(object? value) {
         switch (value) {
             case null:
@@ -411,6 +423,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             }
         }
         // provide values for the omitted parameters
+        // run template defaults after non-template defaults
+        var deferred = new List<FormalParameter>();
         foreach (var param in template.Parameters.OfType<FormalParameter>()) {
             var index = param.Index;
             // When we have named arguments, we skip locals with non-null values;
@@ -435,13 +449,18 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 continue;
             }
             if (locals[index] == null && param.TemplateDefault != null) {
-                locals[index] = RunTopLevelTemplate(param.TemplateDefault);
+                deferred.Add(param);
                 if (!assigned[index]) {
                     assigned[index] = true;
                     unassignedCount--;
                     missingPassThroughNames.Remove(param.Name);
                 }
             }
+        }
+        // run template defaults
+        foreach (var param in deferred) {
+            Debug.Assert(param.TemplateDefault != null);
+            locals[param.Index] = RunTopLevelTemplateWithTemporaryLocals(param.TemplateDefault, locals);
         }
         // sanity check: unassignedCount cannot go negative
         Debug.Assert(unassignedCount >= 0);

@@ -35,8 +35,8 @@ internal class TemplateCompiler {
         IToken? templateToken = null,
         char? delimiterStartChar = null,
         char? delimiterStopChar = null,
-        bool ignoreNewline = false
-    ) => Compile(template, "<anonymous>", sourceName, errorListener, templateToken, delimiterStartChar, delimiterStopChar, ignoreNewline, []);
+        bool ignoreNewLine = false
+    ) => Compile(template, "<anonymous>", sourceName, errorListener, templateToken, delimiterStartChar, delimiterStopChar, ignoreNewLine, []);
 
     public static CompiledTemplate Compile(
         string template,

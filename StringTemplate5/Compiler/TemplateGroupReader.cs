@@ -220,6 +220,7 @@ internal class TemplateGroupReader {
     }
 
     private FormalArgumentListResult VisitFormalArgs(TemplateGroupParser.FormalArgsContext args) {
+        var toCompile = new List<(FormalParameter, string, IToken)>();
         var res = new List<FormalParameter>();
         var hasOptionalParameter = false;
         foreach (var fa in args.formalArg().Select(VisitFormalArg)) {
@@ -230,7 +231,9 @@ internal class TemplateGroupReader {
                     hasOptionalParameter = true;
                     break;
                 case FormalArgTemplateResult faTemplate:
-                    res.Add(new FormalParameter(faTemplate.Name, index, faTemplate.TemplateText, faTemplate.Template));
+                    var param = new FormalParameter(faTemplate.Name, index);
+                    toCompile.Add((param, faTemplate.TemplateText, faTemplate.Token));
+                    res.Add(param);
                     hasOptionalParameter = true;
                     break;
                 default:
@@ -242,7 +245,18 @@ internal class TemplateGroupReader {
                     break;
             }
         }
-        return new FormalArgumentListResult(res.ToArray());
+        var formalArgs = res.ToArray();
+        foreach (var (paramWithTemplateDefault, templateText, templateToken) in toCompile) {
+            Debug.Assert(templateText.Length >= 2);
+            Debug.Assert(templateText[0] == '{');
+            Debug.Assert(templateText[^1] == '}');
+            var templateAsExpr = templateText.Unquote().TrimStart();
+            var compiledTemplate = TemplateCompiler.Compile(templateAsExpr, "<anonymous>",
+                templateToken.TokenSource.SourceName, _errorListener, templateToken,
+                _delimiters?.StartChar, _delimiters?.StopChar, ignoreNewLine: false, formalArgs);
+            paramWithTemplateDefault.SetTemplateDefault(compiledTemplate, templateText);
+        }
+        return new FormalArgumentListResult(formalArgs);
     }
 
     private FormalArgResult VisitFormalArg(TemplateGroupParser.FormalArgContext arg) {
@@ -262,15 +276,7 @@ internal class TemplateGroupReader {
         }
         if (arg.ANON_TEMPLATE() != null) {
             var template = arg.ANON_TEMPLATE();
-            var templateText = template.GetText();
-            Debug.Assert(templateText.Length >= 2);
-            Debug.Assert(templateText[0] == '{');
-            Debug.Assert(templateText[^1] == '}');
-            var templateAsExpr = templateText.Unquote().TrimStart();
-            return new FormalArgTemplateResult(
-                name,
-                CompileAnonymous(templateAsExpr, template.Symbol),
-                templateText);
+            return new FormalArgTemplateResult(name, template.Symbol, template.GetText());
         }
         return new FormalArgResult(name);
     }
@@ -460,7 +466,7 @@ internal class TemplateGroupReader {
     private record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;
     private record FormalArgResult(string Name) : ReaderResult;
     private record FormalArgValueResult(string Name, object Value, string ValueText) : FormalArgResult(Name);
-    private record FormalArgTemplateResult(string Name, CompiledTemplate Template, string TemplateText) : FormalArgResult(Name);
+    private record FormalArgTemplateResult(string Name, IToken Token, string TemplateText) : FormalArgResult(Name);
     private record DictPairsResult(KeyValueResult[] Kvp, DictionaryDefaultResult? Default) : ReaderResult;
     private record KeyValueResult(string Key, DictionaryResult Value) : ReaderResult;
     private record DictionaryDefaultResult(DictionaryResult Value) : ReaderResult;

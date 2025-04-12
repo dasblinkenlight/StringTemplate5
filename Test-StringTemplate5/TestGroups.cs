@@ -303,8 +303,28 @@ public class TestGroups : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact (Skip = "Not implemented yet")]
-    public void TestSubtemplateAsDefaultArgSeesOtherArgs() {
+    [Fact]
+    public void TestSubtemplateAsDefaultArgSeesOtherArgsDefaults() {
+        const string templates = """
+            t(x,z="foo",y={<x:{s|<s><z>}>}) ::= <<
+            x: <x>
+            y: <y>
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var b = group.FindTemplate("t");
+        Assert.NotNull(b);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "a")));
+        const string expected = """
+            x: a
+            y: afoo
+            """;
+        var result = Render(b, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestSubtemplateAsDefaultArgSeesOtherArgsDefaultsOutOfOrder() {
         const string templates = """
             t(x,y={<x:{s|<s><z>}>},z="foo") ::= <<
             x: <x>
@@ -314,14 +334,33 @@ public class TestGroups : AbstractParserTester {
         var group = ParseGroup(templates);
         var b = group.FindTemplate("t");
         Assert.NotNull(b);
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "a")), templateLookup: group);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "a")));
         const string expected = """
             x: a
             y: afoo
-
             """;
         var result = Render(b, ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestSubtemplateAsDefaultArgSeesOtherArgs() {
+        const string templates = """
+            t(x,z="foo",y={<x:{s|<s><z>}>}) ::= <<
+            x: <x>
+            y: <y>
+            >>
+            """;
+        var group = ParseGroup(templates);
+        var b = group.FindTemplate("t");
+        Assert.NotNull(b);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "a"), ("z", "bar")));
+        const string expected2 = """
+            x: a
+            y: abar
+            """;
+        var result = Render(b, ctx);
+        Assert.Equal(expected2, result);
     }
 
     [Fact]
