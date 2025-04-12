@@ -475,30 +475,6 @@ public class TestImports : AbstractParserTester {
         Assert.Equal("v2-g2;f2", Render(st, ctx));
     }
 
-#if false
-    /** Cannot import from a group file unless it's the root.
-     */
-    [Fact]
-    public void TestGroupFileInDirImportsAnotherGroupFile() {
-        // /randomdir/group.stg with a() imports /randomdir/imported.stg with b()
-        // can't have groupdir then groupfile inside that imports
-        const string groupFile =
-            "import \"imported.stg\"\n" +
-            "a() ::= \"a: <b()>\"\n";
-        WriteFile("group.stg", groupFile);
-        var importedFile =
-            "b() ::= \"b\"\n";
-        WriteFile("imported.stg", importedFile);
-        ITemplateErrorListener errors = new ErrorBuffer();
-        var group = _templateFactory.CreateTemplateGroupDirectory(dir).WithErrorListener(errors).Build();
-        group.FindTemplate("/group/a");
-        var result = errors.ToString();
-        const string substring =
-            "import illegal in group files embedded in TemplateGroupDirectory; import \"imported.stg\" in TemplateGroupDirectory";
-        StringAssert.Contains(result, substring);
-    }
-#endif
-
     [Fact]
     public void TestGroupFileInDirImportsAGroupDir() {
         /*

@@ -13,8 +13,8 @@ public class TestDictionaries : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(
-                runtimeVars: MakeRuntimeVariables(("type", "int"), ("name", "x")),
-                templateLookup: group);
+            runtimeVars: MakeRuntimeVariables(("type", "int"), ("name", "x")),
+            templateLookup: group);
         var st = group.FindTemplate("var");
         Assert.NotNull(st);
         const string expected = "int x = 0;";
