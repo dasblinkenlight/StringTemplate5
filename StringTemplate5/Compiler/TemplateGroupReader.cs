@@ -14,8 +14,6 @@ internal class TemplateGroupReader {
 
     private static readonly GroupReaderResult EmptyResult = new (TemplateGroup.InvariantGroup, []);
 
-    private readonly string _prefix;
-
     private readonly string _sourceName;
 
     private readonly ITemplateErrorListener _errorListener;
@@ -30,15 +28,13 @@ internal class TemplateGroupReader {
 
     private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
 
-    public static GroupReaderResult ReadGroup(string prefix, string template, ITemplateErrorListener errorListener) =>
-        ReadGroup(prefix, new StringReader(template), "<str>", errorListener);
+    public static GroupReaderResult ReadGroup(string template, ITemplateErrorListener errorListener) =>
+        ReadGroup(new StringReader(template), "<str>", errorListener);
 
     public static CompiledTemplate? ReadTemplate(
-        string prefix,
         TextReader templateReader,
         string sourceName,
         ITemplateErrorListener errorListener) => Read(
-            prefix,
             templateReader,
             sourceName,
             errorListener,
@@ -46,11 +42,9 @@ internal class TemplateGroupReader {
             null);
 
     public static GroupReaderResult ReadGroup(
-        string prefix,
         TextReader templateReader,
         string sourceName,
         ITemplateErrorListener errorListener) => Read(
-            prefix,
             templateReader,
             sourceName,
             errorListener,
@@ -58,7 +52,6 @@ internal class TemplateGroupReader {
             EmptyResult);
 
     private static T Read<T>(
-        string prefix,
         TextReader templateReader,
         string sourceName,
         ITemplateErrorListener errorListener,
@@ -70,7 +63,7 @@ internal class TemplateGroupReader {
         var tokens = new CommonTokenStream(lexer);
         var parser = new TemplateGroupParser(tokens);
         parser.RemoveErrorListeners();
-        var visitor = new TemplateGroupReader(prefix, parser.SourceName, errorListener);
+        var visitor = new TemplateGroupReader(parser.SourceName, errorListener);
         parser.AddErrorListener(new ParseErrorListener(errorListener, visitor));
         var res = process(visitor, parser);
         var lexerErrors = lexerOutput.ToString().Split(Environment.NewLine);
@@ -82,8 +75,7 @@ internal class TemplateGroupReader {
         return !visitor._hasSyntaxErrors && !hasLexicalErrors ? res : defaultValue;
     }
 
-    private TemplateGroupReader(string prefix, string sourceName, ITemplateErrorListener errorListener) {
-        _prefix = !string.IsNullOrWhiteSpace(prefix) ? $"{prefix}/" : prefix;
+    private TemplateGroupReader(string sourceName, ITemplateErrorListener errorListener) {
         _sourceName = sourceName;
         _errorListener = errorListener;
     }
@@ -184,14 +176,14 @@ internal class TemplateGroupReader {
         RegionType? regionType = null;
         if (templateDef.enclosing == null) {
             // this is a definition of a template
-            fullyQualifiedTemplateName = $"{_prefix}{templateDef.name.Text}";
+            fullyQualifiedTemplateName = templateDef.name.Text;
             templateName = fullyQualifiedTemplateName;
             if (templateDef.formalArgs() != null) {
                 args = VisitFormalArgs(templateDef.formalArgs()).Arguments;
             }
         } else {
             // this is a definition of a region
-            var regionSurroundingTemplateName = $"{_prefix}{templateDef.enclosing.Text}";
+            var regionSurroundingTemplateName = templateDef.enclosing.Text;
             fullyQualifiedTemplateName = TemplateGroup.MangledRegionName(regionSurroundingTemplateName, name);
             templateName = templateDef.enclosing.Text;
             regionType = RegionType.Explicit;

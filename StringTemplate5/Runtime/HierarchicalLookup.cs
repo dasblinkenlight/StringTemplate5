@@ -188,7 +188,6 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     private ITemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName, ITemplateLookup rootLookup) {
         using var reader = new StreamReader(groupStream);
         var (res, imports) = TemplateGroupReader.ReadGroup(
-            "", //lookupKeyBase[..lastSeparatorIndex],
             reader,
             sourceName,
             _errorListener);
@@ -199,7 +198,6 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName, ITemplateLookup rootLookup) {
         using var reader = new StreamReader(templateStream);
         var res = TemplateGroupReader.ReadTemplate(
-            "",//lookupKeyBase[..lastSeparatorIndex],
             reader,
             sourceName,
             _errorListener);

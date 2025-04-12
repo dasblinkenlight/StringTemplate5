@@ -62,10 +62,10 @@ public class AbstractParserTester : IDisposable {
         TemplateCompiler.Compile(template, name, name, _errorListener, parameters: parameters);
 
     internal CompiledTemplate? CompileTemplateDef(string template) =>
-        TemplateGroupReader.ReadTemplate("", new StringReader(template), "<str>", _errorListener);
+        TemplateGroupReader.ReadTemplate(new StringReader(template), "<str>", _errorListener);
 
     protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) {
-        var groupRes = TemplateGroupReader.ReadGroup(string.Empty, content, errorListener ?? _errorListener);
+        var groupRes = TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener);
         return groupRes.Group; // TODO: Imports
     }
 
