@@ -48,6 +48,8 @@
     <ItemGroup>
         <EmbeddedResource Include="TestResources\agg\filefromres.stg" />
         <EmbeddedResource Include="TestResources\agg\resfromfile.stg" />
+        <EmbeddedResource Include="TestResources\dict\typeInit.std" />
+        <EmbeddedResource Include="TestResources\dict\var.st" />
         <EmbeddedResource Include="TestResources\dir1\r.st" />
         <EmbeddedResource Include="TestResources\dir1\t.st" />
         <EmbeddedResource Include="TestResources\dir2\p.st" />

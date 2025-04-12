@@ -7,6 +7,8 @@ namespace StringTemplate5.Runtime;
 
 public abstract class HierarchicalLookup : DirectTemplateLookup {
 
+    private const string DictionaryExtension = "std";
+
     private const string GroupExtension = "stg";
 
     protected const string TemplateExtension = "st";
@@ -26,6 +28,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     private readonly Dictionary<string,ITemplate?> _cacheTemplate = new ();
 
     private readonly Dictionary<string,ITemplateGroup?> _cacheGroup = new ();
+
+    private readonly Dictionary<string,ITemplateDictionary?> _cacheDict = new ();
 
     protected abstract Stream? LookUpStream(string templateName);
 
@@ -110,7 +114,36 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     }
 
     public override ITemplateDictionary? FindDictionary(string name) {
-        throw new System.NotImplementedException("not implemented yet");
+        if (!name.StartsWith(_logicalName)) {
+            return null;
+        }
+        var lookupDictKey = name[_logicalName.Length..];
+        if (lookupDictKey.Length == 0) {
+            return null;
+        }
+        if (!name.EndsWith($".{GroupExtension}")) {
+            lookupDictKey = $"{lookupDictKey}.{DictionaryExtension}";
+        }
+        ITemplateDictionary? res;
+        _cacheLock.EnterReadLock();
+        try {
+            if (_cacheDict.TryGetValue(lookupDictKey, out res)) {
+                return res;
+            }
+        } finally {
+            _cacheLock.ExitReadLock();
+        }
+        using var groupStream = LookUpStream(lookupDictKey);
+        if (groupStream != null) {
+            res = ReadDictionaryFromStream(groupStream, GetFullPath(lookupDictKey));
+        }
+        _cacheLock.EnterWriteLock();
+        try {
+            _cacheDict.TryAdd(lookupDictKey, res);
+        } finally {
+            _cacheLock.ExitWriteLock();
+        }
+        return res;
     }
 
     public override ITemplateGroup? FindGroup(string name, ITemplateLookup rootLookup) {
@@ -127,12 +160,11 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         ITemplateGroup? res;
         _cacheLock.EnterReadLock();
         try {
-            res = _cacheGroup.GetValueOrDefault(lookupGroupKey);
+            if (_cacheGroup.TryGetValue(lookupGroupKey, out res)) {
+                return res;
+            }
         } finally {
             _cacheLock.ExitReadLock();
-        }
-        if (res != null) {
-            return res;
         }
         using var groupStream = LookUpStream(lookupGroupKey);
         if (groupStream != null) {
@@ -187,25 +219,24 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private ITemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName, ITemplateLookup rootLookup) {
         using var reader = new StreamReader(groupStream);
-        var (res, imports) = TemplateGroupReader.ReadGroup(
-            reader,
-            sourceName,
-            _errorListener);
+        var (res, imports) = TemplateGroupReader.ReadGroup(reader, sourceName, _errorListener);
         ResolveImports(res, imports, rootLookup);
         return res;
     }
 
     private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName, ITemplateLookup rootLookup) {
         using var reader = new StreamReader(templateStream);
-        var res = TemplateGroupReader.ReadTemplate(
-            reader,
-            sourceName,
-            _errorListener);
+        var res = TemplateGroupReader.ReadTemplate(reader, sourceName, _errorListener);
         if (res == null) {
             return null;
         }
         res.NativeLookup = rootLookup;
         return res;
+    }
+
+    private TemplateDictionary? ReadDictionaryFromStream(Stream dictStream, string sourceName) {
+        using var reader = new StreamReader(dictStream);
+        return TemplateGroupReader.ReadDictionary(reader, sourceName, _errorListener);
     }
 
 }

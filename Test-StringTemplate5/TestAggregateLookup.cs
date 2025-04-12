@@ -8,8 +8,8 @@ public class TestAggregateLookup : AbstractParserTester {
     public TestAggregateLookup(ITestOutputHelper output) : base(output) {
     }
 
-    private ITemplateLookup MakeAggregateLookup() {
-        var resLookup = MakeResourceLookup("rs", "agg");
+    private ITemplateLookup MakeAggregateLookup(string resourceRoot = "agg") {
+        var resLookup = MakeResourceLookup("rs", resourceRoot);
         var fileLookup = MakeFilesystemLookup("fs");
         var lookup = new TemplateLookupAggregate();
         lookup.RegisterLookup(fileLookup);
@@ -42,6 +42,22 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.NotNull(st);
         const string expected = "from-resource";
         var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestLookupDictFromFile() {
+        const string templates = """
+            var(type,w,name) ::= "<type> <name> = <rs/typeInit.(type)>;"
+            """;
+        WriteFile("var.st", templates);
+        var lookup = MakeAggregateLookup("dict");
+        var st = lookup.FindTemplate("fs/var");
+        Assert.NotNull(st);
+        const string expected = "long y = 0LL;";
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(("w", "L"), ("type", "long"), ("name", "y")));
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }

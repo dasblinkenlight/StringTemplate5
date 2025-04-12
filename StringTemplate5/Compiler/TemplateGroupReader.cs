@@ -41,6 +41,16 @@ internal class TemplateGroupReader {
             (visitor, parser) => visitor.VisitTemplateDef(parser.templateDef()),
             null);
 
+    public static TemplateDictionary? ReadDictionary(
+        TextReader templateReader,
+        string sourceName,
+        ITemplateErrorListener errorListener) => Read(
+        templateReader,
+        sourceName,
+        errorListener,
+        (visitor, parser) => visitor.VisitDictDef(parser.dictDef()),
+        null);
+
     public static GroupReaderResult ReadGroup(
         TextReader templateReader,
         string sourceName,
@@ -273,21 +283,21 @@ internal class TemplateGroupReader {
         return new FormalArgResult(name);
     }
 
-    private void VisitDictDef(TemplateGroupParser.DictDefContext dict) {
+    private TemplateDictionary? VisitDictDef(TemplateGroupParser.DictDefContext dict) {
         var dictName = dict.ID().GetText();
         if (_dictionaries.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.MapRedefinition, _sourceName, dict.Start, null, dictName);
-            return;
+            return null;
         }
         if (_templates.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.TemplateRedefinitionAsMap, _sourceName, dict.Start, null, dictName);
-            return;
+            return null;
         }
         if (dict.dictPairs() == null) {
             _dictionaries.Add(dictName, TemplateDictionary.Empty);
-            return;
+            return null;
         }
         var res = new TemplateDictionary();
         var pairs = VisitDictPairs(dict.dictPairs());
@@ -318,6 +328,7 @@ internal class TemplateGroupReader {
             }
         }
         _dictionaries.Add(dictName, res);
+        return res;
     }
 
     private DictPairsResult VisitDictPairs(TemplateGroupParser.DictPairsContext pairs) =>

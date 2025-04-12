@@ -56,6 +56,18 @@ public class TestGroupFromResource : AbstractParserTester {
     }
 
     [Fact]
+    public void TestGroupReferencingDictionary() {
+        var lookup = MakeResourceLookup("", "dict");
+        var st = lookup.FindTemplate("var");
+        Assert.NotNull(st);
+        const string expected = "int x = 0L;";
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(("w", "L"), ("type", "int"), ("name", "x")));
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestInvalidImport() {
         var lookup = MakeResourceLookup("rs");
         var group = lookup.FindGroup("rs/invalid_import");
