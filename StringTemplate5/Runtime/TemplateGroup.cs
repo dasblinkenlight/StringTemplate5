@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
@@ -42,8 +43,8 @@ internal partial class TemplateGroup : ITemplateGroup {
     private readonly IReadOnlyDictionary<string,TemplateDictionary> _dictionaries;
 
     private TemplateGroup() {
-        _templates = new Dictionary<string,CompiledTemplate>();
-        _dictionaries = new Dictionary<string,TemplateDictionary>();
+        _templates = ImmutableDictionary<string, CompiledTemplate>.Empty;
+        _dictionaries = ImmutableDictionary<string, TemplateDictionary>.Empty;
     }
 
     public TemplateGroup(
