@@ -17,12 +17,14 @@ public class AbstractParserTester : IDisposable {
 
     private DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
 
+    private ITemplateGroup? _auxGroup;
+
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
     }
 
-    internal RuntimeVariables MakeRuntimeVariables(params (string Attr, object? Val)[] attr) {
+    internal static RuntimeVariables MakeRuntimeVariables(params (string Attr, object? Val)[] attr) {
         var res = new RuntimeVariables();
         foreach (var (name, val) in attr) {
             res.Add(name, val);
@@ -80,18 +82,25 @@ public class AbstractParserTester : IDisposable {
         return new (resourcePrefix, _errorListener, logicalName);
     }
 
+    protected void UseAdditionalTemplates(string groupText) =>
+        _auxGroup = TemplateGroupReader.ReadGroup(groupText, _errorListener).Group;
+
     internal string Render(
-        string template,
+        string templateText,
         string[] paramNames,
         TemplateRuntimeContext context,
         bool expectErrors = false
-    ) => Render(
-        CompileTemplate(
-            template,
+    ) {
+        var template = CompileTemplate(
+            templateText,
             "<anonymous>",
-            paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray()),
-        context,
-        expectErrors);
+            paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
+        if (_auxGroup != null) {
+            template.Group = _auxGroup;
+            template.NativeLookup = _auxGroup;
+        }
+        return Render(template, context, expectErrors);
+    }
 
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
         var compiledTemplate = template as CompiledTemplate;

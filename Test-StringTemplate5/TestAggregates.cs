@@ -35,9 +35,11 @@ public class TestAggregates : AbstractParserTester {
         var vars = MakeRuntimeVariables();
         vars.AddMany("variables.{ decl,format }", new Decl("i", "int"), "intdecl");
         vars.AddMany("variables.{decl ,  format}", new Decl("a", "int-array"), "intarray");
-        var ctx = MakeRuntimeContext(runtimeVars: vars).WithTemplates(
-            ("intdecl", "int <decl.name> = 0;", ["decl"]),
-            ("intarray", "int[] <decl.name> = null;", ["decl"]));
+        var ctx = MakeRuntimeContext(runtimeVars: vars);
+        UseAdditionalTemplates("""
+            intdecl(decl) ::= "int <decl.name> = 0;"
+            intarray(decl) ::= "int[] <decl.name> = null;"
+            """);
         const string expecting = """ 
             int i = 0;
             int[] a = null;

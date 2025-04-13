@@ -39,8 +39,10 @@ public class TestOptions : AbstractParserTester {
     public void TestIncludeSeparator() {
         const string template = "hi <name; separator=foo()>!";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
-             ("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")))
-            .WithTemplates(("foo", "|", []));
+             ("sep", ", "), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            foo() ::= "|"
+            """);
         const string expected = "hi Ter|Tom|Sumana!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -120,8 +122,10 @@ public class TestOptions : AbstractParserTester {
     [Fact]
     public void TestOptionDoesntApplyToNestedTemplate() {
         const string template = "<foo(); null=\"n/a\">";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("zippo", null)))
-            .WithTemplates(("foo", "<zippo>", ["zippo"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("zippo", null)));
+        UseAdditionalTemplates("""
+            foo(zippo) ::= "<zippo>"
+            """);
         var result = Render(template, ["zippo"], ctx);
         Assert.Equal(string.Empty, result);
     }

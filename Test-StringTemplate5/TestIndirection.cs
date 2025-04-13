@@ -17,8 +17,10 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectTemplateInclude() {
         const string template = "<(name)()>";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo")))
-            .WithTemplates(("foo", "bar", []));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo")));
+        UseAdditionalTemplates("""
+            foo() ::= "bar"
+            """);
         const string expected = "bar";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -27,8 +29,10 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectTemplateIncludeWithArgs() {
         const string template = "<(name)({1},{2})>";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo")))
-            .WithTemplates(("foo", "<x><y>", ["x", "y"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "foo")));
+        UseAdditionalTemplates("""
+            foo(x, y) ::= "<x><y>"
+            """);
         const string expected = "12";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -56,7 +60,11 @@ public class TestIndirection : AbstractParserTester {
     [Fact]
     public void TestIndirectTemplateIncludeViaTemplate() {
         const string template = "<(tname())()>";
-        var ctx = MakeRuntimeContext().WithTemplates(("tname", "foo", []), ("foo", "bar", []));
+        var ctx = MakeRuntimeContext();
+        UseAdditionalTemplates("""
+            tname() ::= "foo"
+            foo() ::= "bar"
+            """);
         const string expected = "bar";
         var result = Render(template, [], ctx);
         Assert.Equal(expected, result);
@@ -76,8 +84,10 @@ public class TestIndirection : AbstractParserTester {
         const string template = "hi <names:(templateName)()>!";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
                 ("names", "Ter"), ("names", "Tom"), ("names", "Sumana"),
-                ("templateName", "a")))
-            .WithTemplates(("a", "[<x>]", ["x"]));
+                ("templateName", "a")));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            """);
         const string expected = "hi [Ter][Tom][Sumana]!";
         var result = Render(template, ["names", "templateName"], ctx);
         Assert.Equal(expected, result);

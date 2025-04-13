@@ -14,7 +14,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    public ITemplateLookup TemplateLookup { get; set; }
+    public ITemplateLookup TemplateLookup { get; }
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"), [], null);
 

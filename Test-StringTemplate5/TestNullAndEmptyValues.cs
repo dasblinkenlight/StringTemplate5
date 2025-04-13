@@ -163,7 +163,11 @@ public class TestNullAndEmptyValues : AbstractParserTester {
         if (obj != Undefined) {
             vars.Add("x", obj);
         }
-        var ctx = MakeRuntimeContext(runtimeVars: vars).WithTemplates(("t", "<x>", ["x"]), ("u", "<x>", ["x"]));
+        var ctx = MakeRuntimeContext(runtimeVars: vars);
+        UseAdditionalTemplates("""
+            t(x) ::= "<x>"
+            u(x) ::= "<x>"
+            """);
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expected, result);
     }
@@ -183,8 +187,10 @@ public class TestNullAndEmptyValues : AbstractParserTester {
     public void TestTemplateAppliedToNullIsEmpty() {
         const string template = "<name:t()>";
         // null is added to list, but ignored in iteration
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", null)))
-            .WithTemplates(("t", "<x>", ["x"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", null)));
+        UseAdditionalTemplates("""
+            t(x) ::= "<x>"
+            """);
         var result = Render(template, ["name", "t"], ctx);
         Assert.Equal(string.Empty, result);
     }
@@ -192,7 +198,10 @@ public class TestNullAndEmptyValues : AbstractParserTester {
     [Fact]
     public void TestTemplateAppliedToMissingValueIsEmpty() {
         const string template = "<name:t()>";
-        var ctx = MakeRuntimeContext().WithTemplates(("t", "<x>", ["x"]));
+        var ctx = MakeRuntimeContext();
+        UseAdditionalTemplates("""
+            t(x) ::= "<x>"
+            """);
         var result = Render(template, ["name"], ctx);
         Assert.Equal(string.Empty, result);
     }

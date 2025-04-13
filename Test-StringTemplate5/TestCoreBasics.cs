@@ -210,7 +210,13 @@ public class TestCoreBasics : AbstractParserTester {
     [Fact]
     public void TestInclude() {
         const string template = "Load <box()>;";
-        var ctx = MakeRuntimeContext().WithTemplates(("box", "kewl\ndaddy", []));
+        var ctx = MakeRuntimeContext();
+        UseAdditionalTemplates("""
+            box() ::= <<
+            kewl
+            daddy
+            >>
+            """);
         const string expected = """
             Load kewl
             daddy;
@@ -222,8 +228,10 @@ public class TestCoreBasics : AbstractParserTester {
     [Fact]
     public void TestIncludeWithArg() {
         const string template = "Load <box(\"arg\")>;";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")))
-            .WithTemplates(("box", "kewl <x> daddy", ["x"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));
+        UseAdditionalTemplates("""
+            box(x) ::= "kewl <x> daddy"
+            """);
         const string expected = "Load kewl arg daddy;";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -232,10 +240,11 @@ public class TestCoreBasics : AbstractParserTester {
     [Fact]
     public void TestIncludeWithArg2() {
         const string template = "Load <box(\"arg\", foo())>;";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")))
-            .WithTemplates(
-                ("box", "kewl <x> <y> daddy", ["x", "y"]),
-                ("foo", "bleach", []));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));
+        UseAdditionalTemplates("""
+            box(x, y) ::= "kewl <x> <y> daddy"
+            foo() ::= "bleach"
+            """);
         const string expected = "Load kewl arg bleach daddy;";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -244,8 +253,10 @@ public class TestCoreBasics : AbstractParserTester {
     [Fact]
     public void TestIncludeWithEmptySubtemplateArg() {
         const string template = "load <box({})>;";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")))
-            .WithTemplates(("box", "kewl <x> daddy", ["x"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));
+        UseAdditionalTemplates("""
+            box(x) ::= "kewl <x> daddy"
+            """);
         const string expected = "load kewl  daddy;";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -254,8 +265,11 @@ public class TestCoreBasics : AbstractParserTester {
     [Fact]
     public void TestIncludeWithNestedArgs() {
         const string template = "Load <box(foo(\"arg\"))>;";
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")))
-            .WithTemplates(("box", "kewl <y> daddy", ["y"]), ("foo", "bleach <x>", ["x"]));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));
+        UseAdditionalTemplates("""
+            box(y) ::= "kewl <y> daddy"
+            foo(x) ::= "bleach <x>"
+            """);
         const string expected = "Load kewl bleach arg daddy;";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -265,8 +279,10 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestDefineTemplate() {
         const string template = "hi <name>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")))
-            .WithTemplates(("inc", "<x>+1", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            inc(x) ::= "<x>+1"
+            """);
         const string expected = "hi TerTomSumana!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -276,8 +292,10 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestMap() {
         const string template = "hi <name:inc()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")))
-            .WithTemplates(("inc", "[<x>]", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            inc(x) ::= "[<x>]"
+            """);
         const string expected = "hi [Ter][Tom][Sumana]!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -287,8 +305,10 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestIndirectMap() {
         const string template = "<name:(t)()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("t", "inc"), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")))
-            .WithTemplates(("inc", "[<x>]", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("t", "inc"), ("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            inc(x) ::= "[<x>]"
+            """);
         const string expected = "[Ter][Tom][Sumana]!";
         var result = Render(template, ["name", "t"], ctx);
         Assert.Equal(expected, result);
@@ -324,8 +344,10 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"), ("names", "Tom"), ("names", "Sumana"),
-            ("phones", "x5001"), ("phones", "x5002")))
-            .WithTemplates(("bold", "[<x>]", ["x"]));
+            ("phones", "x5001"), ("phones", "x5002")));
+        UseAdditionalTemplates("""
+            bold(x) ::= "[<x>]"
+            """);
         const string expected = "hi [Ter:x5001;][Tom:x5002;][Sumana:;]";
         var result = Render(template, ["names", "phones"], ctx);
         Assert.Equal(expected, result);
@@ -337,8 +359,10 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             runtimeVars: MakeRuntimeVariables(
                 ("names", "Ter"), ("names", "Tom"), ("names", "Sumana"),
-                ("phones", "x5001"), ("phones", "x5002")))
-            .WithTemplates(("bold", "[<x>]", ["x"]));
+                ("phones", "x5001"), ("phones", "x5002")));
+        UseAdditionalTemplates("""
+            bold(x) ::= "[<x>]"
+            """);
         const string expected = "hi [Ter]:x5001;[Tom]:x5002;[Sumana]:;";
         var result = Render(template, ["names", "phones"], ctx);
         Assert.Equal(expected, result);
@@ -349,8 +373,10 @@ public class TestCoreBasics : AbstractParserTester {
         const string template = "<name:{n|<inc(n,i)>}; separator=\", \">";
         // don't count null
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", null), ("name", "Sumana")))
-            .WithTemplates(("inc", "<i>:<x>", ["x", "i"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", null), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            inc(x, i) ::= "<i>:<x>"
+            """);
         const string expected = "1:Ter, 2:Tom, 3:Sumana";
         var result = Render(template, ["name", "inc"], ctx);
         Assert.Equal(expected, result);
@@ -371,8 +397,10 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestMapSingleValue() {
         const string template = "hi <name:a()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter")))
-            .WithTemplates(("a", "[<x>]", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter")));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            """);
         const string expected = "hi [Ter]!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -382,8 +410,10 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestMapNullValue() {
         const string template = "hi <name:a()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", null)))
-            .WithTemplates(("a", "[<x>]", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", null)));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            """);
         const string expected = "hi !";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -404,8 +434,11 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestRepeatedMap() {
         const string template = "hi <name:a():b()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")))
-            .WithTemplates(("a", "[<x>]", ["x"]), ("b", "(<x>)", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            b(x) ::= "(<x>)"
+            """);
         const string expected = "hi ([Ter])([Tom])([Sumana])!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -415,8 +448,11 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestRepeatedMapWithNullValue() {
         const string template = "hi <name:a():b()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", null), ("name", "Sumana")))
-            .WithTemplates(("a", "[<x>]", ["x"]), ("b", "(<x>)", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", null), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            b(x) ::= "(<x>)"
+            """);
         const string expected = "hi ([Ter])([Sumana])!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -426,8 +462,11 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestRepeatedMapWithNullValueAndNullOption() {
         const string template = "hi <name:a():b(); null={x}>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", null), ("name", "Sumana")))
-            .WithTemplates(("a", "[<x>]", ["x"]), ("b", "(<x>)", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", null), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            b(x) ::= "(<x>)"
+            """);
         const string expected = "hi ([Ter])x([Sumana])!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
@@ -437,8 +476,11 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestRoundRobinMap() {
         const string template = "hi <name:a(),b()>!";
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")))
-            .WithTemplates(("a", "[<x>]", ["x"]), ("b", "(<x>)", ["x"]));
+            runtimeVars: MakeRuntimeVariables(("name", "Ter"), ("name", "Tom"), ("name", "Sumana")));
+        UseAdditionalTemplates("""
+            a(x) ::= "[<x>]"
+            b(x) ::= "(<x>)"
+            """);
         const string expected = "hi [Ter](Tom)[Sumana]!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);

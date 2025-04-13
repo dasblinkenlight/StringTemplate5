@@ -162,8 +162,10 @@ public class TestRenderers : AbstractParserTester {
         // must toString the t() ref before applying format
         const string template = " <(t()); format=\"cap\"> ";
         var ctx = MakeRuntimeContext(
-            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)))
-            .WithTemplates(("t", "ack", []));
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)));
+        UseAdditionalTemplates("""
+            t() ::= "ack"
+            """);
         const string expecting = " Ack ";
         var result = Render(template, [], ctx);
         Assert.Equal(expecting, result);
