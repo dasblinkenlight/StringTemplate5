@@ -22,15 +22,15 @@ internal class CompiledTemplate : ITemplate {
     private readonly SortedList<string,int> _argLookup;
     private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
-    private ITemplateGroup _group = TemplateGroup.InvariantGroup;
+    private TemplateGroup _group = TemplateGroup.InvariantGroup;
     private ITemplateLookup _nativeLookup = TemplateGroup.InvariantGroup;
 
-    public ITemplateGroup Group {
+    public TemplateGroup NativeGroup {
         get => _group;
         internal set {
             _group = value;
             foreach (var template in _subTemplates) {
-                template.Group = _group;
+                template.NativeGroup = _group;
             }
         }
     }

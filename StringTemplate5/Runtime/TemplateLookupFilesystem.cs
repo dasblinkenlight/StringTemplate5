@@ -16,6 +16,7 @@ public class TemplateLookupFilesystem : HierarchicalLookup {
             throw new ArgumentException($"Directory {root} must exist", nameof(root));
         }
         _root = root;
+        FinishInitialization();
     }
 
     protected override Stream? LookUpStream(string templateName) {
@@ -31,7 +32,7 @@ public class TemplateLookupFilesystem : HierarchicalLookup {
 
     protected override string GetFullPath(string lookupKey) => Path.Combine(_root, lookupKey);
 
-    protected override IEnumerable<string>? GetTemplatesInGroup(string groupName) {
+    protected override IEnumerable<string>? GetItemsInGroup(string groupName, string extension) {
         var parts = new List<string> { _root };
         parts.AddRange(groupName.Split('/').Where(s => !string.IsNullOrEmpty(s)));
         var absName = Path.Combine(parts.ToArray());
@@ -39,7 +40,7 @@ public class TemplateLookupFilesystem : HierarchicalLookup {
             return null;
         }
         return Directory
-            .EnumerateFiles(absName, $"*.{TemplateExtension}", SearchOption.AllDirectories)
+            .EnumerateFiles(absName, $"*.{extension}", SearchOption.TopDirectoryOnly)
             .Select(f => ToTemplateKey(f[absName.Length..], groupName));
     }
 

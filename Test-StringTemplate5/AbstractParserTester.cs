@@ -17,7 +17,7 @@ public class AbstractParserTester : IDisposable {
 
     private DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
 
-    private ITemplateGroup? _auxGroup;
+    private TemplateGroup? _auxGroup;
 
     protected AbstractParserTester(ITestOutputHelper output) {
         _output = output;
@@ -67,10 +67,8 @@ public class AbstractParserTester : IDisposable {
     internal CompiledTemplate? CompileTemplateDef(string template) =>
         TemplateGroupReader.ReadTemplate(new StringReader(template), "<str>", _errorListener);
 
-    protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) {
-        var groupRes = TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener);
-        return groupRes.Group;
-    }
+    protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
+        TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener).Group;
 
     protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
         new (Path.Combine(Root.FullName, prefix), _errorListener, logicalName);
@@ -96,8 +94,7 @@ public class AbstractParserTester : IDisposable {
             "<anonymous>",
             paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
         if (_auxGroup != null) {
-            template.Group = _auxGroup;
-            template.NativeLookup = _auxGroup;
+            template.NativeGroup = _auxGroup;
         }
         return Render(template, context, expectErrors);
     }

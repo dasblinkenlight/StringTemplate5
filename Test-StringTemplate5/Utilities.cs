@@ -13,4 +13,7 @@ internal static class Utilities {
         return tg.TemplateNames;
     }
 
+    public static void ImportTemplates(this ITemplateGroup group, ITemplateGroup importGroup) =>
+        ((TemplateGroup)group).ImportTemplatesInGroup(importGroup);
+
 }

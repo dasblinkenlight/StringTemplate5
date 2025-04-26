@@ -4,5 +4,4 @@ public interface ITemplate {
     string Name { get; }
     string Description { get; }
     IReadOnlyList<IFormalParameter> Parameters { get; }
-    ITemplateGroup Group { get; }
 }

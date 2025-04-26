@@ -8,8 +8,8 @@ public abstract class DirectTemplateLookup : ITemplateLookup {
 
     public abstract ITemplateDictionary? FindDictionary(string name);
 
-    public abstract ITemplate? FindTemplate(string name, ITemplateLookup rootLookup);
+    internal abstract ITemplate? FindTemplate(string name, ITemplateLookup rootLookup);
 
-    public abstract ITemplateGroup? FindGroup(string name, ITemplateLookup rootLookup);
+    internal abstract ITemplateGroup? FindGroup(string name, ITemplateLookup rootLookup);
 
 }

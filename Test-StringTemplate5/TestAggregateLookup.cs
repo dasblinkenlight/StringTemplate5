@@ -81,7 +81,7 @@ public class TestAggregateLookup : AbstractParserTester {
     [Fact]
     public void TestResourceLookupGroupDirectoryWithNoTemplates() {
         var lookup = MakeResourceLookup("rs");
-        Assert.Null(lookup.FindGroup("rs/agg"));
+        Assert.NotNull(lookup.FindGroup("rs/agg"));
     }
 
     [Fact]

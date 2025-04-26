@@ -23,6 +23,7 @@ public class TemplateLookupResource : HierarchicalLookup {
         if (!_assembly.GetManifestResourceNames().Any(a => a.StartsWith(_root))) {
             throw new ArgumentException($"Resource root '{_root}' must exist.", nameof(root));
         }
+        FinishInitialization();
     }
 
     protected override Stream? LookUpStream(string templateName) =>
@@ -30,24 +31,33 @@ public class TemplateLookupResource : HierarchicalLookup {
 
     protected override string GetFullPath(string lookupKey) => Path.Combine(_root, lookupKey);
 
-    protected override IEnumerable<string>? GetTemplatesInGroup(string groupName) {
-        var dirPrefix = $"{_root}{groupName}.";
+    protected override IEnumerable<string>? GetItemsInGroup(string groupName, string extension) {
+        var dirPrefix = groupName.Length != 0 ? $"{_root}{groupName}." : _root;
         var matchingResources = _assembly
             .GetManifestResourceNames()
-            .Where(a => a.StartsWith(dirPrefix) && a.EndsWith($".{TemplateExtension}")).ToList();
+            .Where(a => a.StartsWith(dirPrefix)).ToList();
         if (matchingResources.Count == 0) {
             return null;
         }
-        return matchingResources.Select(r => ToTemplateKey(r[dirPrefix.Length..], groupName));
+        return matchingResources
+            .Where(a => IsMatchingItem(a, dirPrefix, $".{extension}"))
+            .Select(r => ToItemKey(r[dirPrefix.Length..], groupName, extension));
     }
 
-    private static string ToTemplateKey(string resourceName, string groupName) {
+    private static string ToItemKey(string resourceName, string groupName, string extension) {
         List<string> parts = [groupName];
         parts.AddRange(resourceName.Split('.').Where(s => !string.IsNullOrEmpty(s)));
-        if (parts.Last() == TemplateExtension) {
+        if (parts.Last() == extension) {
             parts.RemoveAt(parts.Count - 1);
         }
-        return $"{Path.Combine(parts.ToArray())}.{TemplateExtension}";
+        return $"{Path.Combine(parts.ToArray())}.{extension}";
+    }
+
+    private static bool IsMatchingItem(string item, string prefix, string extension) {
+        if (!item.StartsWith(prefix) || !item.EndsWith(extension)) {
+            return false;
+        }
+        return item[prefix.Length..^extension.Length].IndexOf('.') < 0;
     }
 
 }

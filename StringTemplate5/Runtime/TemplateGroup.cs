@@ -18,6 +18,10 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal IEnumerable<string> TemplateNames => _templates.Keys;
 
+    internal ITemplateLookup? RootLookup { get; set; }
+
+    internal string? MyLocation { get; set; }
+
     public string Description {
         get {
             StringBuilder res = new();
@@ -43,8 +47,8 @@ internal partial class TemplateGroup : ITemplateGroup {
     private readonly IReadOnlyDictionary<string,TemplateDictionary> _dictionaries;
 
     private TemplateGroup() {
-        _templates = ImmutableDictionary<string, CompiledTemplate>.Empty;
-        _dictionaries = ImmutableDictionary<string, TemplateDictionary>.Empty;
+        _templates = ImmutableDictionary<string,CompiledTemplate>.Empty;
+        _dictionaries = ImmutableDictionary<string,TemplateDictionary>.Empty;
     }
 
     public TemplateGroup(
@@ -53,26 +57,26 @@ internal partial class TemplateGroup : ITemplateGroup {
         _dictionaries = dictionaries;
         _templates = templates;
         foreach (var template in templates.Values) {
-            template.Group = this;
+            template.NativeGroup = this;
             template.NativeLookup = this;
         }
     }
 
-    public virtual void ImportTemplates(ITemplateGroup group) {
+    internal virtual void ImportTemplatesInGroup(ITemplateGroup group) =>
         _imported.Add((TemplateGroup)group);
-    }
 
     public ITemplate? FindTemplate(string name) {
         var res = _templates.GetValueOrDefault(name);
         if (res == null) {
             TryLookUpImportedTemplate(name, out res);
         }
-        return res;
+        return res ?? RootLookup?.FindTemplate($"{MyLocation}/{name}");
     }
 
-    public ITemplateDictionary? FindDictionary(string name) => _dictionaries.GetValueOrDefault(name);
+    public ITemplateDictionary? FindDictionary(string name) =>
+        _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindDictionary(name);
 
-    public ITemplateGroup? FindGroup(string _) => null;
+    public ITemplateGroup? FindGroup(string name) => RootLookup?.FindGroup(name);
 
     public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
         var res = LookUpTemplateSafe(name, []);
@@ -118,7 +122,7 @@ internal partial class TemplateGroup : ITemplateGroup {
     }
 
     private sealed class ImmutableGroup : TemplateGroup {
-        public override void ImportTemplates(ITemplateGroup _) {
+        internal override void ImportTemplatesInGroup(ITemplateGroup _) {
             throw new InvalidOperationException("Attempting to add an imported template to immutable group.");
         }
     }

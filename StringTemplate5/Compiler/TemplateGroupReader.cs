@@ -10,7 +10,7 @@ namespace StringTemplate5.Compiler;
 
 internal class TemplateGroupReader {
 
-    public record GroupReaderResult(ITemplateGroup Group, string[] Imports);
+    public record GroupReaderResult(TemplateGroup Group, string[] Imports);
 
     private static readonly GroupReaderResult EmptyResult = new (TemplateGroup.InvariantGroup, []);
 
@@ -90,7 +90,7 @@ internal class TemplateGroupReader {
         _errorListener = errorListener;
     }
 
-    private ITemplateGroup VisitGroup(TemplateGroupParser.GroupContext group) {
+    private TemplateGroup VisitGroup(TemplateGroupParser.GroupContext group) {
         if (group.delimiters() != null) {
             VisitDelimiters(group.delimiters());
         }

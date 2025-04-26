@@ -855,4 +855,12 @@ public class TestGroups : AbstractParserTester {
         Assert.Equal([@"t.stg 1:0: missing newline after newline escape <\\>"], Errors);
     }
 
+    [Fact]
+    public void TestEmptyGroup() {
+        var st = CompileTemplate("<x>", "t", "x");
+        Assert.NotNull(st);
+        Assert.Null(st.NativeGroup.FindGroup("not-there"));
+        Assert.Null(st.NativeGroup.FindDictionary("not-there"));
+    }
+
 }
