@@ -10,12 +10,14 @@ using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>
 
 internal class CompiledTemplate : ITemplate {
 
+    public const string AnonymousSubtemplatePrefix = "_sub";
+    private static readonly CompiledTemplateDelegate EmptyImplementation = (_, _, _) => 0;
+
     public string Name { get; }
     public string Description { get; }
     public IReadOnlyList<IFormalParameter> Parameters => _parameters;
     public int RequiredParameterCount { get; }
-    public const string AnonymousSubtemplatePrefix = "_sub";
-    public bool IsEmpty { get; private set; }
+    public bool IsEmpty => ReferenceEquals(_impl, EmptyImplementation);
     public bool IsAnonymous => Name.StartsWith(AnonymousSubtemplatePrefix);
 
     private readonly IReadOnlyList<FormalParameter> _parameters;
@@ -47,8 +49,7 @@ internal class CompiledTemplate : ITemplate {
 
     public bool TryGetFrameVariableIndex(string name, out int index) => _argLookup.TryGetValue(name, out index);
 
-    public static CompiledTemplate MakeEmpty(string name) =>
-        new(name, string.Empty, [], (_, _, _) => 0) { IsEmpty = true };
+    public static CompiledTemplate MakeEmpty(string name) => new(name, string.Empty, [], EmptyImplementation);
 
     public CompiledTemplate(
         string name,
