@@ -70,7 +70,15 @@ internal partial class TemplateGroup : ITemplateGroup {
         if (res == null) {
             TryLookUpImportedTemplate(name, out res);
         }
-        return res ?? RootLookup?.FindTemplate($"{MyLocation}/{name}");
+        return res ?? LookUpTemplate(name);
+    }
+
+    private ITemplate? LookUpTemplate(string name) {
+        var res = (CompiledTemplate?)RootLookup?.FindTemplate($"{MyLocation}/{name}");
+        if (res != null) {
+            res.NativeGroup = this;
+        }
+        return res;
     }
 
     public ITemplateDictionary? FindDictionary(string name) =>
@@ -91,6 +99,10 @@ internal partial class TemplateGroup : ITemplateGroup {
         foreach (var group in _imported) {
             var res = group._templates.GetValueOrDefault(name) ??
                 group.LookUpTemplateSafe(name, excluded);
+            if (res != null) {
+                return res;
+            }
+            res = (CompiledTemplate?)group.LookUpTemplate(name);
             if (res != null) {
                 return res;
             }

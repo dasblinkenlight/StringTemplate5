@@ -296,7 +296,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip="Not working temporarily")]
+    [Fact]
     public void TestImportTemplateFromSubdir() {
         // /x/subdir/a and /y/subdir/b
         const string a = "a() ::= << <subdir/b()> >>";

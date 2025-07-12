@@ -265,10 +265,10 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 dictionaries.Add(dictFullName, dict);
             }
         }
-        var res = new TemplateGroup(templates, dictionaries);
-        res.RootLookup = rootLookup;
-        res.MyLocation = location;
-        return res;
+        return new TemplateGroup(templates, dictionaries) {
+            RootLookup = rootLookup,
+            MyLocation = location
+        };
     }
 
 }
