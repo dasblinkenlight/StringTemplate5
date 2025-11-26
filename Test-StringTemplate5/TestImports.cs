@@ -41,7 +41,7 @@ public class TestImports : AbstractParserTester {
                 a.st
                 b.st
                 c.st
-         */
+        */
         const string templates =
             "import \"subdir\"\n" + // finds subdir in dir
             "a() ::= <<dir1 a>>\n";
@@ -71,9 +71,9 @@ public class TestImports : AbstractParserTester {
     public void TestEmptyGroupImportGroupFileSameDir() {
         /*
         dir
-            group1.stg		that imports group2.stg in same dir with just filename
-            group2.stg		has c()
-         */
+            group1.stg that imports group2.stg in same dir with just filename
+            group2.stg has c()
+        */
         const string groupFile1 = """
              import "group2.stg"
              """;
@@ -97,9 +97,9 @@ public class TestImports : AbstractParserTester {
     public void TestImportGroupFileSameDir() {
         /*
         dir
-            group1.stg		that imports group2.stg in same dir with just filename
-            group2.stg		has c()
-         */
+            group1.stg that imports group2.stg in same dir with just filename
+            group2.stg has c()
+        */
         const string groupFile1 = """
             import "group2.stg"
             a() ::= "g1 a"
@@ -129,10 +129,10 @@ public class TestImports : AbstractParserTester {
     public void TestImportRelativeGroupFile() {
         /*
         dir
-            group1.stg		that imports group2.stg in same dir with just filename
+            group1.stg that imports group2.stg in same dir with just filename
             subdir
-                group2.stg	has c()
-         */
+                group2.stg has c()
+        */
         const string groupFile1 = """
             import "subdir/group2.stg"
             a() ::= "g1 a"
@@ -160,7 +160,7 @@ public class TestImports : AbstractParserTester {
         dir
             group1.stg // imports c.st
             c.st
-         */
+        */
         const string groupFile = """
             import "c.st"
             a() ::= "g1 a"
@@ -189,7 +189,7 @@ public class TestImports : AbstractParserTester {
             group1.stg // imports c.st
             subdir
                 c.st
-         */
+        */
         const string groupFile = """
             import "subdir/c.st"
             a() ::= "g1 a"
@@ -219,7 +219,7 @@ public class TestImports : AbstractParserTester {
             b.st
         dir2
             a.st
-         */
+        */
         const string a1 = "a() ::= <<dir1 a>>\n";
         const string b = "b() ::= <<dir1 b>>\n";
         WriteFile(Path.Combine("dir1", "a.st"), a1);
@@ -350,7 +350,7 @@ public class TestImports : AbstractParserTester {
         d2
             a.st
             b.st
-         */
+        */
         const string b = "b() ::= <<dir1 b>>";
         WriteFile(Path.Combine("d1", "b.st"), b);
         const string a = "a() ::= << <b()> >>";
@@ -483,7 +483,7 @@ public class TestImports : AbstractParserTester {
             subdir
                 b.st
                 c.st
-         */
+        */
         const string templates = """
             import "subdir"
             a() ::= "a: <b()>"

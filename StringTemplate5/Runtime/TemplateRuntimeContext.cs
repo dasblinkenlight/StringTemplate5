@@ -528,7 +528,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             _locals = locals;
             Parent = parent;
             _stackDepth = (parent?._stackDepth ?? 0) + 1;
-            if (_stackDepth > 200) {
+            if (_stackDepth > 150) {
                 throw new InvalidOperationException($"Template stack overflow: {GetEnclosingInstanceStackString()}");
             }
         }

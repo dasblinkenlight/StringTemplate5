@@ -15,9 +15,9 @@ public static class BuiltinModelAdaptors {
     private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
 
     public static TypeRegistry<ModelAdaptorDelegate> DefaultAdaptors => new() {
-        {typeof(object), ObjectModelAdaptorDelegate },
-        {typeof(IDictionary), DictionaryModelAdaptorDelegate },
-        {typeof(RuntimeVariables.Aggregate), AggregateModelAdaptorDelegate },
+        { typeof(object), ObjectModelAdaptorDelegate },
+        { typeof(IDictionary), DictionaryModelAdaptorDelegate },
+        { typeof(RuntimeVariables.Aggregate), AggregateModelAdaptorDelegate }
     };
 
     private static object ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
