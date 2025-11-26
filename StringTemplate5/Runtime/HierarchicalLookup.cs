@@ -192,7 +192,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 _errorListener.CompileTimeError(TemplateErrorType.CantImport, _logicalName, null, null, importName);
                 continue;
             }
-            ((TemplateGroup)group).ImportTemplatesInGroup(import);
+            ((TemplateGroup)group).ImportTemplatesInGroup((TemplateGroup)import);
         }
     }
 

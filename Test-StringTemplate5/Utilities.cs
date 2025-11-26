@@ -14,6 +14,6 @@ internal static class Utilities {
     }
 
     public static void ImportTemplates(this ITemplateGroup group, ITemplateGroup importGroup) =>
-        ((TemplateGroup)group).ImportTemplatesInGroup(importGroup);
+        ((TemplateGroup)group).ImportTemplatesInGroup((TemplateGroup)importGroup);
 
 }

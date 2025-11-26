@@ -62,8 +62,8 @@ internal partial class TemplateGroup : ITemplateGroup {
         }
     }
 
-    internal virtual void ImportTemplatesInGroup(ITemplateGroup group) =>
-        _imported.Add((TemplateGroup)group);
+    internal virtual void ImportTemplatesInGroup(TemplateGroup group) =>
+        _imported.Add(group);
 
     public ITemplate? FindTemplate(string name) {
         var res = _templates.GetValueOrDefault(name);
@@ -134,7 +134,7 @@ internal partial class TemplateGroup : ITemplateGroup {
     }
 
     private sealed class ImmutableGroup : TemplateGroup {
-        internal override void ImportTemplatesInGroup(ITemplateGroup _) {
+        internal override void ImportTemplatesInGroup(TemplateGroup _) {
             throw new InvalidOperationException("Attempting to add an imported template to immutable group.");
         }
     }
