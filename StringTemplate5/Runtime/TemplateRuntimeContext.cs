@@ -66,7 +66,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     /** Generic method to emit text for an object. It differentiates
-     *  between templates, iterable objects, and plain old Java objects (POJOs)
+     *  between templates, iterable objects, and plain old C# objects (POCOs)
      */
     private int WriteObject(
         TextWriter writer,
@@ -74,45 +74,27 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         object? obj,
         string?[]? options
     ) {
-        obj ??= options?[(int)RenderOption.Null];
-        if (obj == null) {
-           return 0;
-        }
-        if (obj is CompiledTemplate template) {
-            var wrap = options?[(int)RenderOption.Wrap];
-            if (wrap != null) {
-                // if we have a wrap string, then inform writer that it may need to wrap
-                try {
-                    controller.WriteWrap(writer, wrap);
-                } catch (IOException ioe) {
-                    ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
-                }
-            }
-            return ExecuteTemplate(template, writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0);
-        }
-        obj = Builtin.GetEnumeratorFromEnumerable(obj); // normalize
         try {
-            return obj switch {
-                IEnumerator enumerator => WriteIterator(writer, controller, enumerator, options),
-                _ => WritePlainObject(writer, controller, obj!, options)
+            return Builtin.GetEnumeratorFromEnumerable(obj ?? options?[(int)RenderOption.Null]) switch {
+                null => 0,
+                CompiledTemplate t => ExecuteTemplate(t, writer, controller, BuildFrameForTemplate(t, TemplateArguments.Empty), 0),
+                IEnumerator enumerator => WriteEnumerator(writer, controller, enumerator, options),
+                var poco => WritePlainObject(writer, controller, poco, options)
             };
         } catch (IOException ioe) {
-            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe, obj!);
+            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
             return 0;
         }
     }
 
-    private int WriteIterator(
+    private int WriteEnumerator(
         TextWriter writer,
         ITemplateWritingController controller,
         IEnumerator it,
         string?[]? options
     ) {
         var n = 0;
-        string? separator = null;
-        if (options != null) {
-            separator = options[(int)RenderOption.Separator];
-        }
+        var separator = options?[(int)RenderOption.Separator];
         var seenAValue = false;
         while (it.MoveNext()) {
             var iterValue = it.Current;
