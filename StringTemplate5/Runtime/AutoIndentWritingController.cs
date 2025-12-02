@@ -93,17 +93,17 @@ internal class AutoIndentWritingController : ITemplateWritingController {
     }
 
     public int WriteWrap(TextWriter writer, string wrap) {
-        var n = 0;
         // if we want to wrap, but already at the start of the line (last char was \n)
         // or we have not hit or exceeded the threshold, do not write a wrap.
         if (LineWidth == ITemplateWritingController.NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
-            return n;
+            return 0;
         }
 
         // ok to wrap
         // Walk wrap string and look for A\nB.  Spit out A\n
         // then spit indent or anchor, whichever is larger,
         // then spit out B.
+        var n = 0;
         foreach (var c in wrap) {
             switch (c) {
                 case '\r':

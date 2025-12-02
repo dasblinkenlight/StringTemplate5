@@ -62,15 +62,23 @@ internal partial class TemplateGroup : ITemplateGroup {
         }
     }
 
-    internal virtual void ImportTemplatesInGroup(ITemplateGroup group) =>
-        _imported.Add((TemplateGroup)group);
+    internal virtual void ImportTemplatesInGroup(TemplateGroup group) =>
+        _imported.Add(group);
 
     public ITemplate? FindTemplate(string name) {
         var res = _templates.GetValueOrDefault(name);
         if (res == null) {
             TryLookUpImportedTemplate(name, out res);
         }
-        return res ?? RootLookup?.FindTemplate($"{MyLocation}/{name}");
+        return res ?? LookUpTemplate(name);
+    }
+
+    private ITemplate? LookUpTemplate(string name) {
+        var res = (CompiledTemplate?)RootLookup?.FindTemplate($"{MyLocation}/{name}");
+        if (res != null) {
+            res.NativeGroup = this;
+        }
+        return res;
     }
 
     public ITemplateDictionary? FindDictionary(string name) =>
@@ -91,6 +99,10 @@ internal partial class TemplateGroup : ITemplateGroup {
         foreach (var group in _imported) {
             var res = group._templates.GetValueOrDefault(name) ??
                 group.LookUpTemplateSafe(name, excluded);
+            if (res != null) {
+                return res;
+            }
+            res = (CompiledTemplate?)group.LookUpTemplate(name);
             if (res != null) {
                 return res;
             }
@@ -122,7 +134,7 @@ internal partial class TemplateGroup : ITemplateGroup {
     }
 
     private sealed class ImmutableGroup : TemplateGroup {
-        internal override void ImportTemplatesInGroup(ITemplateGroup _) {
+        internal override void ImportTemplatesInGroup(TemplateGroup _) {
             throw new InvalidOperationException("Attempting to add an imported template to immutable group.");
         }
     }

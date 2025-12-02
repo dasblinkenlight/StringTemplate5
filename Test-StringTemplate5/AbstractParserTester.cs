@@ -67,7 +67,7 @@ public class AbstractParserTester : IDisposable {
     internal CompiledTemplate? CompileTemplateDef(string template) =>
         TemplateGroupReader.ReadTemplate(new StringReader(template), "<str>", _errorListener);
 
-    protected ITemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
+    internal TemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
         TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener).Group;
 
     protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
