@@ -7,7 +7,7 @@ namespace Test_StringTemplate5;
 
 public class AbstractParserTester : IDisposable {
 
-    protected readonly ITestOutputHelper _output;
+    private readonly ITestOutputHelper _output;
 
     private readonly BufferedErrorListener _errorListener = new ();
 
@@ -165,14 +165,15 @@ public class AbstractParserTester : IDisposable {
             _group = group;
         }
 
-        public ITemplate? FindTemplate(string name) => _group.FindTemplate(name);
+        public ITemplate? FindTemplate(string name) =>
+           _group.TryGetTemplate(name, out var template) ? template : null;
 
-        public ITemplateGroup? FindGroup(string name) {
-            throw new NotImplementedException();
-        }
+        public ITemplateDictionary? FindDictionary(string name) =>
+           _group.TryGetDictionary(name, out var dict) ? dict : null;
 
-        public ITemplateDictionary? FindDictionary(string name) {
+        public ITemplateGroup FindGroup(string name) =>
             throw new NotImplementedException();
-        }
+
     }
+
 }

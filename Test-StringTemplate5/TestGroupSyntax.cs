@@ -28,8 +28,7 @@ public class TestGroupSyntax : AbstractParserTester {
             w ::= t
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("w");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("w", out var st));
         const string expected = "foo";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -105,8 +104,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi")));
-        var st = group.FindTemplate("ta");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("ta", out var st));
         const string expected = "[hi]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -120,8 +118,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi")));
-        var st = group.FindTemplate("ta");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("ta", out var st));
         const string expected = "[hi]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -135,8 +132,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "hi"), ("y", "bye")));
-        var st = group.FindTemplate("ta");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("ta", out var st));
         const string expected = "[hi][bye]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -224,8 +220,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         const string expected = "true+";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -240,8 +235,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         const string expected = "false-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -256,8 +250,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         const string expected = "+";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -272,8 +265,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         const string expected = "-";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -336,8 +328,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         Render(st, ctx, expectErrors: true);
         string[] expected = [
             "passed 1 arg(s) to template f with 0 declared arg(s)",
@@ -350,8 +341,7 @@ public class TestGroupSyntax : AbstractParserTester {
         const string templates = "main(p) ::= << <f()> >>";
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["no such template: f"], Errors);
     }
@@ -384,8 +374,7 @@ public class TestGroupSyntax : AbstractParserTester {
             D(C(6--$)|RRR)
 
             """;
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
@@ -399,8 +388,7 @@ public class TestGroupSyntax : AbstractParserTester {
         var group = ParseGroup(templates, new DefaultTemplateErrorListener());
         var ctx = MakeRuntimeContext(errorListener: new DefaultTemplateErrorListener());
         const string expected= "works";
-        var st = group.FindTemplate("one");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("one", out var st));
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
         // with DefaultTemplateErrorListener runtime errors are ignored
@@ -420,8 +408,7 @@ public class TestGroupSyntax : AbstractParserTester {
         var group2 = ParseGroup(templates2);
         group1.ImportTemplates(group2);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("p", "xyz")));
-        var st = group1.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group1.TryGetTemplate("main", out var st));
         const string expected = "xyz-abc-xyz";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -440,8 +427,7 @@ public class TestGroupSyntax : AbstractParserTester {
         var group2 = ParseGroup(templates2);
         group1.ImportTemplates(group2);
         var ctx = MakeRuntimeContext();
-        var st = group1.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group1.TryGetTemplate("main", out var st));
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["no such template: super.f"], Errors);
     }
@@ -456,8 +442,7 @@ public class TestGroupSyntax : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["argument name does not match argument names in template: y"], Errors);
     }

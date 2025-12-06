@@ -49,8 +49,7 @@ public class TestIndirection : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
         const string expected = "hello";
@@ -115,10 +114,8 @@ public class TestIndirection : AbstractParserTester {
             theName() ::= "thisOne"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
-        var name = group.FindTemplate("theName");
-        Assert.NotNull(name);
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.True(group.TryGetTemplate("theName", out var name));
         var ctx = MakeRuntimeContext(
             runtimeVars: MakeRuntimeVariables(("data", new [] {1, 2, 3}), ("name", name)));
         var result = Render(st, ctx);
@@ -131,8 +128,7 @@ public class TestIndirection : AbstractParserTester {
         const string template = "main(x) ::= << <(x)(x)> >>";
         var group = ParseGroup(template);
         var ctx = MakeRuntimeContext();
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["invalid template name specifier in indirect template invocation"], Errors);
     }

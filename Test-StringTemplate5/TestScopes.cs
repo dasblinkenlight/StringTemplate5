@@ -12,8 +12,7 @@ public class TestScopes : AbstractParserTester {
             u() ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
         var result = Render(st, ctx);
         const string expected = "xy";
@@ -27,8 +26,7 @@ public class TestScopes : AbstractParserTester {
             u(z) ::= ""
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["passed 0 arg(s) to template u with 1 declared arg(s)"], Errors);
@@ -40,8 +38,7 @@ public class TestScopes : AbstractParserTester {
             t() ::= "<x>"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext();
         Render(st, ctx, expectErrors: true);
         Assert.Equal(["attribute x isn't defined"], Errors);
@@ -54,8 +51,7 @@ public class TestScopes : AbstractParserTester {
             u(y) ::= "<x><y>"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
         var result = Render(st, ctx, expectErrors: true);
         const string expected = "xx";
@@ -69,8 +65,7 @@ public class TestScopes : AbstractParserTester {
             u(x) ::= "<i>:<x>"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", "Ter")));
         var result = Render(st, ctx, expectErrors: true);
         const string expected = "1:Ter";

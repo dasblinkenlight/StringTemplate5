@@ -11,8 +11,7 @@ public class TestLineWrap : AbstractParserTester {
             array(values) ::= <<int[] a = { <values; wrap="\n", separator=","> };>>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("array");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("array", out var a));
         var ctx = MakeRuntimeContext(newLine: "\n", lineWidth: 40, // force \n as newline
             runtimeVars: MakeRuntimeVariables(("values", new[] {
                 3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
@@ -35,8 +34,7 @@ public class TestLineWrap : AbstractParserTester {
             array(values) ::= <<int[] a = { <values; anchor, wrap, separator=","> };>>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("array");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("array", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 40, runtimeVars: MakeRuntimeVariables(
             ("values", new[] {
                 3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
@@ -66,8 +64,7 @@ public class TestLineWrap : AbstractParserTester {
             ("stuff", "2"),
             ("stuff", "3"),
             ("values", new List<object> { "a", x, "b" })));
-        var a = group.FindTemplate("array");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("array", out var a));
         const string expected = """
             { a, 
               { 1,
@@ -85,8 +82,7 @@ public class TestLineWrap : AbstractParserTester {
             Function(args) ::= <<       FUNCTION line( <args; wrap="\n      c", separator=","> )>>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("Function");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("Function", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 30,
             runtimeVars: MakeRuntimeVariables(("args", new[] { "a", "b", "c", "d", "e", "f" })));
         const string expected = """
@@ -103,8 +99,7 @@ public class TestLineWrap : AbstractParserTester {
             array(values) ::= <<int[] a = { <{1,9,2,<values; wrap, separator=",">}; anchor> };>>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("array");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("array", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 30, runtimeVars: MakeRuntimeVariables(
             ("values", new[] {
             3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
@@ -126,8 +121,7 @@ public class TestLineWrap : AbstractParserTester {
             duh(chars) ::= "<chars; wrap={<\n>}>"
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 3, runtimeVars: MakeRuntimeVariables(
             ("chars", new[] { "a", "b", "c", "d", "e" })));
         // lineWidth==3 implies that we can have 3 characters at most
@@ -149,8 +143,7 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(lineWidth: 3, runtimeVars: MakeRuntimeVariables(
             ("chars", new[] { "a", "b", "\n", "d", "e" })));
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         // don't do \n if it's last element anyway
         const string expected = """
             ab
@@ -170,8 +163,7 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(lineWidth: 3, runtimeVars: MakeRuntimeVariables(
             ("chars", new[] { "a", "b", "c", "\n", "d", "e" })));
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         // Once we wrap, we must dump chars as we see them.  A newline right
         // after a wrap is just an "unfortunate" event.  People will expect
         // a newline if it's in the data.
@@ -190,8 +182,7 @@ public class TestLineWrap : AbstractParserTester {
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(lineWidth: 4, runtimeVars: MakeRuntimeVariables(
             ("data", new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 })));
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         const string expected = """
             !123
             4567
@@ -205,8 +196,7 @@ public class TestLineWrap : AbstractParserTester {
     public void TestLineWrapForAnonTemplate() {
         const string templates = "duh(data) ::= <<!<data:{v|[<v>]}; wrap>!>>";
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 9,
             runtimeVars: MakeRuntimeVariables(("data", new[] { 1,2,3,4,5,6,7,8,9 })));
         // width=9 is the char '3'; don't break til after ]
@@ -223,8 +213,7 @@ public class TestLineWrap : AbstractParserTester {
     public void TestLineWrapForAnonTemplateAnchored() {
         const string templates = "duh(data) ::= <<!<data:{v|[<v>]}; anchor, wrap>!>>";
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 9,
             runtimeVars: MakeRuntimeVariables(("data", new[] { 1,2,3,4,5,6,7,8,9 })));
         const string expected = """
@@ -244,10 +233,8 @@ public class TestLineWrap : AbstractParserTester {
             name() ::= "r"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
-        var name = group.FindTemplate("name");
-        Assert.NotNull(name);
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.True(group.TryGetTemplate("name", out var name));
         var ctx = MakeRuntimeContext(lineWidth: 9,
             runtimeVars: MakeRuntimeVariables(("data", Enumerable.Range(0, 9).Select(_ => name))));
         const string expected = """
@@ -268,10 +255,8 @@ public class TestLineWrap : AbstractParserTester {
             str(data) ::= <<!<data:{v|[<v>]}; wrap="!+\n!">!>>
             """;
         var group = ParseGroup(templates);
-        var t = group.FindTemplate("top");
-        Assert.NotNull(t);
-        var s = group.FindTemplate("str");
-        Assert.NotNull(s);
+        Assert.True(group.TryGetTemplate("top", out var t));
+        Assert.True(group.TryGetTemplate("str", out var s));
         var ctx = MakeRuntimeContext(lineWidth: 9, runtimeVars: MakeRuntimeVariables(
             ("data", new[] { 1,2,3,4,5,6,7,8,9 }), ("s", s)));
         const string expected = """
@@ -293,8 +278,7 @@ public class TestLineWrap : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 2, runtimeVars: MakeRuntimeVariables(
             ("chars", new[] { "a", "b", "c", "d", "e" })));
         const string expected = """
@@ -316,8 +300,7 @@ public class TestLineWrap : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("duh");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("duh", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 6,
             runtimeVars: MakeRuntimeVariables(("chars", new[] { "a", "b", "c", "d", "e" })));
         const string expected = """
@@ -340,10 +323,8 @@ public class TestLineWrap : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
 
-        var top = group.FindTemplate("top");
-        Assert.NotNull(top);
-        var duh = group.FindTemplate("duh");
-        Assert.NotNull(duh);
+        Assert.True(group.TryGetTemplate("top", out var top));
+        Assert.True(group.TryGetTemplate("duh", out var duh));
         var ctx = MakeRuntimeContext(lineWidth: 6,
             runtimeVars: MakeRuntimeVariables(("chars", new[] { "a", "b", "c", "d", "e" }), ("d", duh)));
         const string expected = """
@@ -365,10 +346,8 @@ public class TestLineWrap : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var top = group.FindTemplate("top");
-        Assert.NotNull(top);
-        var duh = group.FindTemplate("duh");
-        Assert.NotNull(duh);
+        Assert.True(group.TryGetTemplate("top", out var top));
+        Assert.True(group.TryGetTemplate("duh", out var duh));
         var ctx = MakeRuntimeContext(lineWidth: 7, runtimeVars: MakeRuntimeVariables(
             ("chars", new[] { "a", "b", "c", "d", "e" }), ("d", duh)));
         const string expected = """
@@ -386,8 +365,7 @@ public class TestLineWrap : AbstractParserTester {
             m(args,body) ::= <<[Fact] public voidfoo(<args; wrap="\n",separator=", ">) throws Ick { <body> }>>
             """;
         var group = ParseGroup(templates);
-        var a = group.FindTemplate("m");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("m", out var a));
         // make it wrap because of ") throws Ick { " literal
         var n = "[Fact] public voidfoo(a, b, c".Length;
         var ctx = MakeRuntimeContext(lineWidth: n,
@@ -404,8 +382,7 @@ public class TestLineWrap : AbstractParserTester {
             m(args,body) ::= <<{ <body; anchor, wrap="\n"> }>>
             """;
         var group = ParseGroup(templates);
-        var m = group.FindTemplate("m");
-        Assert.NotNull(m);
+        Assert.True(group.TryGetTemplate("m", out var m));
         var ctx = MakeRuntimeContext(lineWidth: 2, runtimeVars: MakeRuntimeVariables(("body", "i=3;")));
         // make it wrap because of ") throws Ick { " literal
         const string expected = """
@@ -424,8 +401,7 @@ public class TestLineWrap : AbstractParserTester {
             >>
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         var ctx = MakeRuntimeContext(lineWidth:8, runtimeVars: MakeRuntimeVariables(
             ("names", "Ter"),
             ("names", "Tom"),
@@ -448,10 +424,8 @@ public class TestLineWrap : AbstractParserTester {
             array(values) ::= <%int[] a = { <values; anchor, wrap="\n", separator=","> };<\n>%>
             """;
         var group = ParseGroup(templates);
-        var top = group.FindTemplate("top");
-        Assert.NotNull(top);
-        var a = group.FindTemplate("array");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("top", out var top));
+        Assert.True(group.TryGetTemplate("array", out var a));
         var ctx = MakeRuntimeContext(lineWidth: 40, runtimeVars: MakeRuntimeVariables(
             ("values", new[] {
             3,9,20,2,1,4,6,32,5,6,77,888,2,1,6,32,5,6,77,
