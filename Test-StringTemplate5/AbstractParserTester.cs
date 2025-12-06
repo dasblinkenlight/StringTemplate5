@@ -38,7 +38,7 @@ public class AbstractParserTester : IDisposable {
         ITemplateErrorListener? errorListener = null,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
-        ITemplateLookup? templateLookup = null,
+        ITemplateGroup? templateGroupForLookup = null,
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null
@@ -51,7 +51,7 @@ public class AbstractParserTester : IDisposable {
             errorListener ?? _errorListener,
             adaptorLookup: adaptorLookup,
             rendererLookup: attributeRendererLookup,
-            templateLookup: templateLookup,
+            templateLookup: templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null,
             variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
             culture: culture);
         return res;
@@ -155,6 +155,24 @@ public class AbstractParserTester : IDisposable {
         if (_root != null) {
             Directory.Delete(_root.FullName, recursive: true);
         }
+        GC.SuppressFinalize(this);
     }
 
+    private class TestTemplateLookup : ITemplateLookup {
+        private readonly ITemplateGroup _group;
+
+        public TestTemplateLookup(ITemplateGroup group) {
+            _group = group;
+        }
+
+        public ITemplate? FindTemplate(string name) => _group.FindTemplate(name);
+
+        public ITemplateGroup? FindGroup(string name) {
+            throw new NotImplementedException();
+        }
+
+        public ITemplateDictionary? FindDictionary(string name) {
+            throw new NotImplementedException();
+        }
+    }
 }

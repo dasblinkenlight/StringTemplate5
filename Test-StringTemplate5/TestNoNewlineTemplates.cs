@@ -151,7 +151,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
         group2.ImportTemplates(group1); // define r in g2
         var st = group2.FindTemplate("a");
         Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group2);
+        var ctx = MakeRuntimeContext(templateGroupForLookup: group2);
         const string expected = "[foo]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
