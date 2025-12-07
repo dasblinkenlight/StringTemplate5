@@ -25,7 +25,7 @@ internal class CompiledTemplate : ITemplate {
     private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
     private TemplateGroup _group = TemplateGroup.InvariantGroup;
-    private ITemplateLookup _nativeLookup = TemplateGroup.InvariantGroup;
+    private ITemplateLookup _nativeLookup = ITemplateLookup.NullLookup;
 
     public TemplateGroup NativeGroup {
         get => _group;
