@@ -340,8 +340,7 @@ public class TestNullAndEmptyValues : AbstractParserTester {
             t() ::= <%<["a", "b", "c", "b"]:{it | <filter.(it)>}; separator=",">%>
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext();
         const string expecting = "a,,c,";
         var result = Render(st, ctx);

@@ -5,7 +5,11 @@ namespace StringTemplate5.Runtime;
 
 public class TemplateLookupAggregate : ITemplateLookup {
 
-    private readonly List<DirectTemplateLookup> _lookups = [];
+    private readonly IReadOnlyCollection<DirectTemplateLookup> _lookups;
+
+    public TemplateLookupAggregate(params IEnumerable<DirectTemplateLookup> lookups) {
+        _lookups = lookups.ToList();
+    }
 
     public ITemplate? FindTemplate(string name) =>
         _lookups.Select(lookup => lookup.FindTemplate(name, this)).FirstOrDefault(t => t != null);
@@ -15,9 +19,5 @@ public class TemplateLookupAggregate : ITemplateLookup {
 
     public ITemplateGroup? FindGroup(string name) =>
         _lookups.Select(lookup => lookup.FindGroup(name, this)).FirstOrDefault(t => t != null);
-
-    public void RegisterLookup(DirectTemplateLookup lookup) {
-        _lookups.Add(lookup);
-    }
 
 }

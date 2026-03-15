@@ -18,9 +18,9 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal IEnumerable<string> TemplateNames => _templates.Keys;
 
-    internal ITemplateLookup? RootLookup { get; set; }
+    internal ITemplateLookup? RootLookup { get; init; }
 
-    internal string? MyLocation { get; set; }
+    internal string? MyLocation { get; init; }
 
     public string Description {
         get {
@@ -60,6 +60,38 @@ internal partial class TemplateGroup : ITemplateGroup {
             template.NativeGroup = this;
             template.NativeLookup = this;
         }
+    }
+
+    public bool TryGetTemplate(string name, [MaybeNullWhen(returnValue: false)] out ITemplate template) {
+        if (_templates.TryGetValue(name, out var res1)) {
+            template = res1;
+            return true;
+        }
+        if (TryLookUpImportedTemplate(name, out var res2)) {
+            template = res2;
+            return true;
+        }
+        var res = LookUpTemplate(name);
+        if (res != null) {
+            template = res;
+            return true;
+        }
+        template = null;
+        return false;
+    }
+
+    public bool TryGetDictionary(string name, [MaybeNullWhen(returnValue: false)] out ITemplateDictionary dictionary) {
+        if (_dictionaries.TryGetValue(name, out var res1)) {
+            dictionary = res1;
+            return true;
+        }
+        var res = RootLookup?.FindDictionary(name);
+        if (res != null) {
+            dictionary = res;
+            return true;
+        }
+        dictionary = null;
+        return false;
     }
 
     internal virtual void ImportTemplatesInGroup(TemplateGroup group) =>

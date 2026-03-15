@@ -7,7 +7,7 @@ namespace Test_StringTemplate5;
 
 public class AbstractParserTester : IDisposable {
 
-    protected readonly ITestOutputHelper _output;
+    private readonly ITestOutputHelper _output;
 
     private readonly BufferedErrorListener _errorListener = new ();
 
@@ -38,7 +38,7 @@ public class AbstractParserTester : IDisposable {
         ITemplateErrorListener? errorListener = null,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
-        ITemplateLookup? templateLookup = null,
+        ITemplateGroup? templateGroupForLookup = null,
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null
@@ -51,7 +51,7 @@ public class AbstractParserTester : IDisposable {
             errorListener ?? _errorListener,
             adaptorLookup: adaptorLookup,
             rendererLookup: attributeRendererLookup,
-            templateLookup: templateLookup,
+            templateLookup: templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null,
             variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
             culture: culture);
         return res;
@@ -155,6 +155,25 @@ public class AbstractParserTester : IDisposable {
         if (_root != null) {
             Directory.Delete(_root.FullName, recursive: true);
         }
+        GC.SuppressFinalize(this);
+    }
+
+    private class TestTemplateLookup : ITemplateLookup {
+        private readonly ITemplateGroup _group;
+
+        public TestTemplateLookup(ITemplateGroup group) {
+            _group = group;
+        }
+
+        public ITemplate? FindTemplate(string name) =>
+           _group.TryGetTemplate(name, out var template) ? template : null;
+
+        public ITemplateDictionary? FindDictionary(string name) =>
+           _group.TryGetDictionary(name, out var dict) ? dict : null;
+
+        public ITemplateGroup FindGroup(string name) =>
+            throw new NotImplementedException();
+
     }
 
 }

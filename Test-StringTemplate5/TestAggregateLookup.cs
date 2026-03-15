@@ -1,4 +1,3 @@
-using StringTemplate5;
 using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
@@ -8,12 +7,10 @@ public class TestAggregateLookup : AbstractParserTester {
     public TestAggregateLookup(ITestOutputHelper output) : base(output) {
     }
 
-    private ITemplateLookup MakeAggregateLookup(string resourceRoot = "agg") {
+    private TemplateLookupAggregate MakeAggregateLookup(string resourceRoot = "agg") {
         var resLookup = MakeResourceLookup("rs", resourceRoot);
         var fileLookup = MakeFilesystemLookup("fs");
-        var lookup = new TemplateLookupAggregate();
-        lookup.RegisterLookup(fileLookup);
-        lookup.RegisterLookup(resLookup);
+        var lookup = new TemplateLookupAggregate(fileLookup, resLookup);
         return lookup;
     }
 

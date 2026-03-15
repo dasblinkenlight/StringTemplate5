@@ -28,8 +28,7 @@ public class TestSyntaxErrors : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         Assert.Empty(Errors);
 
-        var template = group.FindTemplate("main");
-        Assert.NotNull(template);
+        Assert.True(group.TryGetTemplate("main", out var template));
         var expected = $"a{Environment.NewLine}a";
         var result = Render(template, ctx);
         Assert.Equal(expected, result);
@@ -181,8 +180,7 @@ public class TestSyntaxErrors : AbstractParserTester {
                 ("a", new[] { "quick", "brown", "fox" }),
                 ("b", new[] { "jumps", "over", "lazy", "dog" }),
                 ("c", new[] { "my", "sphinx", "of", "quartz" })));
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         const string expected = "[quick~jumps~my]{brown:over:sphinx}[fox~lazy~of]{:dog:quartz}";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);

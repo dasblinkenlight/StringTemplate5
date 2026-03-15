@@ -10,8 +10,7 @@ public class TestGroupFromResource : AbstractParserTester {
         var lookup = MakeResourceLookup();
         var group = lookup.FindGroup("sample.stg");
         Assert.NotNull(group);
-        var st = group.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("a", out var st));
         const string expected = "foo-Ter : bar-Ter";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "Ter")));
         var result = Render(st, ctx);
@@ -47,8 +46,7 @@ public class TestGroupFromResource : AbstractParserTester {
         var lookup = MakeResourceLookup();
         var group = lookup.FindGroup("dir1");
         Assert.NotNull(group);
-        var st = group.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("t", out var st));
         const string expected = "TT-Super-TT";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "Super")));
         var result = Render(st, ctx);

@@ -150,8 +150,7 @@ public class TestLists : AbstractParserTester {
             foo(items) ::= "<items:{a | *<a>*}>"
             """;
         var group = ParseGroup(templates);
-        var st = group.FindTemplate("test");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("test", out var st));
         var ctx = MakeRuntimeContext(
             runtimeVars: MakeRuntimeVariables(
                 ("names", "Ter"),

@@ -42,8 +42,7 @@ public class TestModelAdaptors : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             adaptorLookup: adaptors.TryGetValue,
             runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         const string expected = "100: <parrt>";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -58,8 +57,7 @@ public class TestModelAdaptors : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             adaptorLookup: adaptors.TryGetValue,
             runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         var result = Render(st, ctx, expectErrors: true);
         Assert.Equal(string.Empty, result);
         Assert.Equal(["no such property or can't access: User.qqq"], Errors);
@@ -75,8 +73,7 @@ public class TestModelAdaptors : AbstractParserTester {
             adaptorLookup: adaptors.TryGetValue,
             runtimeVars: MakeRuntimeVariables(
             ("x", new SuperUser(100, "parrt")))); // create subclass of User
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         const string expected = "100: <super parrt>";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -93,8 +90,7 @@ public class TestModelAdaptors : AbstractParserTester {
             adaptorLookup: adaptors.TryGetValue,
             runtimeVars: MakeRuntimeVariables(("x", new User(100, "parrt"))));
         // cache should be reset so we see new adaptor
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         const string expected = "const id value: const name value"; // sees UserAdaptorConst
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -109,8 +105,7 @@ public class TestModelAdaptors : AbstractParserTester {
         adaptors.Add(typeof(User), GetUserProperty);
         adaptors.Add(typeof(SuperUser), GetUserPropertyConst); // most specific
         var ctx = MakeRuntimeContext(adaptorLookup: adaptors.TryGetValue, runtimeVars: vars);
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         const string expected1 = "100: <parrt>";
         var result = Render(st, ctx);
         Assert.Equal(expected1, result);
@@ -129,8 +124,7 @@ public class TestModelAdaptors : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", dict)));
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         const string expected = "world";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
@@ -145,8 +139,7 @@ public class TestModelAdaptors : AbstractParserTester {
         var ctx = MakeRuntimeContext(
             adaptorLookup: adaptors.TryGetValue,
             runtimeVars: MakeRuntimeVariables(("x", new User(1, ""))));
-        var st = group.FindTemplate("foo");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("foo", out var st));
         var result = Render(st, ctx);
         Assert.Equal(string.Empty, result);
     }

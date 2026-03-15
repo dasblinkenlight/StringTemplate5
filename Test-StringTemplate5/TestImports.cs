@@ -24,8 +24,7 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group = lookup.FindGroup("dir1/g.stg");
         Assert.NotNull(group);
-        var st = group.FindTemplate("b"); // visible only if import worked
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("b", out var st));
         const string expected = "dir2 b";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -55,14 +54,13 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group = lookup.FindGroup("g.stg");
         Assert.NotNull(group);
-        var st = group.FindTemplate("b"); // visible only if import worked
-        Assert.NotNull(st);
+        // visible only if import worked
+        Assert.True(group.TryGetTemplate("b", out var st));
         var ctx = MakeRuntimeContext();
         const string expected = "subdir b";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
-        st = group.FindTemplate("c");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("c", out st));
         result = Render(st, ctx);
         Assert.Equal(expected, result);
     }
@@ -85,8 +83,8 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group1 = lookup.FindGroup("group1.stg");
         Assert.NotNull(group1);
-        var st = group1.FindTemplate("c"); // should see c()
-        Assert.NotNull(st);
+        // should see c()
+        Assert.True(group1.TryGetTemplate("c", out var st));
         const string expected = "g2 c";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -113,14 +111,14 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group1 = lookup.FindGroup("group1.stg");
         Assert.NotNull(group1);
-        var st = group1.FindTemplate("c"); // should see c()
-        Assert.NotNull(st);
+        // should see c()
+        Assert.True(group1.TryGetTemplate("c", out var st));
         const string expected = "g2 c";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
-        st = group1.FindTemplate("b"); // references c()
-        Assert.NotNull(st);
+        // references c()
+        Assert.True(group1.TryGetTemplate("b", out st));
         result = Render(st, ctx);
         Assert.Equal($"[{expected}]", result);
     }
@@ -146,8 +144,8 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group1 = lookup.FindGroup("group1.stg");
         Assert.NotNull(group1);
-        var st = group1.FindTemplate("c"); // should see c()
-        Assert.NotNull(st);
+        // should see c()
+        Assert.True(group1.TryGetTemplate("c", out var st));
         const string expected = "g2 c";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -174,8 +172,8 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group1 = lookup.FindGroup("group1.stg");
         Assert.NotNull(group1);
-        var st = group1.FindTemplate("c"); // should see c()
-        Assert.NotNull(st);
+        // should see c()
+        Assert.True(group1.TryGetTemplate("c", out var st));
         const string expected = "c";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -203,8 +201,8 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group1 = lookup.FindGroup("group1.stg");
         Assert.NotNull(group1);
-        var st = group1.FindTemplate("c"); // should see c()
-        Assert.NotNull(st);
+        // should see c()
+        Assert.True(group1.TryGetTemplate("c", out var st));
         const string expected = "c";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -232,15 +230,13 @@ public class TestImports : AbstractParserTester {
         var group2 = lookup.FindGroup("dir2");
         Assert.NotNull(group2);
         group2.ImportTemplates(group1);
-        var st = group2.FindTemplate("b");
-        Assert.NotNull(st);
+        Assert.True(group2.TryGetTemplate("b", out var st));
         const string expected1 = "dir1 b";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
         Assert.Equal(expected1, result);
         // do it again, but make a template ref imported template
-        st = group2.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group2.TryGetTemplate("a", out st));
         const string expected2 = " dir1 b ";
         result = Render(st, ctx);
         Assert.Equal(expected2, result);
@@ -262,8 +258,7 @@ public class TestImports : AbstractParserTester {
         Assert.NotNull(group2);
         group2.ImportTemplates(group1);
         group1.ImportTemplates(group2);
-        var st = group1.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group1.TryGetTemplate("a", out var st));
         var ctx = MakeRuntimeContext();
         const string expected = " group file b ";
         var result = Render(st, ctx);
@@ -288,8 +283,7 @@ public class TestImports : AbstractParserTester {
         var group2 = lookup.FindGroup(Path.Combine("y", "group.stg"));
         Assert.NotNull(group2);
         group1.ImportTemplates(group2);
-        var st = group1.FindTemplate("b");
-        Assert.NotNull(st);
+        Assert.True(group1.TryGetTemplate("b", out var st));
         var ctx = MakeRuntimeContext();
         const string expected = "g2 c";
         var result = Render(st, ctx);
@@ -309,8 +303,7 @@ public class TestImports : AbstractParserTester {
         var group2 = lookup.FindGroup("y");
         Assert.NotNull(group2);
         group1.ImportTemplates(group2);
-        var st = group1.FindTemplate("subdir/a");
-        Assert.NotNull(st);
+        Assert.True(group1.TryGetTemplate("subdir/a", out var st));
         var ctx = MakeRuntimeContext();
         const string expected = " x's subdir/b ";
         var result = Render(st, ctx);
@@ -333,9 +326,8 @@ public class TestImports : AbstractParserTester {
         var group2 = lookup.FindGroup("y");
         Assert.NotNull(group2);
         group1.ImportTemplates(group2);
-        var st = group1.FindTemplate("subdir/a");
-        Assert.NotNull(st);
-        Assert.NotNull(group1.FindTemplate("subdir/b"));
+        Assert.True(group1.TryGetTemplate("subdir/a", out var st));
+        Assert.True(group1.TryGetTemplate("subdir/b", out _));
         var ctx = MakeRuntimeContext();
         const string expected = " group file: b ";
         var result = Render(st, ctx);
@@ -364,15 +356,13 @@ public class TestImports : AbstractParserTester {
         Assert.NotNull(group2);
         group1.ImportTemplates(group2);
         // normal lookup; a created from dir2 calls dir2.b
-        var st = group2.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group2.TryGetTemplate("a", out var st));
         const string expected1 = " dir2 b ";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
         Assert.Equal(expected1, result);
         // polymorphic lookup; a created from dir1 calls dir2.a which calls dir1.b
-        st = group1.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group1.TryGetTemplate("a", out st));
         const string expected2 = " dir1 b ";
         result = Render(st, ctx);
         Assert.Equal(expected2, result);
@@ -393,8 +383,7 @@ public class TestImports : AbstractParserTester {
         Assert.NotNull(group2);
         group1.ImportTemplates(group2);
         group2.ImportTemplates(group1);
-        var st = group2.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group2.TryGetTemplate("a", out var st));
         const string expected = " [dir1 a] ";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -415,20 +404,16 @@ public class TestImports : AbstractParserTester {
         var group2 = lookup.FindGroup("d2");
         Assert.NotNull(group2);
         group2.ImportTemplates(group1);
-        var st = group2.FindTemplate("a");
-        Assert.NotNull(st);
-        var st2 = group2.FindTemplate("b");
-        Assert.NotNull(st2);
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.True(group2.TryGetTemplate("b", out var st2));
         var lookupNew = MakeFilesystemLookup();
         var group1new = lookupNew.FindGroup("d1");
         Assert.NotNull(group1new);
         var group2new = lookupNew.FindGroup("d2");
         Assert.NotNull(group2new);
         group2new.ImportTemplates(group1new);
-        var stNew = group2new.FindTemplate("a");
-        Assert.NotNull(stNew);
-        var st2New = group2new.FindTemplate("b");
-        Assert.NotNull(st2New);
+        Assert.True(group2new.TryGetTemplate("a", out var stNew));
+        Assert.True(group2new.TryGetTemplate("b", out var st2New));
         Assert.NotSame(st, stNew);
         Assert.NotSame(st2, st2New);
         const string expected1 = " dir1 b ";
@@ -456,8 +441,7 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group = lookup.FindGroup("t");
         Assert.NotNull(group);
-        var st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out var st));
         var ctx = MakeRuntimeContext();
         Assert.Equal("v1-g1", Render(st, ctx));
         // Change the imports of group t.
@@ -470,8 +454,7 @@ public class TestImports : AbstractParserTester {
         var lookupNew = MakeFilesystemLookup();
         group = lookupNew.FindGroup("t");
         Assert.NotNull(group);
-        st = group.FindTemplate("main");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("main", out st));
         Assert.Equal("v2-g2;f2", Render(st, ctx));
     }
 
@@ -498,8 +481,7 @@ public class TestImports : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var group = lookup.FindGroup("g");
         Assert.NotNull(group);
-        var st = group.FindTemplate("a");
-        Assert.NotNull(st);
+        Assert.True(group.TryGetTemplate("a", out var st));
         const string expected = "a: b: subdir c";
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
@@ -513,8 +495,7 @@ public class TestImports : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         group.ImportTemplates(group);
-        var a = group.FindTemplate("a");
-        Assert.NotNull(a);
+        Assert.True(group.TryGetTemplate("a", out _));
         var b = group.FindTemplate("b");
         Assert.Null(b);
     }

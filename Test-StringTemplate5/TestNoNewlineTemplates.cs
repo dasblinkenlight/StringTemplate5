@@ -19,8 +19,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
 
             """;
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         const string expected = "[  99]";
         var result = Render(st, ctx);
@@ -36,8 +35,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
 
             """;
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         var result = Render(st, ctx);
         Assert.Equal(string.Empty, result);
@@ -47,8 +45,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
     public void TestEmptyNoNewlineTemplate() {
         const string templates = "t(x) ::= <%%>\n";
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         var result = Render(st, ctx);
         Assert.Equal(string.Empty, result);
@@ -64,8 +61,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
 
             """;
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         const string expected = "foo99";
         var result = Render(st, ctx);
@@ -84,8 +80,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
 
             """;
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         const string expected = "foo99";
         var result = Render(st, ctx);
@@ -101,8 +96,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
 
             """;
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         const string expected = "99 99 hi";
         var result = Render(st, ctx);
@@ -124,8 +118,7 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             %>
             """;
         var g = ParseGroup(templates);
-        var st = g.FindTemplate("t");
-        Assert.NotNull(st);
+        Assert.True(g.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", 99)));
         const string expected = "Ignorenewlines and indents99";
         var result = Render(st, ctx);
@@ -149,9 +142,8 @@ public class TestNoNewlineTemplates : AbstractParserTester {
             """;
         var group2 = ParseGroup(templatesGroup2);
         group2.ImportTemplates(group1); // define r in g2
-        var st = group2.FindTemplate("a");
-        Assert.NotNull(st);
-        var ctx = MakeRuntimeContext(templateLookup: group2);
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        var ctx = MakeRuntimeContext(templateGroupForLookup: group2);
         const string expected = "[foo]";
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
