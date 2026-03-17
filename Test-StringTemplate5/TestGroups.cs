@@ -1,3 +1,5 @@
+using StringTemplate5.Runtime;
+
 namespace Test_StringTemplate5;
 
 public class TestGroups : AbstractParserTester {
@@ -827,10 +829,8 @@ public class TestGroups : AbstractParserTester {
 
     [Fact]
     public void TestEmptyGroup() {
-        var st = CompileTemplate("<x>", "t", "x");
-        Assert.NotNull(st);
-        Assert.Null(st.NativeGroup.FindGroup("not-there"));
-        Assert.Null(st.NativeGroup.FindDictionary("not-there"));
+        Assert.Null(TemplateGroup.InvariantGroup.FindGroup("not-there"));
+        Assert.Null(TemplateGroup.InvariantGroup.FindDictionary("not-there"));
     }
 
 }

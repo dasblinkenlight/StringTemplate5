@@ -16,7 +16,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateLookup TemplateLookup { get; }
 
-    private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"), [], null);
+    private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"),
+        TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup, [], null);
 
     private readonly CultureInfo _culture;
 
@@ -77,7 +78,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         try {
             return Builtin.GetEnumeratorFromEnumerable(obj ?? options?[(int)RenderOption.Null]) switch {
                 null => 0,
-                CompiledTemplate t => ExecuteTemplate(t, writer, controller, BuildFrameForTemplate(t, TemplateArguments.Empty), 0),
+                CompiledTemplate template => ExecuteTemplate(template,
+                    template.NativeGroup ?? TemplateGroup.InvariantGroup,
+                    template.NativeLookup ?? ITemplateLookup.NullLookup,
+                    writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0),
                 IEnumerator enumerator => WriteEnumerator(writer, controller, enumerator, options),
                 var poco => WritePlainObject(writer, controller, poco, options)
             };
@@ -198,7 +202,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(template, amendedArgs);
-            ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation), argsObj, iterationCount++);
+            ExecuteTemplate(template,
+                template.NativeGroup ?? TemplateGroup.InvariantGroup,
+                template.NativeLookup ?? ITemplateLookup.NullLookup,
+                writer, MakeNestedController(preserveIndentation), argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
         return res;
@@ -280,7 +287,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(template, args, allowMissingVars);
         try {
-            ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
+            ExecuteTemplate(template,
+                template.NativeGroup ?? TemplateGroup.InvariantGroup,
+                template.NativeLookup ?? ITemplateLookup.NullLookup,
+                writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
         } catch (InvalidOperationException) {
             throw;
         } catch (Exception e) {
@@ -292,7 +302,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private string RunTopLevelTemplateWithTemporaryLocals(CompiledTemplate template, object?[] locals) {
         using var writer = new StringWriter();
         try {
-            ExecuteTemplate(template, writer, MakeNestedController(preserveIndentation: true), locals, iterationCount: 0);
+            ExecuteTemplate(template,
+                template.NativeGroup ?? TemplateGroup.InvariantGroup,
+                template.NativeLookup ?? ITemplateLookup.NullLookup,
+                writer, MakeNestedController(preserveIndentation: true), locals, iterationCount: 0);
         } catch (InvalidOperationException) {
             throw;
         } catch (Exception e) {
@@ -459,12 +472,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private int ExecuteTemplate(
         CompiledTemplate template,
+        TemplateGroup templateGroup,
+        ITemplateLookup templateLookup,
         TextWriter writer,
         ITemplateWritingController controller,
         object?[] locals,
         int iterationCount
     ) {
-        _topFrame = new ContextFrame(template, locals, _topFrame);
+        _topFrame = new ContextFrame(template,
+            templateGroup,
+            templateLookup,
+            locals, _topFrame);
         var tmpController = Controller;
         try {
             Controller = controller;
@@ -503,10 +521,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         public ContextFrame? Parent { get; }
         private readonly int _stackDepth;
         private readonly CompiledTemplate _template;
+        private readonly TemplateGroup _templateGroup;
+        private readonly ITemplateLookup _templateLookup;
         private readonly object?[] _locals;
 
-        public ContextFrame(CompiledTemplate template, object?[] locals, ContextFrame? parent) {
+        public ContextFrame(CompiledTemplate template,
+            TemplateGroup templateGroup,
+            ITemplateLookup templateLookup,
+            object?[] locals, ContextFrame? parent) {
             _template = template;
+            _templateGroup = templateGroup;
+            _templateLookup = templateLookup;
             _locals = locals;
             Parent = parent;
             _stackDepth = (parent?._stackDepth ?? 0) + 1;
@@ -534,7 +559,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 if (scope.TryGetLocal(name, out value)) {
                     return true;
                 }
-                dictionary ??= scope._template.NativeLookup.FindDictionary(name);
+                dictionary ??= scope._templateLookup.FindDictionary(name);
                 scope = scope.Parent;
             } while (scope != null);
             if (skipDictionaries) {
@@ -545,10 +570,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return value != null;
         }
 
-        public ITemplate? FindTemplate(string name) => _template.NativeGroup.FindTemplate(name);
+        public ITemplate? FindTemplate(string name) => _templateGroup.FindTemplate(name);
 
         public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) =>
-            _template.NativeGroup.TryLookUpImportedTemplate(name, out template);
+            _templateGroup.TryLookUpImportedTemplate(name, out template);
 
         /** If an instance of x is enclosed in a y which is in a z, return
          *  a String of these instance names in order from topmost to lowest;

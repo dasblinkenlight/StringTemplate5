@@ -24,25 +24,23 @@ internal class CompiledTemplate : ITemplate {
     private readonly SortedList<string,int> _argLookup;
     private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
-    private TemplateGroup _group = TemplateGroup.InvariantGroup;
-    private ITemplateLookup _nativeLookup = ITemplateLookup.NullLookup;
 
-    public TemplateGroup NativeGroup {
-        get => _group;
+    public TemplateGroup? NativeGroup {
+        get;
         internal set {
-            _group = value;
+            field = value;
             foreach (var template in _subTemplates) {
-                template.NativeGroup = _group;
+                template.NativeGroup = field;
             }
         }
     }
 
-    public ITemplateLookup NativeLookup {
-        get => _nativeLookup;
+    public ITemplateLookup? NativeLookup {
+        get;
         internal set {
-            _nativeLookup = value;
+            field = value;
             foreach (var template in _subTemplates) {
-                template.NativeLookup = _nativeLookup;
+                template.NativeLookup = field;
             }
         }
     }
