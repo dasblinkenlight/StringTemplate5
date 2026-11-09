@@ -118,4 +118,45 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Null(lookup.FindGroup("rs/"));
     }
 
+    [Fact]
+    public void TestDictionaryInGroupDirectory() {
+        // dictionaries in a group folder are stored under their short names
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<d.k>]\"");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\":\"group value\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetDictionary("d", out _));
+        Assert.True(group.TryGetTemplate("a", out var st));
+        var ctx = MakeRuntimeContext();
+        Assert.Equal("[group value]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestDictionaryLookupIsCached() {
+        WriteFile("d.std", "d ::= [\"k\":\"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var first = lookup.FindDictionary("d");
+        Assert.NotNull(first);
+        Assert.Same(first, lookup.FindDictionary("d"));
+    }
+
+    [Fact]
+    public void TestGroupDictionaryFallsBackOnRootLookup() {
+        // a group asked for a dictionary it does not hold falls back on the lookup it came from
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile("d.std", "d ::= [\"k\":\"root value\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetDictionary("d", out var dict));
+        Assert.Equal("root value", dict.GetValueOrDefault("k", "k"));
+    }
+
+    [Fact]
+    public void TestResourceLookupGroupDirectoryDoesNotExist() {
+        var lookup = MakeResourceLookup("rs");
+        Assert.Null(lookup.FindGroup("rs/doesNotExist"));
+    }
+
 }
