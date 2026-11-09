@@ -833,4 +833,29 @@ public class TestGroups : AbstractParserTester {
         Assert.Null(TemplateGroup.InvariantGroup.FindDictionary("not-there"));
     }
 
+    [Fact]
+    public void TestTryGetTemplateMissing() {
+        var group = ParseGroup("a() ::= \"foo\"\n");
+        Assert.False(group.TryGetTemplate("missing", out var st));
+        Assert.Null(st);
+    }
+
+    [Fact]
+    public void TestTemplateFromGroupExposesNameDescriptionAndParameters() {
+        var group = ParseGroup("a(x,y) ::= \"foo\"\n");
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("a", st.Name);
+        Assert.Equal("foo", st.Description);
+        Assert.Equal(["x", "y"], st.Parameters.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void TestTryGetDictionary() {
+        var group = ParseGroup("a() ::= \"foo\"\nd ::= [\"k\":\"v\"]\n");
+        Assert.True(group.TryGetDictionary("d", out var dict));
+        Assert.Equal("v", dict.GetValueOrDefault("k", "k"));
+        Assert.False(group.TryGetDictionary("missing", out var none));
+        Assert.Null(none);
+    }
+
 }

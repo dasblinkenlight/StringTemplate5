@@ -425,6 +425,46 @@ public class TestImports : AbstractParserTester {
     }
 
     [Fact]
+    public void TestPolymorphicReferenceFromSubtemplate() {
+        // the anonymous subtemplate inherits the resolve-from group of its enclosing template
+        var group2 = ParseGroup("a() ::= \"<names:{n | <b(n)>}>\"\nb(n) ::= \"[g2 <n>]\"\n");
+        var group1 = ParseGroup("b(n) ::= \"[g1 <n>]\"\n");
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", new[] { "x", "y" })));
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("[g2 x][g2 y]", Render(st, ctx));
+        Assert.True(group1.TryGetTemplate("a", out st));
+        Assert.Equal("[g1 x][g1 y]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestPolymorphicReferenceFromMap() {
+        // templates applied with ':' are resolved from the resolve-from group as well
+        var group2 = ParseGroup("a() ::= \"<names:b()>\"\nb(n) ::= \"[g2 <n>]\"\n");
+        var group1 = ParseGroup("b(n) ::= \"[g1 <n>]\"\n");
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", new[] { "x", "y" })));
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("[g2 x][g2 y]", Render(st, ctx));
+        Assert.True(group1.TryGetTemplate("a", out st));
+        Assert.Equal("[g1 x][g1 y]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestImportedTemplateSeesItsOwnDictionary() {
+        // a template keeps access to dictionaries of the group where it is defined,
+        // even when it is rendered through an importing group
+        var group2 = ParseGroup("a() ::= \"<d.k>\"\nd ::= [\"k\":\"g2 value\"]\n");
+        var group1 = ParseGroup("c() ::= \"c\"\n");
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext();
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("g2 value", Render(st, ctx));
+        Assert.True(group1.TryGetTemplate("a", out st));
+        Assert.Equal("g2 value", Render(st, ctx));
+    }
+
+    [Fact]
     public void TestUnloadImportedTemplate() {
         const string a1 = "a() ::= <<dir1 a>>";
         const string b = "b() ::= <<dir1 b>>";

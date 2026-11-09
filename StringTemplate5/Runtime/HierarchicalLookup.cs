@@ -40,7 +40,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     protected abstract string GetFullPath(string lookupKey);
 
     protected void FinishInitialization() {
-        _rootGroup = ReadGroupFromLocation(_logicalName, this)!;
+        // The root location may hold no templates or dictionaries; fall back on the invariant group
+        _rootGroup = ReadGroupFromLocation(_logicalName, this) ?? TemplateGroup.InvariantGroup;
     }
 
     // FindTemplate follows the Template Method pattern by relying on
