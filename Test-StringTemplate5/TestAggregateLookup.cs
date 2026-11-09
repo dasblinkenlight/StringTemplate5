@@ -60,6 +60,31 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     [Fact]
+    public void TestRootTemplateCallsSiblingWithLogicalName() {
+        // templates in the root folder of a named lookup belong to its root group,
+        // so they can call each other by their short names
+        WriteFile("a.st", "a() ::= \"[<b()>]\"");
+        WriteFile("b.st", "b() ::= \"root b\"");
+        var lookup = MakeFilesystemLookup("fs");
+        var st = lookup.FindTemplate("fs/a");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext();
+        Assert.Equal("[root b]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestRootTemplateSeesRootDictionaryWithLogicalName() {
+        // dictionaries in the root folder of a named lookup belong to its root group
+        WriteFile("a.st", "a() ::= \"[<d.k>]\"");
+        WriteFile("d.std", "d ::= [\"k\":\"root value\"]");
+        var lookup = MakeFilesystemLookup("fs");
+        var st = lookup.FindTemplate("fs/a");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext();
+        Assert.Equal("[root value]", Render(st, ctx));
+    }
+
+    [Fact]
     public void TestFileLookupRootDoesNotExist() {
         Assert.Throws<ArgumentException>(() => MakeFilesystemLookup("fs", "doesNotExist"));
     }
