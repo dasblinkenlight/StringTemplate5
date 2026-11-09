@@ -82,6 +82,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                     template.NativeGroup ?? TemplateGroup.InvariantGroup,
                     template.NativeLookup ?? ITemplateLookup.NullLookup,
                     writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0),
+                CompiledTemplateInfo templateInfo => ExecuteTemplate(templateInfo.Template,
+                    templateInfo.NativeGroup, templateInfo.NativeLookup,
+                    writer, controller, BuildFrameForTemplate(templateInfo.Template, TemplateArguments.Empty), 0),
                 IEnumerator enumerator => WriteEnumerator(writer, controller, enumerator, options),
                 var poco => WritePlainObject(writer, controller, poco, options)
             };

@@ -185,14 +185,14 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return res;
     }
 
-    private void ResolveImports(ITemplateGroup group, IEnumerable<string> importNames, ITemplateLookup rootLookup) {
+    private void ResolveImports(TemplateGroup group, IEnumerable<string> importNames, ITemplateLookup rootLookup) {
         foreach (var importName in importNames) {
             var import = rootLookup.FindGroup(importName);
             if (import == null) {
                 _errorListener.CompileTimeError(TemplateErrorType.CantImport, _logicalName, null, null, importName);
                 continue;
             }
-            ((TemplateGroup)group).ImportTemplatesInGroup((TemplateGroup)import);
+            group.ImportTemplatesInGroup((TemplateGroup)import);
         }
     }
 
@@ -226,7 +226,6 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             return null;
         }
         var templates = new Dictionary<string,CompiledTemplate>();
-        var dictionaries = new Dictionary<string,TemplateDictionary>();
         if (templateList != null) {
             foreach (var templateKey in templateList) {
                 var templateStream = LookUpStream(templateKey);
@@ -248,6 +247,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 templates.Add(templateFullName, template);
             }
         }
+        var dictionaries = new Dictionary<string,TemplateDictionary>();
         if (dictList != null) {
             foreach (var dictKey in dictList) {
                 using var dictStream = LookUpStream(dictKey);
