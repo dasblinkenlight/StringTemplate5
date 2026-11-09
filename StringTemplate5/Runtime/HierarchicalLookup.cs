@@ -69,7 +69,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         string? groupTemplateName = null;
         TemplateGroup? group;
         if (lastSeparatorIndex > 0 && lastSeparatorIndex != lookupKeyBase.Length) {
-            lookupGroupKey = $"{lookupKeyBase[..lastSeparatorIndex]}.{GroupExtension}";
+            // group keys have no leading slash, matching the keys FindGroup uses for the same file
+            lookupGroupKey = $"{lookupKeyBase[1..lastSeparatorIndex]}.{GroupExtension}";
             groupTemplateName = lookupKeyBase[(lastSeparatorIndex+1)..];
         }
         _cacheLock.EnterReadLock();
@@ -113,11 +114,26 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                     null;
             }
         }
+        // When another thread cached the same group file first, take the template from its instance,
+        // so that every template of a group file is bound to the one cached group.
+        // FindTemplateInfo may call back into this lookup, so it runs outside the lock.
+        if (saveGroup) {
+            TemplateGroup? cachedGroup;
+            _cacheLock.EnterWriteLock();
+            try {
+                cachedGroup = _cacheGroup.TryAdd(lookupGroupKey!, group) ? group : _cacheGroup[lookupGroupKey!];
+            } finally {
+                _cacheLock.ExitWriteLock();
+            }
+            if (!ReferenceEquals(cachedGroup, group)) {
+                res = cachedGroup?.FindTemplateInfo(groupTemplateName!);
+            }
+        }
+        // When another thread cached the same template first, return the cached instance
         _cacheLock.EnterWriteLock();
         try {
-            _cacheTemplate.TryAdd(lookupKeyBase, res);
-            if (saveGroup) {
-                _cacheGroup.TryAdd(lookupGroupKey!, group);
+            if (!_cacheTemplate.TryAdd(lookupKeyBase, res)) {
+                res = _cacheTemplate[lookupKeyBase];
             }
         } finally {
             _cacheLock.ExitWriteLock();
@@ -161,7 +177,10 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         }
         _cacheLock.EnterWriteLock();
         try {
-            _cacheDict.TryAdd(lookupDictKey, res);
+            // when another thread cached the same dictionary first, return the cached instance
+            if (!_cacheDict.TryAdd(lookupDictKey, res)) {
+                res = _cacheDict[lookupDictKey];
+            }
         } finally {
             _cacheLock.ExitWriteLock();
         }
@@ -172,17 +191,20 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         if (!name.StartsWith(_logicalName)) {
             return null;
         }
-        var lookupGroupKey = name[_logicalName.Length..];
+        // group keys have no leading slash, matching the keys FindTemplate uses for the same file
+        var lookupGroupKey = name[_logicalName.Length..].TrimStart('/');
         if (lookupGroupKey.Length == 0) {
             return null;
         }
+        // folder groups are cached under their own key, so FindTemplate never mistakes them for group files
+        var lookupFolderKey = $"{lookupGroupKey}/";
         if (!name.EndsWith($".{GroupExtension}")) {
             lookupGroupKey = $"{lookupGroupKey}.{GroupExtension}";
         }
         TemplateGroup? res;
         _cacheLock.EnterReadLock();
         try {
-            if (_cacheGroup.TryGetValue(lookupGroupKey, out res)) {
+            if (_cacheGroup.TryGetValue(lookupGroupKey, out res) || _cacheGroup.TryGetValue(lookupFolderKey, out res)) {
                 return res;
             }
         } finally {
@@ -194,7 +216,11 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             ReadGroupFromLocation(name[_logicalName.Length..], rootLookup);
         _cacheLock.EnterWriteLock();
         try {
-            _cacheGroup.TryAdd(lookupGroupKey, res);
+            // when another thread cached the same group first, return the cached instance
+            var cacheKey = groupStream != null ? lookupGroupKey : lookupFolderKey;
+            if (!_cacheGroup.TryAdd(cacheKey, res)) {
+                res = _cacheGroup[cacheKey];
+            }
         } finally {
             _cacheLock.ExitWriteLock();
         }

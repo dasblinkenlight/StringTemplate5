@@ -15,7 +15,7 @@ public class AbstractParserTester : IDisposable {
 
     private DirectoryInfo? _root;
 
-    private DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
+    protected DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
 
     private TemplateGroup? _auxGroup;
 

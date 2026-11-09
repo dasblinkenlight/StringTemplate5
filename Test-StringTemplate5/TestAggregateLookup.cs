@@ -195,4 +195,60 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Equal("[sub y]", Render(st, MakeRuntimeContext()));
     }
 
+    [Fact]
+    public void TestGroupFileSharedBetweenFindGroupAndFindTemplate() {
+        // a group file is loaded once, whether it is reached as a group or through a template name,
+        // so templates imported into the group are visible to templates found by their full names
+        WriteFile("g.stg", "a() ::= \"[<b()>]\"\n");
+        WriteFile(Path.Combine("other", "b.st"), "b() ::= \"other b\"");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("g");
+        Assert.NotNull(group);
+        var other = lookup.FindGroup("other");
+        Assert.NotNull(other);
+        group.ImportTemplates(other);
+        var st = lookup.FindTemplate("g/a");
+        Assert.NotNull(st);
+        Assert.Equal("[other b]", Render(st, MakeRuntimeContext()));
+    }
+
+    // Holds each thread at a barrier when it opens the given item, so that every thread
+    // misses the cache before any of them writes to it
+    private sealed class BarrierLookup(string root, string itemKey, Barrier barrier)
+        : TemplateLookupFilesystem(root, new BufferedErrorListener(), "") {
+        protected override Stream? LookUpStream(string templateName) {
+            if (templateName == itemKey) {
+                barrier.SignalAndWait(TimeSpan.FromSeconds(10));
+            }
+            return base.LookUpStream(templateName);
+        }
+    }
+
+    [Fact]
+    public async Task TestConcurrentFirstFindGroupReturnsCachedInstance() {
+        WriteFile("g.stg", "a() ::= \"a\"\n");
+        using var barrier = new Barrier(2);
+        var lookup = new BarrierLookup(Root.FullName, "g.stg", barrier);
+        var results = await Task.WhenAll(
+            Task.Run(() => lookup.FindGroup("g")),
+            Task.Run(() => lookup.FindGroup("g")));
+        Assert.NotNull(results[0]);
+        Assert.Same(results[0], results[1]);
+    }
+
+    [Fact]
+    public async Task TestConcurrentFirstFindTemplateReturnsCachedInstance() {
+        WriteFile("g.stg", "a() ::= \"a\"\n");
+        using var barrier = new Barrier(2);
+        var lookup = new BarrierLookup(Root.FullName, "g.stg", barrier);
+        var results = await Task.WhenAll(
+            Task.Run(() => lookup.FindTemplate("g/a")),
+            Task.Run(() => lookup.FindTemplate("g/a")));
+        Assert.NotNull(results[0]);
+        Assert.Same(results[0], results[1]);
+        // the template is bound to the one cached instance of its group file
+        var templateInfo = Assert.IsType<CompiledTemplateInfo>(results[0]);
+        Assert.Same(lookup.FindGroup("g"), templateInfo.NativeGroup);
+    }
+
 }

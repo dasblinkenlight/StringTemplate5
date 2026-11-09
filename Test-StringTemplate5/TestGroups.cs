@@ -200,7 +200,8 @@ public class TestGroups : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var b = lookup.FindTemplate("group/b");
         Assert.NotNull(b);
-        const string expected = "/group.stg 2:0: redefinition of template b";
+        // the source is the group file's full path, whether it is reached as a group or through a template name
+        var expected = $"{Path.Combine(Root.FullName, "group.stg")} 2:0: redefinition of template b";
         Assert.Equal([expected], Errors);
         var ctx = MakeRuntimeContext();
         // we keep the first non-duplicated instance
