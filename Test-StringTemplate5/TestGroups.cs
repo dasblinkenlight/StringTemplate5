@@ -859,4 +859,17 @@ public class TestGroups : AbstractParserTester {
         Assert.Null(none);
     }
 
+    [Fact]
+    public void TestStandaloneTemplateWithSyntaxError() {
+        // a template file that does not parse is not found, its errors are reported once,
+        // and the failure is cached so the file is not parsed and reported again
+        WriteFile("x.st", "x( ::= \"x\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.Null(lookup.FindTemplate("x"));
+        Assert.NotEmpty(Errors);
+        var errorCount = Errors.Count;
+        Assert.Null(lookup.FindTemplate("x"));
+        Assert.Equal(errorCount, Errors.Count);
+    }
+
 }
