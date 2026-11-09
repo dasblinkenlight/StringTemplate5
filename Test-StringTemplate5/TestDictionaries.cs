@@ -807,4 +807,14 @@ public class TestDictionaries : AbstractParserTester {
         Assert.Equal(expected, res);
     }
 
+    [Fact]
+    public void TestFindDictionaryWithExtension() {
+        // a dictionary can be looked up with or without its file extension
+        WriteFile("d.std", "d ::= [\"k\":\"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var dict = lookup.FindDictionary("d.std");
+        Assert.NotNull(dict);
+        Assert.Same(lookup.FindDictionary("d"), dict);
+    }
+
 }

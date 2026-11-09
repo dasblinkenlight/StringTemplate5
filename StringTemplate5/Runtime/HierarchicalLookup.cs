@@ -166,7 +166,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         if (lookupDictKey.Length == 0) {
             return null;
         }
-        if (!name.EndsWith($".{GroupExtension}")) {
+        if (!name.EndsWith($".{DictionaryExtension}")) {
             lookupDictKey = $"{lookupDictKey}.{DictionaryExtension}";
         }
         TemplateDictionary? res;
