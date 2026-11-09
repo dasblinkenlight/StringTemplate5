@@ -100,9 +100,14 @@ public class AbstractParserTester : IDisposable {
     }
 
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
-        var compiledTemplate = template as CompiledTemplate;
-        Assert.NotNull(compiledTemplate);
-        var res = context.RunTopLevelTemplate(compiledTemplate);
+        string res;
+        if (template is CompiledTemplateInfo templateInfo) {
+            res = context.RunTopLevelTemplate(templateInfo);
+        } else {
+            var compiledTemplate = template as CompiledTemplate;
+            Assert.NotNull(compiledTemplate);
+            res = context.RunTopLevelTemplate(compiledTemplate);
+        }
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

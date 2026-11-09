@@ -334,7 +334,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Polymorphic lookup is not supported")]
+    [Fact]
     public void TestPolymorphicTemplateReference() {
         /*
         d1

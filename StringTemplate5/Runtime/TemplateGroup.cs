@@ -62,22 +62,15 @@ internal partial class TemplateGroup : ITemplateGroup {
         }
     }
 
+    // Returns a template instance that resolves names from this group,
+    // even when the template itself was defined in an imported group.
     public bool TryGetTemplate(string name, [MaybeNullWhen(returnValue: false)] out ITemplate template) {
-        if (_templates.TryGetValue(name, out var res1)) {
-            template = res1;
-            return true;
+        if (FindTemplate(name) is not CompiledTemplate res) {
+            template = null;
+            return false;
         }
-        if (TryLookUpImportedTemplate(name, out var res2)) {
-            template = res2;
-            return true;
-        }
-        var res = LookUpTemplate(name);
-        if (res != null) {
-            template = res;
-            return true;
-        }
-        template = null;
-        return false;
+        template = new CompiledTemplateInfo(res, res.NativeGroup ?? InvariantGroup, this);
+        return true;
     }
 
     public bool TryGetDictionary(string name, [MaybeNullWhen(returnValue: false)] out ITemplateDictionary dictionary) {
