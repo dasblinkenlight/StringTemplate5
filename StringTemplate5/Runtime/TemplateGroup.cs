@@ -91,14 +91,15 @@ internal partial class TemplateGroup : ITemplateGroup {
     // Finds a template by name, binding it to the group where it is defined
     // and to this group as the place where the names it calls are resolved.
     internal CompiledTemplateInfo? FindTemplateInfo(string name) {
-        if (_templates.TryGetValue(name, out var res)) {
+        // the group's own templates, eagerly loaded or found through the root lookup,
+        // take precedence over imported templates
+        var res = _templates.GetValueOrDefault(name) ?? LookUpTemplate(name);
+        if (res != null) {
             return new CompiledTemplateInfo(res, this, this);
         }
-        if (TryLookUpImportedTemplate(name, out res, out var definedIn)) {
-            return new CompiledTemplateInfo(res, definedIn, this);
-        }
-        res = LookUpTemplate(name);
-        return res != null ? new CompiledTemplateInfo(res, this, this) : null;
+        return TryLookUpImportedTemplate(name, out res, out var definedIn) ?
+            new CompiledTemplateInfo(res, definedIn, this) :
+            null;
     }
 
     // Templates found through the root lookup count as defined in this group.
@@ -133,16 +134,14 @@ internal partial class TemplateGroup : ITemplateGroup {
             return null;
         }
         foreach (var group in _imported) {
-            if (group._templates.TryGetValue(name, out var res)) {
+            // an imported group's own templates take precedence over its imports
+            var res = group._templates.GetValueOrDefault(name) ?? group.LookUpTemplate(name);
+            if (res != null) {
                 return (res, group);
             }
             var nested = group.LookUpTemplateSafe(name, excluded);
             if (nested != null) {
                 return nested;
-            }
-            res = group.LookUpTemplate(name);
-            if (res != null) {
-                return (res, group);
             }
         }
         return null;

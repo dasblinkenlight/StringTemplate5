@@ -310,7 +310,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Group files inside group dirs are not supported")]
+    [Fact]
     public void TestImportTemplateFromGroupFile() {
         // /x/subdir/a and /y/subdir.stg which has a and b
         const string a = "a() ::= << <subdir/b()> >>"; // get b imported from subdir.stg
