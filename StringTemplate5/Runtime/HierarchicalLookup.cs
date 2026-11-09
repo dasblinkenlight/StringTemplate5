@@ -35,7 +35,11 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private readonly Dictionary<string,CompiledTemplateInfo?> _cacheTemplate = new ();
 
-    private readonly Dictionary<string,TemplateGroup?> _cacheGroup = new ();
+    // Group files and folders are cached separately: reading a group file always yields a group,
+    // while a folder may yield none, which is cached as a negative result.
+    private readonly Dictionary<string,TemplateGroup> _cacheGroupFile = new ();
+
+    private readonly Dictionary<string,TemplateGroup?> _cacheFolder = new ();
 
     private readonly Dictionary<string,TemplateDictionary?> _cacheDict = new ();
 
@@ -86,19 +90,20 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             if (_cacheTemplate.TryGetValue(lookupKeyBase, out var cached)) {
                 return cached;
             }
-            group = lookupGroupKey != null ? _cacheGroup.GetValueOrDefault(lookupGroupKey) : null;
+            group = lookupGroupKey != null ? _cacheGroupFile.GetValueOrDefault(lookupGroupKey) : null;
         } finally {
             _cacheLock.ExitReadLock();
         }
         CompiledTemplateInfo? res = null;
-        var saveGroup = false;
+        // the group file read by this thread, to be cached
+        TemplateGroup? readGroup = null;
         // Group files are considered ahead of directories with template files
         if (groupTemplateName != null) {
             if (group == null && lookupGroupKey != null) {
                 using var groupStream = LookUpStream(lookupGroupKey);
                 if (groupStream != null) {
-                    group = ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey));
-                    saveGroup = true;
+                    readGroup = ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey));
+                    group = readGroup;
                 }
             }
             if (group != null) {
@@ -125,16 +130,10 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         // When another thread cached the same group file first, take the template from its instance,
         // so that every template of a group file is bound to the one cached group.
         // FindTemplateInfo may call back into this lookup, so it runs outside the lock.
-        if (saveGroup) {
-            TemplateGroup? cachedGroup;
-            _cacheLock.EnterWriteLock();
-            try {
-                cachedGroup = _cacheGroup.TryAdd(lookupGroupKey!, group) ? group : _cacheGroup[lookupGroupKey!];
-            } finally {
-                _cacheLock.ExitWriteLock();
-            }
-            if (!ReferenceEquals(cachedGroup, group)) {
-                res = cachedGroup?.FindTemplateInfo(groupTemplateName!);
+        if (readGroup != null) {
+            var cachedGroup = AddOrGetCached(_cacheGroupFile, lookupGroupKey!, readGroup);
+            if (!ReferenceEquals(cachedGroup, readGroup)) {
+                res = cachedGroup.FindTemplateInfo(groupTemplateName!);
             }
         }
         // When another thread cached the same template first, return the cached instance
@@ -205,35 +204,35 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         if (lookupGroupKey.Length == 0) {
             return null;
         }
-        // folder groups are cached under their own key, so FindTemplate never mistakes them for group files
-        var lookupFolderKey = $"{lookupGroupKey}/";
+        var lookupFolderKey = lookupGroupKey;
         if (!name.EndsWith($".{GroupExtension}")) {
             lookupGroupKey = $"{lookupGroupKey}.{GroupExtension}";
         }
-        TemplateGroup? res;
         _cacheLock.EnterReadLock();
         try {
-            if (_cacheGroup.TryGetValue(lookupGroupKey, out res) || _cacheGroup.TryGetValue(lookupFolderKey, out res)) {
-                return res;
+            if (_cacheGroupFile.TryGetValue(lookupGroupKey, out var cachedGroupFile)) {
+                return cachedGroupFile;
+            }
+            if (_cacheFolder.TryGetValue(lookupFolderKey, out var cachedFolder)) {
+                return cachedFolder;
             }
         } finally {
             _cacheLock.ExitReadLock();
         }
         using var groupStream = LookUpStream(lookupGroupKey);
-        res = groupStream != null ?
-            ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey)) :
-            ReadGroupFromLocation(name[_logicalName.Length..]);
+        return groupStream != null ?
+            AddOrGetCached(_cacheGroupFile, lookupGroupKey, ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey))) :
+            AddOrGetCached(_cacheFolder, lookupFolderKey, ReadGroupFromLocation(name[_logicalName.Length..]));
+    }
+
+    // Caches a value read by this thread; when another thread cached one first, returns that one instead
+    private T AddOrGetCached<T>(Dictionary<string,T> cache, string key, T value) {
         _cacheLock.EnterWriteLock();
         try {
-            // when another thread cached the same group first, return the cached instance
-            var cacheKey = groupStream != null ? lookupGroupKey : lookupFolderKey;
-            if (!_cacheGroup.TryAdd(cacheKey, res)) {
-                res = _cacheGroup[cacheKey];
-            }
+            return cache.TryAdd(key, value) ? value : cache[key];
         } finally {
             _cacheLock.ExitWriteLock();
         }
-        return res;
     }
 
     private void ResolveImports(TemplateGroup group, IEnumerable<string> importNames) {
