@@ -14,7 +14,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    public ITemplateLookup TemplateLookup { get; }
+    private readonly ITemplateLookup _contextLookup;
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"),
         TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup, [], null);
@@ -47,7 +47,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Controller = controller;
         ErrorListener = errorListener;
         _adaptorLookup = adaptorLookup ?? DefaultAdaptorLookup;
-        TemplateLookup = templateLookup ?? EmptyTemplateLookup;
+        _contextLookup = templateLookup ?? EmptyTemplateLookup;
         _rendererLookup = rendererLookup;
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
@@ -254,7 +254,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public CompiledTemplateInfo? GetTemplate(object? nameObj) {
         if (nameObj != null) {
             var name = ToString(nameObj)!;
-            var res = TemplateLookup.FindTemplate(name) as CompiledTemplateInfo ?? _topFrame.FindTemplate(name);
+            var res = _contextLookup.FindTemplate(name) as CompiledTemplateInfo ?? _topFrame.FindTemplate(name);
             if (res == null) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
             }
@@ -570,7 +570,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 if (scope.TryGetLocal(name, out value)) {
                     return true;
                 }
-                dictionary ??= scope._templateLookup.FindDictionary(name);
+                // dictionaries come from the group where the template is defined first,
+                // then from the resolve-from lookup
+                dictionary ??= scope._templateGroup.FindDictionary(name) ?? scope._templateLookup.FindDictionary(name);
                 scope = scope.Parent;
             } while (scope != null);
             if (skipDictionaries) {
