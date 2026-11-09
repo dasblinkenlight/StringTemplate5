@@ -152,7 +152,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Lookup of st files not supported")]
+    [Fact]
     public void TestImportTemplateFileSameDir() {
         /*
         dir
@@ -180,7 +180,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Lookup of st files not supported")]
+    [Fact]
     public void TestImportRelativeTemplateFile() {
         /*
         dir

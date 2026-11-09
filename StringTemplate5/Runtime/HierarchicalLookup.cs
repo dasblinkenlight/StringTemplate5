@@ -191,13 +191,31 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private void ResolveImports(TemplateGroup group, IEnumerable<string> importNames, ITemplateLookup rootLookup) {
         foreach (var importName in importNames) {
-            var import = rootLookup.FindGroup(importName);
+            var import = importName.EndsWith($".{TemplateExtension}") ?
+                ReadSingleTemplateGroup(importName, rootLookup) :
+                rootLookup.FindGroup(importName);
             if (import == null) {
                 _errorListener.CompileTimeError(TemplateErrorType.CantImport, _logicalName, null, null, importName);
                 continue;
             }
             group.ImportTemplatesInGroup((TemplateGroup)import);
         }
+    }
+
+    // Importing a single template file imports a group holding just that template.
+    // The group's location is the template's folder, so the template can call its siblings.
+    private static TemplateGroup? ReadSingleTemplateGroup(string importName, ITemplateLookup rootLookup) {
+        var templateName = importName[..^(TemplateExtension.Length + 1)];
+        if (rootLookup.FindTemplate(templateName) is not CompiledTemplateInfo templateInfo) {
+            return null;
+        }
+        var separatorIndex = templateName.LastIndexOf('/');
+        return new TemplateGroup(
+            new Dictionary<string,CompiledTemplate> { [templateInfo.Name] = templateInfo.Template },
+            new Dictionary<string,TemplateDictionary>()) {
+            RootLookup = rootLookup,
+            MyLocation = separatorIndex >= 0 ? templateName[..separatorIndex] : string.Empty
+        };
     }
 
     private TemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName, ITemplateLookup rootLookup) {
