@@ -251,4 +251,54 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Same(lookup.FindGroup("g"), templateInfo.NativeGroup);
     }
 
+    [Fact]
+    public void TestMemberLookupResolvesImportsThroughAggregate() {
+        // a member lookup reached directly resolves imports through its aggregate
+        WriteFile("filefromres.stg", "import \"rs/resfromfile.stg\"\nmain() ::= \"<supp()>\"\n");
+        var fileLookup = MakeFilesystemLookup("fs");
+        _ = new TemplateLookupAggregate(fileLookup, MakeResourceLookup("rs", "agg"));
+        var st = fileLookup.FindTemplate("fs/filefromres/main");
+        Assert.NotNull(st);
+        Assert.Equal("from-resource", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestMemberLookupDoesNotChangeAggregateResults() {
+        // reaching a member directly first does not change what the aggregate hands out later
+        WriteFile("filefromres.stg", "import \"rs/resfromfile.stg\"\nmain() ::= \"<supp()>\"\n");
+        var fileLookup = MakeFilesystemLookup("fs");
+        var lookup = new TemplateLookupAggregate(fileLookup, MakeResourceLookup("rs", "agg"));
+        var direct = fileLookup.FindTemplate("fs/filefromres/main");
+        var st = lookup.FindTemplate("fs/filefromres/main");
+        Assert.NotNull(st);
+        Assert.Same(direct, st);
+        Assert.Equal("from-resource", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestMemberLookupGroupFallsBackOnAggregateForDictionaries() {
+        // groups from a member lookup find fully qualified dictionaries of other members
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        var fileLookup = MakeFilesystemLookup("fs");
+        _ = new TemplateLookupAggregate(fileLookup, MakeResourceLookup("rs", "dict"));
+        var group = fileLookup.FindGroup("fs/d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetDictionary("rs/typeInit", out _));
+    }
+
+    [Fact]
+    public void TestLookupCannotJoinTwoAggregates() {
+        var fileLookup = MakeFilesystemLookup("fs");
+        _ = new TemplateLookupAggregate(fileLookup);
+        Assert.Throws<InvalidOperationException>(() => new TemplateLookupAggregate(fileLookup));
+    }
+
+    [Fact]
+    public void TestUsedLookupCannotJoinAggregate() {
+        // results handed out before joining would be bound to the lookup instead of the aggregate
+        var fileLookup = MakeFilesystemLookup("fs");
+        Assert.Null(fileLookup.FindTemplate("fs/missing"));
+        Assert.Throws<InvalidOperationException>(() => new TemplateLookupAggregate(fileLookup));
+    }
+
 }

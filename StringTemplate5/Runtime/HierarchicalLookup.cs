@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -15,7 +16,12 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private readonly ITemplateErrorListener _errorListener;
 
-    private TemplateGroup _rootGroup = TemplateGroup.InvariantGroup;
+    private Lazy<TemplateGroup> _rootGroup = new(TemplateGroup.InvariantGroup);
+
+    // set once templates or groups bound to the root have been handed out
+    private volatile bool _used;
+
+    internal override bool HasBeenUsed => _used;
 
     // logical name used by string templates referencing this root
     private readonly string _logicalName;
@@ -41,8 +47,9 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     protected void FinishInitialization() {
         // The root group lives at the root of the physical location, whatever the logical name;
-        // it may hold no templates or dictionaries, in which case we fall back on the invariant group
-        _rootGroup = ReadGroupFromLocation(string.Empty, this) ?? TemplateGroup.InvariantGroup;
+        // it may hold no templates or dictionaries, in which case we fall back on the invariant group.
+        // It is read on first use, once the lookup's root is final.
+        _rootGroup = new Lazy<TemplateGroup>(() => ReadGroupFromLocation(string.Empty) ?? TemplateGroup.InvariantGroup);
     }
 
     // FindTemplate follows the Template Method pattern by relying on
@@ -52,7 +59,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     // - caching of ITemplateGroup if applicable,
     // - parsing of the template group from Stream, if applicable
     // - parsing of the template from Stream, if applicable
-    internal override ITemplate? FindTemplate(string name, ITemplateLookup rootLookup) {
+    public override ITemplate? FindTemplate(string name) {
+        _used = true;
         if (!name.StartsWith(_logicalName)) {
             return null;
         }
@@ -89,7 +97,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             if (group == null && lookupGroupKey != null) {
                 using var groupStream = LookUpStream(lookupGroupKey);
                 if (groupStream != null) {
-                    group = ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey), rootLookup);
+                    group = ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey));
                     saveGroup = true;
                 }
             }
@@ -110,7 +118,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 }
                 // Standalone templates are defined in the group of their folder and resolve from the root lookup
                 res = template != null ?
-                    new CompiledTemplateInfo(template, FindFolderGroup(lookupKeyBase, lastSeparatorIndex, rootLookup), rootLookup) :
+                    new CompiledTemplateInfo(template, FindFolderGroup(lookupKeyBase, lastSeparatorIndex), Root) :
                     null;
             }
         }
@@ -143,12 +151,12 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     // The group of the folder holding a standalone template; templates directly
     // in the root folder, or in folders we cannot read as a group, use the root group
-    private TemplateGroup FindFolderGroup(string lookupKeyBase, int lastSeparatorIndex, ITemplateLookup rootLookup) {
+    private TemplateGroup FindFolderGroup(string lookupKeyBase, int lastSeparatorIndex) {
         if (lastSeparatorIndex <= 0) {
-            return _rootGroup;
+            return _rootGroup.Value;
         }
         var folderName = $"{_logicalName}{lookupKeyBase[1..lastSeparatorIndex]}";
-        return FindGroup(folderName, rootLookup) as TemplateGroup ?? _rootGroup;
+        return FindGroup(folderName) as TemplateGroup ?? _rootGroup.Value;
     }
 
     public override ITemplateDictionary? FindDictionary(string name) {
@@ -187,7 +195,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return res;
     }
 
-    internal override ITemplateGroup? FindGroup(string name, ITemplateLookup rootLookup) {
+    public override ITemplateGroup? FindGroup(string name) {
+        _used = true;
         if (!name.StartsWith(_logicalName)) {
             return null;
         }
@@ -212,8 +221,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         }
         using var groupStream = LookUpStream(lookupGroupKey);
         res = groupStream != null ?
-            ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey), rootLookup) :
-            ReadGroupFromLocation(name[_logicalName.Length..], rootLookup);
+            ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey)) :
+            ReadGroupFromLocation(name[_logicalName.Length..]);
         _cacheLock.EnterWriteLock();
         try {
             // when another thread cached the same group first, return the cached instance
@@ -227,11 +236,11 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return res;
     }
 
-    private void ResolveImports(TemplateGroup group, IEnumerable<string> importNames, ITemplateLookup rootLookup) {
+    private void ResolveImports(TemplateGroup group, IEnumerable<string> importNames) {
         foreach (var importName in importNames) {
             var import = importName.EndsWith($".{TemplateExtension}") ?
-                ReadSingleTemplateGroup(importName, rootLookup) :
-                rootLookup.FindGroup(importName);
+                ReadSingleTemplateGroup(importName) :
+                Root.FindGroup(importName);
             if (import == null) {
                 _errorListener.CompileTimeError(TemplateErrorType.CantImport, _logicalName, null, null, importName);
                 continue;
@@ -242,24 +251,24 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     // Importing a single template file imports a group holding just that template.
     // The group's location is the template's folder, so the template can call its siblings.
-    private static TemplateGroup? ReadSingleTemplateGroup(string importName, ITemplateLookup rootLookup) {
+    private TemplateGroup? ReadSingleTemplateGroup(string importName) {
         var templateName = importName[..^(TemplateExtension.Length + 1)];
-        if (rootLookup.FindTemplate(templateName) is not CompiledTemplateInfo templateInfo) {
+        if (Root.FindTemplate(templateName) is not CompiledTemplateInfo templateInfo) {
             return null;
         }
         var separatorIndex = templateName.LastIndexOf('/');
         return new TemplateGroup(
             new Dictionary<string,CompiledTemplate> { [templateInfo.Name] = templateInfo.Template },
             new Dictionary<string,TemplateDictionary>()) {
-            RootLookup = rootLookup,
+            RootLookup = Root,
             MyLocation = separatorIndex >= 0 ? templateName[..separatorIndex] : string.Empty
         };
     }
 
-    private TemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName, ITemplateLookup rootLookup) {
+    private TemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName) {
         using var reader = new StreamReader(groupStream);
         var (res, imports) = TemplateGroupReader.ReadGroup(reader, sourceName, _errorListener);
-        ResolveImports(res, imports, rootLookup);
+        ResolveImports(res, imports);
         return res;
     }
 
@@ -273,7 +282,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return TemplateGroupReader.ReadDictionary(reader, sourceName, _errorListener);
     }
 
-    private TemplateGroup? ReadGroupFromLocation(string location, ITemplateLookup rootLookup) {
+    private TemplateGroup? ReadGroupFromLocation(string location) {
         var templateList = GetItemsInGroup(location, TemplateExtension);
         var dictList = GetItemsInGroup(location, DictionaryExtension);
         if (templateList == null && dictList == null) {
@@ -320,7 +329,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             }
         }
         return new TemplateGroup(templates, dictionaries) {
-            RootLookup = rootLookup,
+            RootLookup = Root,
             // groups pass names built from their location to the root lookup, which expects logical names
             MyLocation = $"{_logicalName}{location}".TrimEnd('/')
         };
