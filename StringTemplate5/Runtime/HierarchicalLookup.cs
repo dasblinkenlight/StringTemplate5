@@ -256,7 +256,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 if (dict == null) {
                     continue;
                 }
-                var dictFullName = dictKey[location.Length..^(TemplateExtension.Length + 1)];
+                var dictFullName = dictKey[location.Length..^(DictionaryExtension.Length + 1)];
                 if (dictFullName.StartsWith('/')) {
                     dictFullName = dictFullName[1..];
                 }
