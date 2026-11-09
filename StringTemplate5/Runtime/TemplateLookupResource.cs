@@ -32,7 +32,9 @@ public class TemplateLookupResource : HierarchicalLookup {
     protected override string GetFullPath(string lookupKey) => Path.Combine(_root, lookupKey);
 
     protected override IEnumerable<string>? GetItemsInGroup(string groupName, string extension) {
-        var dirPrefix = groupName.Length != 0 ? $"{_root}{groupName}." : _root;
+        // resource names separate folders with dots, group names separate them with slashes
+        var dirPath = groupName.Replace('/', '.').Trim('.');
+        var dirPrefix = dirPath.Length != 0 ? $"{_root}{dirPath}." : _root;
         var matchingResources = _assembly
             .GetManifestResourceNames()
             .Where(a => a.StartsWith(dirPrefix)).ToList();

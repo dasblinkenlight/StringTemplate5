@@ -73,4 +73,23 @@ public class TestGroupFromResource : AbstractParserTester {
         Assert.Equal(["rs/ 0:-1: can't find template(s) in import \"does/not/exist\""], Errors);
     }
 
+    [Fact]
+    public void TestNestedResourceFolderAsGroup() {
+        // a resource folder two levels deep can be read as a group
+        var lookup = MakeResourceLookup("rs");
+        var group = lookup.FindGroup("rs/nested/sub");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("x", out var st));
+        Assert.Equal("[sub y]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestStandaloneTemplateInNestedResourceFolderCallsSibling() {
+        // a standalone template in a nested resource folder resolves calls from its own folder
+        var lookup = MakeResourceLookup("rs");
+        var st = lookup.FindTemplate("rs/nested/sub/x");
+        Assert.NotNull(st);
+        Assert.Equal("[sub y]", Render(st, MakeRuntimeContext()));
+    }
+
 }
