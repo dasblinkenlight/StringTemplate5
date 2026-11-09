@@ -159,4 +159,40 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Null(lookup.FindGroup("rs/doesNotExist"));
     }
 
+    [Fact]
+    public void TestGroupFindsSubfolderTemplateWithLogicalName() {
+        // a group from a named lookup finds templates in its subfolders by relative name
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "sub", "b.st"), "b() ::= \"sub b\"");
+        var lookup = MakeFilesystemLookup("fs");
+        var group = lookup.FindGroup("fs/d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("sub/b", out var st));
+        Assert.Equal("sub b", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestGroupFindsGroupFileTemplateWithLogicalName() {
+        // a group from a named lookup finds templates in group files inside its folder
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "g.stg"), "c() ::= \"group file c\"\n");
+        var lookup = MakeFilesystemLookup("fs");
+        var group = lookup.FindGroup("fs/d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("g/c", out var st));
+        Assert.Equal("group file c", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestStandaloneTemplateInSubfolderCallsSibling() {
+        // a standalone template resolves the names it calls from its own folder, not from the root
+        WriteFile("y.st", "y() ::= \"root y\"");
+        WriteFile(Path.Combine("sub", "x.st"), "x() ::= \"[<y()>]\"");
+        WriteFile(Path.Combine("sub", "y.st"), "y() ::= \"sub y\"");
+        var lookup = MakeFilesystemLookup();
+        var st = lookup.FindTemplate("sub/x");
+        Assert.NotNull(st);
+        Assert.Equal("[sub y]", Render(st, MakeRuntimeContext()));
+    }
+
 }

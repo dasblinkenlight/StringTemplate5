@@ -100,15 +100,17 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         if (group == null) {
             using var templateStream = LookUpStream(lookupKey);
             if (templateStream != null) {
-                // Standalone templates are defined in the root group and resolve from the root lookup
                 var template = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey));
-                res = template != null ? new CompiledTemplateInfo(template, _rootGroup, rootLookup) : null;
                 // The name inside the definition must match the file name
-                if (res != null && res.Name != lookupKeyBase[(lastSeparatorIndex+1)..]) {
+                if (template != null && template.Name != lookupKeyBase[(lastSeparatorIndex+1)..]) {
                     _errorListener.CompileTimeError(
-                        TemplateErrorType.MismatchedTemplateName, "", null, null, lookupKey, res.Name);
-                    res = null;
+                        TemplateErrorType.MismatchedTemplateName, "", null, null, lookupKey, template.Name);
+                    template = null;
                 }
+                // Standalone templates are defined in the group of their folder and resolve from the root lookup
+                res = template != null ?
+                    new CompiledTemplateInfo(template, FindFolderGroup(lookupKeyBase, lastSeparatorIndex, rootLookup), rootLookup) :
+                    null;
             }
         }
         _cacheLock.EnterWriteLock();
@@ -121,6 +123,16 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             _cacheLock.ExitWriteLock();
         }
         return res;
+    }
+
+    // The group of the folder holding a standalone template; templates directly
+    // in the root folder, or in folders we cannot read as a group, use the root group
+    private TemplateGroup FindFolderGroup(string lookupKeyBase, int lastSeparatorIndex, ITemplateLookup rootLookup) {
+        if (lastSeparatorIndex <= 0) {
+            return _rootGroup;
+        }
+        var folderName = $"{_logicalName}{lookupKeyBase[1..lastSeparatorIndex]}";
+        return FindGroup(folderName, rootLookup) as TemplateGroup ?? _rootGroup;
     }
 
     public override ITemplateDictionary? FindDictionary(string name) {
@@ -283,7 +295,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         }
         return new TemplateGroup(templates, dictionaries) {
             RootLookup = rootLookup,
-            MyLocation = location
+            // groups pass names built from their location to the root lookup, which expects logical names
+            MyLocation = $"{_logicalName}{location}".TrimEnd('/')
         };
     }
 
