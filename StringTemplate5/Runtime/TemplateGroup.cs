@@ -56,20 +56,16 @@ internal partial class TemplateGroup : ITemplateGroup {
         Dictionary<string,TemplateDictionary> dictionaries) {
         _dictionaries = dictionaries;
         _templates = templates;
-        foreach (var template in templates.Values) {
-            template.NativeGroup = this;
-            template.NativeLookup = this;
-        }
     }
 
     // Returns a template instance that resolves names from this group,
     // even when the template itself was defined in an imported group.
     public bool TryGetTemplate(string name, [MaybeNullWhen(returnValue: false)] out ITemplate template) {
-        if (FindTemplate(name) is not CompiledTemplate res) {
+        if (FindTemplateInfo(name) is not { } res) {
             template = null;
             return false;
         }
-        template = new CompiledTemplateInfo(res, res.NativeGroup ?? InvariantGroup, this);
+        template = res;
         return true;
     }
 
@@ -90,46 +86,63 @@ internal partial class TemplateGroup : ITemplateGroup {
     internal virtual void ImportTemplatesInGroup(TemplateGroup group) =>
         _imported.Add(group);
 
-    public ITemplate? FindTemplate(string name) {
-        var res = _templates.GetValueOrDefault(name);
-        if (res == null) {
-            TryLookUpImportedTemplate(name, out res);
+    public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
+
+    // Finds a template by name, binding it to the group where it is defined
+    // and to this group as the place where the names it calls are resolved.
+    internal CompiledTemplateInfo? FindTemplateInfo(string name) {
+        if (_templates.TryGetValue(name, out var res)) {
+            return new CompiledTemplateInfo(res, this, this);
         }
-        return res ?? LookUpTemplate(name);
+        if (TryLookUpImportedTemplate(name, out res, out var definedIn)) {
+            return new CompiledTemplateInfo(res, definedIn, this);
+        }
+        res = LookUpTemplate(name);
+        return res != null ? new CompiledTemplateInfo(res, this, this) : null;
     }
 
-    private ITemplate? LookUpTemplate(string name) {
-        var res = (CompiledTemplate?)RootLookup?.FindTemplate($"{MyLocation}/{name}");
-        if (res != null) {
-            res.NativeGroup = this;
-        }
-        return res;
-    }
+    // Templates found through the root lookup count as defined in this group.
+    private CompiledTemplate? LookUpTemplate(string name) =>
+        (RootLookup?.FindTemplate($"{MyLocation}/{name}") as CompiledTemplateInfo)?.Template;
 
     public ITemplateDictionary? FindDictionary(string name) =>
         _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindDictionary(name);
 
     public ITemplateGroup? FindGroup(string name) => RootLookup?.FindGroup(name);
 
-    public bool TryLookUpImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplate template) {
-        var res = LookUpTemplateSafe(name, []);
-        template = res;
-        return res != null;
+    internal bool TryLookUpImportedTemplate(
+        string name,
+        [MaybeNullWhen(returnValue: false)] out CompiledTemplate template,
+        [MaybeNullWhen(returnValue: false)] out TemplateGroup definedIn
+    ) {
+        if (LookUpTemplateSafe(name, []) is (var res, var group)) {
+            template = res;
+            definedIn = group;
+            return true;
+        }
+        template = null;
+        definedIn = null;
+        return false;
     }
 
-    private CompiledTemplate? LookUpTemplateSafe(string name, HashSet<TemplateGroup> excluded) {
+    private (CompiledTemplate Template, TemplateGroup DefinedIn)? LookUpTemplateSafe(
+        string name,
+        HashSet<TemplateGroup> excluded
+    ) {
         if (!excluded.Add(this)) {
             return null;
         }
         foreach (var group in _imported) {
-            var res = group._templates.GetValueOrDefault(name) ??
-                group.LookUpTemplateSafe(name, excluded);
-            if (res != null) {
-                return res;
+            if (group._templates.TryGetValue(name, out var res)) {
+                return (res, group);
             }
-            res = (CompiledTemplate?)group.LookUpTemplate(name);
+            var nested = group.LookUpTemplateSafe(name, excluded);
+            if (nested != null) {
+                return nested;
+            }
+            res = group.LookUpTemplate(name);
             if (res != null) {
-                return res;
+                return (res, group);
             }
         }
         return null;

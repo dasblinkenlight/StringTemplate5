@@ -78,9 +78,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         try {
             return Builtin.GetEnumeratorFromEnumerable(obj ?? options?[(int)RenderOption.Null]) switch {
                 null => 0,
+                // A bare template passed as a value has no group; it runs unbound, as before
                 CompiledTemplate template => ExecuteTemplate(template,
-                    template.NativeGroup ?? TemplateGroup.InvariantGroup,
-                    template.NativeLookup ?? ITemplateLookup.NullLookup,
+                    TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup,
                     writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0),
                 CompiledTemplateInfo templateInfo => ExecuteTemplate(templateInfo.Template,
                     templateInfo.NativeGroup, templateInfo.NativeLookup,
@@ -254,11 +254,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public CompiledTemplateInfo? GetTemplate(object? nameObj) {
         if (nameObj != null) {
             var name = ToString(nameObj)!;
-            var res = TemplateLookup.FindTemplate(name) switch {
-                CompiledTemplateInfo templateInfo => templateInfo,
-                CompiledTemplate template => CompiledTemplateInfo.FromNative(template),
-                _ => _topFrame.FindTemplate(name)
-            };
+            var res = TemplateLookup.FindTemplate(name) as CompiledTemplateInfo ?? _topFrame.FindTemplate(name);
             if (res == null) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
             }
@@ -281,9 +277,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     // Anonymous subtemplates inherit the defined-in group and resolve-from lookup of the enclosing frame.
     public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
         _topFrame.BindSubtemplate(subtemplate);
-
-    public string RunTopLevelTemplate(CompiledTemplate template) =>
-        RunTopLevelTemplate(CompiledTemplateInfo.FromNative(template));
 
     public string RunTopLevelTemplate(CompiledTemplateInfo templateInfo) => RunTemplate(
         templateInfo, TemplateArguments.Empty, preserveIndentation: true, allowMissingVars: true);
@@ -315,12 +308,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return writer.ToString();
     }
 
+    // Template defaults of parameters are compiled standalone and were never bound to a group;
+    // they keep running with the invariant group and the null lookup, as before.
     private string RunTopLevelTemplateWithTemporaryLocals(CompiledTemplate template, object?[] locals) {
         using var writer = new StringWriter();
         try {
             ExecuteTemplate(template,
-                template.NativeGroup ?? TemplateGroup.InvariantGroup,
-                template.NativeLookup ?? ITemplateLookup.NullLookup,
+                TemplateGroup.InvariantGroup,
+                ITemplateLookup.NullLookup,
                 writer, MakeNestedController(preserveIndentation: true), locals, iterationCount: 0);
         } catch (InvalidOperationException) {
             throw;
@@ -590,17 +585,24 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // falling back on the defined-in group. Lookups that are not groups (e.g. the root
         // lookup of standalone template files) keep resolving from the defined-in group.
         public CompiledTemplateInfo? FindTemplate(string name) {
-            var res = _templateLookup is TemplateGroup resolveFrom ?
-                resolveFrom.FindTemplate(name) ?? _templateGroup.FindTemplate(name) :
-                _templateGroup.FindTemplate(name);
-            return res is CompiledTemplate template ? Bind(template) : null;
+            if (_templateLookup is not TemplateGroup resolveFrom) {
+                return _templateGroup.FindTemplateInfo(name);
+            }
+            var res = resolveFrom.FindTemplateInfo(name);
+            if (res != null) {
+                return res;
+            }
+            // The callee keeps the caller's resolve-from group (polymorphic behavior).
+            res = _templateGroup.FindTemplateInfo(name);
+            return res != null ? res with { NativeLookup = resolveFrom } : null;
         }
 
         // super.x() is looked up among the imports of the defined-in group,
         // but keeps the resolve-from lookup of the caller.
         public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplateInfo template) {
-            if (_templateGroup.TryLookUpImportedTemplate(name, out var res)) {
-                template = Bind(res);
+            if (_templateGroup.TryLookUpImportedTemplate(name, out var res, out var definedIn)) {
+                template = new CompiledTemplateInfo(res, definedIn,
+                    _templateLookup is TemplateGroup resolveFrom ? resolveFrom : definedIn);
                 return true;
             }
             template = null;
@@ -609,12 +611,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
         public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
             new(subtemplate, _templateGroup, _templateLookup);
-
-        // The callee keeps the caller's resolve-from group (polymorphic behavior).
-        private CompiledTemplateInfo Bind(CompiledTemplate template) =>
-            _templateLookup is TemplateGroup resolveFrom ?
-                new CompiledTemplateInfo(template, template.NativeGroup ?? TemplateGroup.InvariantGroup, resolveFrom) :
-                CompiledTemplateInfo.FromNative(template);
 
         /** If an instance of x is enclosed in a y which is in a z, return
          *  a String of these instance names in order from topmost to lowest;

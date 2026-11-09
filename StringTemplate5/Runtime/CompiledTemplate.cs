@@ -25,26 +25,6 @@ internal class CompiledTemplate : ITemplate {
     private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
 
-    public TemplateGroup? NativeGroup {
-        get;
-        internal set {
-            field = value;
-            foreach (var template in _subTemplates) {
-                template.NativeGroup = field;
-            }
-        }
-    }
-
-    public ITemplateLookup? NativeLookup {
-        get;
-        internal set {
-            field = value;
-            foreach (var template in _subTemplates) {
-                template.NativeLookup = field;
-            }
-        }
-    }
-
     public bool TryGetFrameVariableIndex(string name, out int index) => _argLookup.TryGetValue(name, out index);
 
     public static CompiledTemplate MakeEmpty(string name) => new(name, string.Empty, [], EmptyImplementation);

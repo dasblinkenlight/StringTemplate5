@@ -93,10 +93,10 @@ public class AbstractParserTester : IDisposable {
             templateText,
             "<anonymous>",
             paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
-        if (_auxGroup != null) {
-            template.NativeGroup = _auxGroup;
-        }
-        return Render(template, context, expectErrors);
+        ITemplate toRender = _auxGroup != null ?
+            new CompiledTemplateInfo(template, _auxGroup, ITemplateLookup.NullLookup) :
+            template;
+        return Render(toRender, context, expectErrors);
     }
 
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
@@ -106,7 +106,8 @@ public class AbstractParserTester : IDisposable {
         } else {
             var compiledTemplate = template as CompiledTemplate;
             Assert.NotNull(compiledTemplate);
-            res = context.RunTopLevelTemplate(compiledTemplate);
+            res = context.RunTopLevelTemplate(
+                new CompiledTemplateInfo(compiledTemplate, TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup));
         }
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);

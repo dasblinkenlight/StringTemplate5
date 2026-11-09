@@ -16,11 +16,4 @@ internal record CompiledTemplateInfo(
     public string Description => Template.Description;
 
     public IReadOnlyList<IFormalParameter> Parameters => Template.Parameters;
-
-    // Transitional: binds a template to the group and lookup stored on it.
-    // Goes away together with CompiledTemplate.NativeGroup / NativeLookup.
-    public static CompiledTemplateInfo FromNative(CompiledTemplate template) => new(
-        template,
-        template.NativeGroup ?? TemplateGroup.InvariantGroup,
-        template.NativeLookup ?? ITemplateLookup.NullLookup);
 }

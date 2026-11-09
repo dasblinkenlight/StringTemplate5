@@ -27,7 +27,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private readonly ReaderWriterLockSlim _cacheLock = new(LockRecursionPolicy.NoRecursion);
 
-    private readonly Dictionary<string,CompiledTemplate?> _cacheTemplate = new ();
+    private readonly Dictionary<string,CompiledTemplateInfo?> _cacheTemplate = new ();
 
     private readonly Dictionary<string,TemplateGroup?> _cacheGroup = new ();
 
@@ -79,7 +79,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         } finally {
             _cacheLock.ExitReadLock();
         }
-        CompiledTemplate? res = null;
+        CompiledTemplateInfo? res = null;
         var saveGroup = false;
         // Group files are considered ahead of directories with template files
         if (groupTemplateName != null) {
@@ -91,14 +91,16 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 }
             }
             if (group != null) {
-                res = (CompiledTemplate?)group.FindTemplate(groupTemplateName);
+                res = group.FindTemplateInfo(groupTemplateName);
             }
         }
         // If we didn't find a group file, look for an individual template
         if (group == null) {
             using var templateStream = LookUpStream(lookupKey);
             if (templateStream != null) {
-                res = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey), rootLookup);
+                // Standalone templates are defined in the root group and resolve from the root lookup
+                var template = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey));
+                res = template != null ? new CompiledTemplateInfo(template, _rootGroup, rootLookup) : null;
                 // The name inside the definition must match the file name
                 if (res != null && res.Name != lookupKeyBase[(lastSeparatorIndex+1)..]) {
                     _errorListener.CompileTimeError(
@@ -203,15 +205,9 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return res;
     }
 
-    private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName, ITemplateLookup rootLookup) {
+    private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName) {
         using var reader = new StreamReader(templateStream);
-        var res = TemplateGroupReader.ReadTemplate(reader, sourceName, _errorListener);
-        if (res == null) {
-            return null;
-        }
-        res.NativeLookup = rootLookup;
-        res.NativeGroup = _rootGroup;
-        return res;
+        return TemplateGroupReader.ReadTemplate(reader, sourceName, _errorListener);
     }
 
     private TemplateDictionary? ReadDictionaryFromStream(Stream dictStream, string sourceName) {
@@ -232,7 +228,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 if (templateStream == null) {
                     continue;
                 }
-                var template = ReadTemplateFromStream(templateStream, GetFullPath(templateKey), rootLookup);
+                var template = ReadTemplateFromStream(templateStream, GetFullPath(templateKey));
                 if (template == null) {
                     continue;
                 }
