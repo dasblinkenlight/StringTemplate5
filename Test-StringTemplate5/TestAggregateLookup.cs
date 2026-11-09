@@ -301,4 +301,16 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Throws<InvalidOperationException>(() => new TemplateLookupAggregate(fileLookup));
     }
 
+    [Fact]
+    public async Task TestConcurrentFirstFindDictionaryReturnsCachedInstance() {
+        WriteFile("d.std", "d ::= [\"k\":\"v\"]");
+        using var barrier = new Barrier(2);
+        var lookup = new BarrierLookup(Root.FullName, "d.std", barrier);
+        var results = await Task.WhenAll(
+            Task.Run(() => lookup.FindDictionary("d")),
+            Task.Run(() => lookup.FindDictionary("d")));
+        Assert.NotNull(results[0]);
+        Assert.Same(results[0], results[1]);
+    }
+
 }

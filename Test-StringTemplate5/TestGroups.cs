@@ -872,4 +872,20 @@ public class TestGroups : AbstractParserTester {
         Assert.Equal(errorCount, Errors.Count);
     }
 
+    [Fact]
+    public void TestGroupDirectorySkipsBrokenFiles() {
+        // files in a group folder that do not parse are reported and skipped; the rest of the group loads
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b( ::= \"b\"");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\" \"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.NotEmpty(Errors);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("a", Render(st, MakeRuntimeContext(), expectErrors: true));
+        Assert.False(group.TryGetTemplate("b", out _));
+        Assert.False(group.TryGetDictionary("d", out _));
+    }
+
 }

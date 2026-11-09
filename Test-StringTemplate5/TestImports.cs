@@ -574,4 +574,13 @@ public class TestImports : AbstractParserTester {
         Assert.Null(b);
     }
 
+    [Fact]
+    public void TestImportMissingTemplateFile() {
+        WriteFile("g.stg", "import \"missing.st\"\na() ::= \"a\"\n");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("g");
+        Assert.NotNull(group);
+        Assert.Equal([" 0:-1: can't find template(s) in import \"missing.st\""], Errors);
+    }
+
 }
