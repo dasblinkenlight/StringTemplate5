@@ -391,6 +391,40 @@ public class TestImports : AbstractParserTester {
     }
 
     [Fact]
+    public void TestPolymorphicSuperThreeLevels() {
+        /*
+        d0          imports d2
+            b.st
+        d2          imports d1
+            a.st    calls super.a()
+        d1
+            a.st    calls b()
+            b.st
+        */
+        WriteFile(Path.Combine("d0", "b.st"), "b() ::= <<d0 b>>");
+        WriteFile(Path.Combine("d2", "a.st"), "a() ::= <<[<super.a()>]>>");
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= <<(d1 a <b()>)>>");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= <<d1 b>>");
+        var lookup = MakeFilesystemLookup();
+        var group0 = lookup.FindGroup("d0");
+        Assert.NotNull(group0);
+        var group1 = lookup.FindGroup("d1");
+        Assert.NotNull(group1);
+        var group2 = lookup.FindGroup("d2");
+        Assert.NotNull(group2);
+        group0.ImportTemplates(group2);
+        group2.ImportTemplates(group1);
+        var ctx = MakeRuntimeContext();
+        // non-polymorphic: d2.a calls super into d1.a, which calls d1.b
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("[(d1 a d1 b)]", Render(st, ctx));
+        // polymorphic: super.a() is looked up in d2's imports (not d0's, which would
+        // find d2.a again and recurse), while b() still resolves from d0
+        Assert.True(group0.TryGetTemplate("a", out st));
+        Assert.Equal("[(d1 a d0 b)]", Render(st, ctx));
+    }
+
+    [Fact]
     public void TestUnloadImportedTemplate() {
         const string a1 = "a() ::= <<dir1 a>>";
         const string b = "b() ::= <<dir1 b>>";
