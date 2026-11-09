@@ -93,22 +93,20 @@ public class AbstractParserTester : IDisposable {
             templateText,
             "<anonymous>",
             paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
-        ITemplate toRender = _auxGroup != null ?
-            new CompiledTemplateInfo(template, _auxGroup, ITemplateLookup.NullLookup) :
-            template;
-        return Render(toRender, context, expectErrors);
+        var templateInfo = new CompiledTemplateInfo(
+            template, _auxGroup ?? TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup);
+        return Render(templateInfo, context, expectErrors);
     }
 
+    // Standalone compiled templates are not bound to any group
+    internal string Render(CompiledTemplate template, TemplateRuntimeContext context, bool expectErrors = false) =>
+        Render(new CompiledTemplateInfo(template, TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup),
+            context, expectErrors);
+
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
-        string res;
-        if (template is CompiledTemplateInfo templateInfo) {
-            res = context.RunTopLevelTemplate(templateInfo);
-        } else {
-            var compiledTemplate = template as CompiledTemplate;
-            Assert.NotNull(compiledTemplate);
-            res = context.RunTopLevelTemplate(
-                new CompiledTemplateInfo(compiledTemplate, TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup));
-        }
+        var templateInfo = template as CompiledTemplateInfo;
+        Assert.NotNull(templateInfo);
+        var res = context.RunTopLevelTemplate(templateInfo);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

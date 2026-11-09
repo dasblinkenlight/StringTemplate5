@@ -8,7 +8,7 @@ namespace StringTemplate5.Runtime;
 // Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
-internal class CompiledTemplate : ITemplate {
+internal class CompiledTemplate {
 
     public const string AnonymousSubtemplatePrefix = "_sub";
     private static readonly CompiledTemplateDelegate EmptyImplementation = (_, _, _) => 0;
