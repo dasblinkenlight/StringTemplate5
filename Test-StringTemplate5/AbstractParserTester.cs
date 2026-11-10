@@ -15,7 +15,7 @@ public class AbstractParserTester : IDisposable {
 
     private DirectoryInfo? _root;
 
-    private DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
+    protected DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
 
     private TemplateGroup? _auxGroup;
 
@@ -93,16 +93,20 @@ public class AbstractParserTester : IDisposable {
             templateText,
             "<anonymous>",
             paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
-        if (_auxGroup != null) {
-            template.NativeGroup = _auxGroup;
-        }
-        return Render(template, context, expectErrors);
+        var templateInfo = new CompiledTemplateInfo(
+            template, _auxGroup ?? TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup);
+        return Render(templateInfo, context, expectErrors);
     }
 
+    // Standalone compiled templates are not bound to any group
+    internal string Render(CompiledTemplate template, TemplateRuntimeContext context, bool expectErrors = false) =>
+        Render(new CompiledTemplateInfo(template, TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup),
+            context, expectErrors);
+
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
-        var compiledTemplate = template as CompiledTemplate;
-        Assert.NotNull(compiledTemplate);
-        var res = context.RunTopLevelTemplate(compiledTemplate);
+        var templateInfo = template as CompiledTemplateInfo;
+        Assert.NotNull(templateInfo);
+        var res = context.RunTopLevelTemplate(templateInfo);
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

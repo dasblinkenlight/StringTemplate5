@@ -60,6 +60,31 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     [Fact]
+    public void TestRootTemplateCallsSiblingWithLogicalName() {
+        // templates in the root folder of a named lookup belong to its root group,
+        // so they can call each other by their short names
+        WriteFile("a.st", "a() ::= \"[<b()>]\"");
+        WriteFile("b.st", "b() ::= \"root b\"");
+        var lookup = MakeFilesystemLookup("fs");
+        var st = lookup.FindTemplate("fs/a");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext();
+        Assert.Equal("[root b]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestRootTemplateSeesRootDictionaryWithLogicalName() {
+        // dictionaries in the root folder of a named lookup belong to its root group
+        WriteFile("a.st", "a() ::= \"[<d.k>]\"");
+        WriteFile("d.std", "d ::= [\"k\":\"root value\"]");
+        var lookup = MakeFilesystemLookup("fs");
+        var st = lookup.FindTemplate("fs/a");
+        Assert.NotNull(st);
+        var ctx = MakeRuntimeContext();
+        Assert.Equal("[root value]", Render(st, ctx));
+    }
+
+    [Fact]
     public void TestFileLookupRootDoesNotExist() {
         Assert.Throws<ArgumentException>(() => MakeFilesystemLookup("fs", "doesNotExist"));
     }
@@ -91,6 +116,201 @@ public class TestAggregateLookup : AbstractParserTester {
     public void TestResourceLookupEmptyGroupName() {
         var lookup = MakeResourceLookup("rs");
         Assert.Null(lookup.FindGroup("rs/"));
+    }
+
+    [Fact]
+    public void TestDictionaryInGroupDirectory() {
+        // dictionaries in a group folder are stored under their short names
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<d.k>]\"");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\":\"group value\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetDictionary("d", out _));
+        Assert.True(group.TryGetTemplate("a", out var st));
+        var ctx = MakeRuntimeContext();
+        Assert.Equal("[group value]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestDictionaryLookupIsCached() {
+        WriteFile("d.std", "d ::= [\"k\":\"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var first = lookup.FindDictionary("d");
+        Assert.NotNull(first);
+        Assert.Same(first, lookup.FindDictionary("d"));
+    }
+
+    [Fact]
+    public void TestGroupDictionaryFallsBackOnRootLookup() {
+        // a group asked for a dictionary it does not hold falls back on the lookup it came from
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile("d.std", "d ::= [\"k\":\"root value\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetDictionary("d", out var dict));
+        Assert.Equal("root value", dict.GetValueOrDefault("k", "k"));
+    }
+
+    [Fact]
+    public void TestResourceLookupGroupDirectoryDoesNotExist() {
+        var lookup = MakeResourceLookup("rs");
+        Assert.Null(lookup.FindGroup("rs/doesNotExist"));
+    }
+
+    [Fact]
+    public void TestGroupFindsSubfolderTemplateWithLogicalName() {
+        // a group from a named lookup finds templates in its subfolders by relative name
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "sub", "b.st"), "b() ::= \"sub b\"");
+        var lookup = MakeFilesystemLookup("fs");
+        var group = lookup.FindGroup("fs/d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("sub/b", out var st));
+        Assert.Equal("sub b", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestGroupFindsGroupFileTemplateWithLogicalName() {
+        // a group from a named lookup finds templates in group files inside its folder
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "g.stg"), "c() ::= \"group file c\"\n");
+        var lookup = MakeFilesystemLookup("fs");
+        var group = lookup.FindGroup("fs/d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("g/c", out var st));
+        Assert.Equal("group file c", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestStandaloneTemplateInSubfolderCallsSibling() {
+        // a standalone template resolves the names it calls from its own folder, not from the root
+        WriteFile("y.st", "y() ::= \"root y\"");
+        WriteFile(Path.Combine("sub", "x.st"), "x() ::= \"[<y()>]\"");
+        WriteFile(Path.Combine("sub", "y.st"), "y() ::= \"sub y\"");
+        var lookup = MakeFilesystemLookup();
+        var st = lookup.FindTemplate("sub/x");
+        Assert.NotNull(st);
+        Assert.Equal("[sub y]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestGroupFileSharedBetweenFindGroupAndFindTemplate() {
+        // a group file is loaded once, whether it is reached as a group or through a template name,
+        // so templates imported into the group are visible to templates found by their full names
+        WriteFile("g.stg", "a() ::= \"[<b()>]\"\n");
+        WriteFile(Path.Combine("other", "b.st"), "b() ::= \"other b\"");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("g");
+        Assert.NotNull(group);
+        var other = lookup.FindGroup("other");
+        Assert.NotNull(other);
+        group.ImportTemplates(other);
+        var st = lookup.FindTemplate("g/a");
+        Assert.NotNull(st);
+        Assert.Equal("[other b]", Render(st, MakeRuntimeContext()));
+    }
+
+    // Holds each thread at a barrier when it opens the given item, so that every thread
+    // misses the cache before any of them writes to it
+    private sealed class BarrierLookup(string root, string itemKey, Barrier barrier)
+        : TemplateLookupFilesystem(root, new BufferedErrorListener(), "") {
+        protected override Stream? LookUpStream(string templateName) {
+            if (templateName == itemKey) {
+                barrier.SignalAndWait(TimeSpan.FromSeconds(10));
+            }
+            return base.LookUpStream(templateName);
+        }
+    }
+
+    [Fact]
+    public async Task TestConcurrentFirstFindGroupReturnsCachedInstance() {
+        WriteFile("g.stg", "a() ::= \"a\"\n");
+        using var barrier = new Barrier(2);
+        var lookup = new BarrierLookup(Root.FullName, "g.stg", barrier);
+        var results = await Task.WhenAll(
+            Task.Run(() => lookup.FindGroup("g")),
+            Task.Run(() => lookup.FindGroup("g")));
+        Assert.NotNull(results[0]);
+        Assert.Same(results[0], results[1]);
+    }
+
+    [Fact]
+    public async Task TestConcurrentFirstFindTemplateReturnsCachedInstance() {
+        WriteFile("g.stg", "a() ::= \"a\"\n");
+        using var barrier = new Barrier(2);
+        var lookup = new BarrierLookup(Root.FullName, "g.stg", barrier);
+        var results = await Task.WhenAll(
+            Task.Run(() => lookup.FindTemplate("g/a")),
+            Task.Run(() => lookup.FindTemplate("g/a")));
+        Assert.NotNull(results[0]);
+        Assert.Same(results[0], results[1]);
+        // the template is bound to the one cached instance of its group file
+        var templateInfo = Assert.IsType<CompiledTemplateInfo>(results[0]);
+        Assert.Same(lookup.FindGroup("g"), templateInfo.NativeGroup);
+    }
+
+    [Fact]
+    public void TestMemberLookupResolvesImportsThroughAggregate() {
+        // a member lookup reached directly resolves imports through its aggregate
+        WriteFile("filefromres.stg", "import \"rs/resfromfile.stg\"\nmain() ::= \"<supp()>\"\n");
+        var fileLookup = MakeFilesystemLookup("fs");
+        _ = new TemplateLookupAggregate(fileLookup, MakeResourceLookup("rs", "agg"));
+        var st = fileLookup.FindTemplate("fs/filefromres/main");
+        Assert.NotNull(st);
+        Assert.Equal("from-resource", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestMemberLookupDoesNotChangeAggregateResults() {
+        // reaching a member directly first does not change what the aggregate hands out later
+        WriteFile("filefromres.stg", "import \"rs/resfromfile.stg\"\nmain() ::= \"<supp()>\"\n");
+        var fileLookup = MakeFilesystemLookup("fs");
+        var lookup = new TemplateLookupAggregate(fileLookup, MakeResourceLookup("rs", "agg"));
+        var direct = fileLookup.FindTemplate("fs/filefromres/main");
+        var st = lookup.FindTemplate("fs/filefromres/main");
+        Assert.NotNull(st);
+        Assert.Same(direct, st);
+        Assert.Equal("from-resource", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestMemberLookupGroupFallsBackOnAggregateForDictionaries() {
+        // groups from a member lookup find fully qualified dictionaries of other members
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        var fileLookup = MakeFilesystemLookup("fs");
+        _ = new TemplateLookupAggregate(fileLookup, MakeResourceLookup("rs", "dict"));
+        var group = fileLookup.FindGroup("fs/d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetDictionary("rs/typeInit", out _));
+    }
+
+    [Fact]
+    public void TestLookupCannotJoinTwoAggregates() {
+        var fileLookup = MakeFilesystemLookup("fs");
+        _ = new TemplateLookupAggregate(fileLookup);
+        Assert.Throws<InvalidOperationException>(() => new TemplateLookupAggregate(fileLookup));
+    }
+
+    [Fact]
+    public void TestUsedLookupCannotJoinAggregate() {
+        // results handed out before joining would be bound to the lookup instead of the aggregate
+        var fileLookup = MakeFilesystemLookup("fs");
+        Assert.Null(fileLookup.FindTemplate("fs/missing"));
+        Assert.Throws<InvalidOperationException>(() => new TemplateLookupAggregate(fileLookup));
+    }
+
+    [Fact]
+    public async Task TestConcurrentFirstFindDictionaryReturnsCachedInstance() {
+        WriteFile("d.std", "d ::= [\"k\":\"v\"]");
+        using var barrier = new Barrier(2);
+        var lookup = new BarrierLookup(Root.FullName, "d.std", barrier);
+        var results = await Task.WhenAll(
+            Task.Run(() => lookup.FindDictionary("d")),
+            Task.Run(() => lookup.FindDictionary("d")));
+        Assert.NotNull(results[0]);
+        Assert.Same(results[0], results[1]);
     }
 
 }

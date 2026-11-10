@@ -1,3 +1,5 @@
+using StringTemplate5.Runtime;
+
 namespace Test_StringTemplate5;
 
 public class TestGroups : AbstractParserTester {
@@ -198,7 +200,8 @@ public class TestGroups : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         var b = lookup.FindTemplate("group/b");
         Assert.NotNull(b);
-        const string expected = "/group.stg 2:0: redefinition of template b";
+        // the source is the group file's full path, whether it is reached as a group or through a template name
+        var expected = $"{Path.Combine(Root.FullName, "group.stg")} 2:0: redefinition of template b";
         Assert.Equal([expected], Errors);
         var ctx = MakeRuntimeContext();
         // we keep the first non-duplicated instance
@@ -827,10 +830,62 @@ public class TestGroups : AbstractParserTester {
 
     [Fact]
     public void TestEmptyGroup() {
-        var st = CompileTemplate("<x>", "t", "x");
-        Assert.NotNull(st);
-        Assert.Null(st.NativeGroup.FindGroup("not-there"));
-        Assert.Null(st.NativeGroup.FindDictionary("not-there"));
+        Assert.Null(TemplateGroup.InvariantGroup.FindGroup("not-there"));
+        Assert.Null(TemplateGroup.InvariantGroup.FindDictionary("not-there"));
+    }
+
+    [Fact]
+    public void TestTryGetTemplateMissing() {
+        var group = ParseGroup("a() ::= \"foo\"\n");
+        Assert.False(group.TryGetTemplate("missing", out var st));
+        Assert.Null(st);
+    }
+
+    [Fact]
+    public void TestTemplateFromGroupExposesNameDescriptionAndParameters() {
+        var group = ParseGroup("a(x,y) ::= \"foo\"\n");
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("a", st.Name);
+        Assert.Equal("foo", st.Description);
+        Assert.Equal(["x", "y"], st.Parameters.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void TestTryGetDictionary() {
+        var group = ParseGroup("a() ::= \"foo\"\nd ::= [\"k\":\"v\"]\n");
+        Assert.True(group.TryGetDictionary("d", out var dict));
+        Assert.Equal("v", dict.GetValueOrDefault("k", "k"));
+        Assert.False(group.TryGetDictionary("missing", out var none));
+        Assert.Null(none);
+    }
+
+    [Fact]
+    public void TestStandaloneTemplateWithSyntaxError() {
+        // a template file that does not parse is not found, its errors are reported once,
+        // and the failure is cached so the file is not parsed and reported again
+        WriteFile("x.st", "x( ::= \"x\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.Null(lookup.FindTemplate("x"));
+        Assert.NotEmpty(Errors);
+        var errorCount = Errors.Count;
+        Assert.Null(lookup.FindTemplate("x"));
+        Assert.Equal(errorCount, Errors.Count);
+    }
+
+    [Fact]
+    public void TestGroupDirectorySkipsBrokenFiles() {
+        // files in a group folder that do not parse are reported and skipped; the rest of the group loads
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b( ::= \"b\"");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\" \"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.NotEmpty(Errors);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("a", Render(st, MakeRuntimeContext(), expectErrors: true));
+        Assert.False(group.TryGetTemplate("b", out _));
+        Assert.False(group.TryGetDictionary("d", out _));
     }
 
 }

@@ -152,7 +152,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Lookup of st files not supported")]
+    [Fact]
     public void TestImportTemplateFileSameDir() {
         /*
         dir
@@ -180,7 +180,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Lookup of st files not supported")]
+    [Fact]
     public void TestImportRelativeTemplateFile() {
         /*
         dir
@@ -310,7 +310,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Group files inside group dirs are not supported")]
+    [Fact]
     public void TestImportTemplateFromGroupFile() {
         // /x/subdir/a and /y/subdir.stg which has a and b
         const string a = "a() ::= << <subdir/b()> >>"; // get b imported from subdir.stg
@@ -334,7 +334,7 @@ public class TestImports : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
-    [Fact(Skip = "Polymorphic lookup is not supported")]
+    [Fact]
     public void TestPolymorphicTemplateReference() {
         /*
         d1
@@ -388,6 +388,80 @@ public class TestImports : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestPolymorphicSuperThreeLevels() {
+        /*
+        d0          imports d2
+            b.st
+        d2          imports d1
+            a.st    calls super.a()
+        d1
+            a.st    calls b()
+            b.st
+        */
+        WriteFile(Path.Combine("d0", "b.st"), "b() ::= <<d0 b>>");
+        WriteFile(Path.Combine("d2", "a.st"), "a() ::= <<[<super.a()>]>>");
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= <<(d1 a <b()>)>>");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= <<d1 b>>");
+        var lookup = MakeFilesystemLookup();
+        var group0 = lookup.FindGroup("d0");
+        Assert.NotNull(group0);
+        var group1 = lookup.FindGroup("d1");
+        Assert.NotNull(group1);
+        var group2 = lookup.FindGroup("d2");
+        Assert.NotNull(group2);
+        group0.ImportTemplates(group2);
+        group2.ImportTemplates(group1);
+        var ctx = MakeRuntimeContext();
+        // non-polymorphic: d2.a calls super into d1.a, which calls d1.b
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("[(d1 a d1 b)]", Render(st, ctx));
+        // polymorphic: super.a() is looked up in d2's imports (not d0's, which would
+        // find d2.a again and recurse), while b() still resolves from d0
+        Assert.True(group0.TryGetTemplate("a", out st));
+        Assert.Equal("[(d1 a d0 b)]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestPolymorphicReferenceFromSubtemplate() {
+        // the anonymous subtemplate inherits the resolve-from group of its enclosing template
+        var group2 = ParseGroup("a() ::= \"<names:{n | <b(n)>}>\"\nb(n) ::= \"[g2 <n>]\"\n");
+        var group1 = ParseGroup("b(n) ::= \"[g1 <n>]\"\n");
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", new[] { "x", "y" })));
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("[g2 x][g2 y]", Render(st, ctx));
+        Assert.True(group1.TryGetTemplate("a", out st));
+        Assert.Equal("[g1 x][g1 y]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestPolymorphicReferenceFromMap() {
+        // templates applied with ':' are resolved from the resolve-from group as well
+        var group2 = ParseGroup("a() ::= \"<names:b()>\"\nb(n) ::= \"[g2 <n>]\"\n");
+        var group1 = ParseGroup("b(n) ::= \"[g1 <n>]\"\n");
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("names", new[] { "x", "y" })));
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("[g2 x][g2 y]", Render(st, ctx));
+        Assert.True(group1.TryGetTemplate("a", out st));
+        Assert.Equal("[g1 x][g1 y]", Render(st, ctx));
+    }
+
+    [Fact]
+    public void TestImportedTemplateSeesItsOwnDictionary() {
+        // a template keeps access to dictionaries of the group where it is defined,
+        // even when it is rendered through an importing group
+        var group2 = ParseGroup("a() ::= \"<d.k>\"\nd ::= [\"k\":\"g2 value\"]\n");
+        var group1 = ParseGroup("c() ::= \"c\"\n");
+        group1.ImportTemplates(group2);
+        var ctx = MakeRuntimeContext();
+        Assert.True(group2.TryGetTemplate("a", out var st));
+        Assert.Equal("g2 value", Render(st, ctx));
+        Assert.True(group1.TryGetTemplate("a", out st));
+        Assert.Equal("g2 value", Render(st, ctx));
     }
 
     [Fact]
@@ -498,6 +572,15 @@ public class TestImports : AbstractParserTester {
         Assert.True(group.TryGetTemplate("a", out _));
         var b = group.FindTemplate("b");
         Assert.Null(b);
+    }
+
+    [Fact]
+    public void TestImportMissingTemplateFile() {
+        WriteFile("g.stg", "import \"missing.st\"\na() ::= \"a\"\n");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("g");
+        Assert.NotNull(group);
+        Assert.Equal([" 0:-1: can't find template(s) in import \"missing.st\""], Errors);
     }
 
 }

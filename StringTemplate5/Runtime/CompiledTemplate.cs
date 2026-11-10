@@ -8,7 +8,7 @@ namespace StringTemplate5.Runtime;
 // Runtime context, iteration number -> number of chars written
 using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
 
-internal class CompiledTemplate : ITemplate {
+internal class CompiledTemplate {
 
     public const string AnonymousSubtemplatePrefix = "_sub";
     private static readonly CompiledTemplateDelegate EmptyImplementation = (_, _, _) => 0;
@@ -24,28 +24,6 @@ internal class CompiledTemplate : ITemplate {
     private readonly SortedList<string,int> _argLookup;
     private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
     private readonly CompiledTemplateDelegate _impl;
-    private TemplateGroup _group = TemplateGroup.InvariantGroup;
-    private ITemplateLookup _nativeLookup = ITemplateLookup.NullLookup;
-
-    public TemplateGroup NativeGroup {
-        get => _group;
-        internal set {
-            _group = value;
-            foreach (var template in _subTemplates) {
-                template.NativeGroup = _group;
-            }
-        }
-    }
-
-    public ITemplateLookup NativeLookup {
-        get => _nativeLookup;
-        internal set {
-            _nativeLookup = value;
-            foreach (var template in _subTemplates) {
-                template.NativeLookup = _nativeLookup;
-            }
-        }
-    }
 
     public bool TryGetFrameVariableIndex(string name, out int index) => _argLookup.TryGetValue(name, out index);
 

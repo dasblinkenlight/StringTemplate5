@@ -245,9 +245,7 @@ public class TestTemplateGroups : AbstractParserTester {
             """;
         var group = ParseGroup(templates);
         Assert.Throws<InvalidOperationException>(() => TemplateGroup.InvariantGroup.ImportTemplatesInGroup(group));
-        var st = CompileTemplate("<x>", "a", "x");
-        Assert.NotNull(st);
-        Assert.Throws<InvalidOperationException>(() => st.NativeGroup.ImportTemplates(group));
+        Assert.Throws<InvalidOperationException>(() => TemplateGroup.InvariantGroup.ImportTemplates(group));
     }
 
 }
