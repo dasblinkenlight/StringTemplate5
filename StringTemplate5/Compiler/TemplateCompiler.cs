@@ -80,7 +80,7 @@ internal class TemplateCompiler {
             fullText.RemoveUnnecessarySlashes(),
             parametersInOrder,
             impl,
-            visitor._subTemplates);
+            visitor._subTemplates.Where(t => TemplateGroup.IsRegionName(t.Name)));
     }
 
     private TemplateCompiler(string templateName, ITemplateErrorListener errorListener, FormalParameter[]? parameters) {

@@ -78,13 +78,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         try {
             return Builtin.GetEnumeratorFromEnumerable(obj ?? options?[(int)RenderOption.Null]) switch {
                 null => 0,
-                // A bare template passed as a value has no group; it runs unbound, as before
-                CompiledTemplate template => ExecuteTemplate(template,
-                    TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup,
-                    writer, controller, BuildFrameForTemplate(template, TemplateArguments.Empty), 0),
-                CompiledTemplateInfo templateInfo => ExecuteTemplate(templateInfo.Template,
-                    templateInfo.NativeGroup, templateInfo.NativeLookup,
-                    writer, controller, BuildFrameForTemplate(templateInfo.Template, TemplateArguments.Empty), 0),
+                // A bare template passed as a value, such as a dictionary value, has no group of its own;
+                // like an anonymous subtemplate, it is bound to the frame that writes it
+                CompiledTemplate template => WriteTemplate(writer, controller, _topFrame.BindSubtemplate(template)),
+                CompiledTemplateInfo templateInfo => WriteTemplate(writer, controller, templateInfo),
                 IEnumerator enumerator => WriteEnumerator(writer, controller, enumerator, options),
                 var poco => WritePlainObject(writer, controller, poco, options)
             };
@@ -93,6 +90,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return 0;
         }
     }
+
+    private int WriteTemplate(
+        TextWriter writer,
+        ITemplateWritingController controller,
+        CompiledTemplateInfo templateInfo
+    ) => ExecuteTemplate(templateInfo.Template,
+        templateInfo.NativeGroup, templateInfo.NativeLookup,
+        writer, controller, BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
 
     private int WriteEnumerator(
         TextWriter writer,
@@ -205,7 +210,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var template = templateInfo.Template;
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
-            var argsObj = BuildFrameForTemplate(template, amendedArgs);
+            var argsObj = BuildFrameForTemplate(templateInfo, amendedArgs);
             ExecuteTemplate(template,
                 templateInfo.NativeGroup,
                 templateInfo.NativeLookup,
@@ -294,7 +299,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         var template = templateInfo.Template;
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         using var writer = new StringWriter();
-        var locals = BuildFrameForTemplate(template, args, allowMissingVars);
+        var locals = BuildFrameForTemplate(templateInfo, args, allowMissingVars);
         try {
             ExecuteTemplate(template,
                 templateInfo.NativeGroup,
@@ -308,14 +313,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return writer.ToString();
     }
 
-    // Template defaults of parameters are compiled standalone and were never bound to a group;
-    // they keep running with the invariant group and the null lookup, as before.
-    private string RunTopLevelTemplateWithTemporaryLocals(CompiledTemplate template, object?[] locals) {
+    // Template defaults of parameters run in the group and lookup of the template that declares them
+    private string RunTopLevelTemplateWithTemporaryLocals(
+        CompiledTemplate template,
+        CompiledTemplateInfo declaringTemplate,
+        object?[] locals
+    ) {
         using var writer = new StringWriter();
         try {
             ExecuteTemplate(template,
-                TemplateGroup.InvariantGroup,
-                ITemplateLookup.NullLookup,
+                declaringTemplate.NativeGroup,
+                declaringTemplate.NativeLookup,
                 writer, MakeNestedController(preserveIndentation: true), locals, iterationCount: 0);
         } catch (InvalidOperationException) {
             throw;
@@ -354,7 +362,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // this adaptor is added only for TemplateDictionary, so the cast will always succeed
         ((TemplateDictionary)obj).GetValueOrDefault(property, propertyName);
 
-    private object?[] BuildFrameForTemplate(CompiledTemplate template, TemplateArguments args, bool allowMissingVars = false) {
+    private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool allowMissingVars = false) {
+        var template = templateInfo.Template;
         if (args.Arguments.Length > template.Parameters.Count) {
             ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 args.Arguments.Length, template.Name, template.Parameters.Count);
@@ -466,7 +475,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // run template defaults
         foreach (var param in deferred) {
             Debug.Assert(param.TemplateDefault != null);
-            locals[param.Index] = RunTopLevelTemplateWithTemporaryLocals(param.TemplateDefault, locals);
+            locals[param.Index] = RunTopLevelTemplateWithTemporaryLocals(param.TemplateDefault, templateInfo, locals);
         }
         // sanity check: unassignedCount cannot go negative
         Debug.Assert(unassignedCount >= 0);

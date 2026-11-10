@@ -22,7 +22,9 @@ internal class CompiledTemplate {
 
     private readonly IReadOnlyList<FormalParameter> _parameters;
     private readonly SortedList<string,int> _argLookup;
-    private readonly IReadOnlyList<CompiledTemplate> _subTemplates;
+    // Region templates defined inside this template, kept only so that the group reader can register them;
+    // anonymous subtemplates are not kept here, because they are bound at runtime by the frame that uses them
+    private readonly IReadOnlyList<CompiledTemplate> _regionTemplates;
     private readonly CompiledTemplateDelegate _impl;
 
     public bool TryGetFrameVariableIndex(string name, out int index) => _argLookup.TryGetValue(name, out index);
@@ -34,20 +36,20 @@ internal class CompiledTemplate {
         string description,
         FormalParameter[] parameters,
         CompiledTemplateDelegate impl,
-        IEnumerable<CompiledTemplate>? subTemplates = null
+        IEnumerable<CompiledTemplate>? regionTemplates = null
     ) {
         Name = name;
         Description = description;
         _parameters = parameters;
         RequiredParameterCount = parameters.Count(p => p.DefaultValueText == null);
         _argLookup = new SortedList<string,int>(parameters.ToDictionary(a => a.Name, a => a.Index));
-        _subTemplates = subTemplates?.ToList() ?? [];
+        _regionTemplates = regionTemplates?.ToList() ?? [];
         _impl = impl;
     }
 
     public int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>
         _impl(writer, ctx, iterationCount);
 
-    public IEnumerable<CompiledTemplate> RegionTemplates => _subTemplates.Where(r => r.Name.StartsWith("/region__"));
+    public IReadOnlyList<CompiledTemplate> RegionTemplates => _regionTemplates;
 
 }
