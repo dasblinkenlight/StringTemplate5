@@ -888,4 +888,17 @@ public class TestGroups : AbstractParserTester {
         Assert.False(group.TryGetDictionary("d", out _));
     }
 
+    [Fact]
+    public void TestDefaultArgTemplateCallsGroupTemplate() {
+        // a template used as a parameter's default value can call templates of its group;
+        // the runtime context supplies no templates, so the group is the only place to find b
+        const string templates = """
+            a(x={<b()>}) ::= "[<x>]"
+            b() ::= "group b"
+            """;
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("[group b]", Render(st, MakeRuntimeContext()));
+    }
+
 }

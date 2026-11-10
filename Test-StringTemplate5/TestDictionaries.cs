@@ -817,4 +817,18 @@ public class TestDictionaries : AbstractParserTester {
         Assert.Same(lookup.FindDictionary("d"), dict);
     }
 
+    [Fact]
+    public void TestDictValueTemplateCallsGroupTemplate() {
+        // a template stored as a dictionary value can call templates of the dictionary's group;
+        // the runtime context supplies no templates, so the group is the only place to find b
+        const string templates = """
+            d ::= ["k":{<b()>}]
+            a() ::= "[<d.k>]"
+            b() ::= "group b"
+            """;
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("[group b]", Render(st, MakeRuntimeContext()));
+    }
+
 }
