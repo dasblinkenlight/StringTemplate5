@@ -52,6 +52,19 @@ internal sealed class TemplateLexer : ITokenSource {
     private const int FALSE = 36;
     private const int COMMENT = 37;
 
+    // A dictionary rather than a switch on strings: the compiler turns a switch with this many strings
+    // into a hash-based dispatch whose final string comparisons cannot fail in practice,
+    // leaving branches no test can reach
+    private static readonly Dictionary<string,int> KeywordTokenTypes = new() {
+        ["if"] = IF,
+        ["endif"] = ENDIF,
+        ["else"] = ELSE,
+        ["elseif"] = ELSEIF,
+        ["super"] = SUPER,
+        ["true"] = TRUE,
+        ["false"] = FALSE
+    };
+
     #endregion
 
     public int Line { get; private set; }
@@ -271,16 +284,9 @@ internal sealed class TemplateLexer : ITokenSource {
 
                     if (IsIDStartLetter(c)) {
                         var id = MatchIdentifier();
-                        return id.Text switch {
-                            "if" => NewToken(IF),
-                            "endif" => NewToken(ENDIF),
-                            "else" => NewToken(ELSE),
-                            "elseif" => NewToken(ELSEIF),
-                            "super" => NewToken(SUPER),
-                            "true" => NewToken(TRUE),
-                            "false" => NewToken(FALSE),
-                            _ => id
-                        };
+                        return KeywordTokenTypes.TryGetValue(id.Text, out var keywordTokenType) ?
+                            NewToken(keywordTokenType) :
+                            id;
                     }
                     _errorListener.CompileTimeError(TemplateErrorType.InvalidCharacter,
                         SourceName, _templateToken, cause:null, GetCharString(c));

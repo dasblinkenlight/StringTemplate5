@@ -61,4 +61,24 @@ public class TestLexicalErrors : AbstractLexerTester {
         Assert.Equal("<unknown> 0:-1: invalid character '<EOF>'", err);
     }
 
+    [Theory]
+    // characters in the gaps between the cases of the expression lexer, including control characters
+    [InlineData("#")] [InlineData("%")] [InlineData("'")] [InlineData("+")] [InlineData("-")]
+    [InlineData("\\")] [InlineData("^")] [InlineData("`")] [InlineData("~")]
+    [InlineData("\v")] [InlineData("\f")] [InlineData("<")]
+    public void TestStrayCharacterInsideExpression(string ch) {
+        Tokenize($"<a{ch}>");
+        var err = Assert.Single(Errors);
+        Assert.StartsWith("<unknown> 0:-1: invalid character ", err);
+    }
+
+    [Theory]
+    // characters below '0', between '9' and 'A', and between 'F' and 'a'
+    [InlineData("!")] [InlineData(":")] [InlineData("@")] [InlineData("G")] [InlineData("_")] [InlineData("`")]
+    public void TestInvalidUnicodeCharacterBetweenHexRanges(string ch) {
+        Tokenize($"hello <\\u012{ch}>");
+        var err = Assert.Single(Errors);
+        Assert.Equal($"<unknown> 0:-1: invalid unicode character '{ch}'", err);
+    }
+
 }
