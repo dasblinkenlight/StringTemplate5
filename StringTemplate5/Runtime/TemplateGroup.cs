@@ -147,10 +147,8 @@ internal partial class TemplateGroup : ITemplateGroup {
         return null;
     }
 
-    public static string MangledRegionName(string enclosingTemplateName, string name) {
-        var optionalSlash = enclosingTemplateName[0] != '/' ? "/" : string.Empty;
-        return $"{RegionPrefix}{optionalSlash}{enclosingTemplateName}__{name}";
-    }
+    public static string MangledRegionName(string enclosingTemplateName, string name) =>
+        $"{RegionPrefix}/{enclosingTemplateName}__{name}";
 
     [GeneratedRegex(RegionPrefix + "/?(?<enclosingTemplate>(?:[^_]|_[^_])+)__(?<name>.+)")]
     private static partial Regex UnmangleRegionRegex();
