@@ -116,6 +116,18 @@ internal class TemplateCompiler {
     private static readonly MethodInfo builtinStrlenMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Strlen))!;
     private static readonly MethodInfo builtinReverseMethodInfo = typeof(Builtin).GetMethod(nameof(Builtin.Reverse))!;
 
+    private static readonly Dictionary<string,(MethodInfo Method, bool RequiresString)> Builtins = new() {
+        ["first"] = (builtinFirstMethodInfo, false),
+        ["last"] = (builtinLastMethodInfo, false),
+        ["rest"] = (builtinRestMethodInfo, false),
+        ["trunc"] = (builtinTruncMethodInfo, false),
+        ["strip"] = (builtinStripMethodInfo, false),
+        ["trim"] = (builtinTrimMethodInfo, true),
+        ["length"] = (builtinLengthMethodInfo, false),
+        ["strlen"] = (builtinStrlenMethodInfo, true),
+        ["reverse"] = (builtinReverseMethodInfo, false)
+    };
+
     private static readonly ConstructorInfo templateArgumentsConstructorInfo = typeof(TemplateArguments).
         GetConstructor([typeof(object[]), typeof(string[]), typeof(bool)])!;
 
@@ -213,16 +225,7 @@ internal class TemplateCompiler {
         Expression.Constant(text)), zeroExpr);
 
     private static NewExpression ConstructTemplateArgs(ArgsResult argsRes) {
-        (Expression[] args, string[]? argNames, var hasPassThrough) = argsRes switch {
-            EmptyArgsResult _ => ([], null, false),
-            PassThroughArgsResult _ => ([], [], true),
-            ArgListResult argList => (argList.Exprs, null, false),
-            NamedArgsResult namedArgs => (
-                namedArgs.NamedArgs.Select(a => a.Expr).ToArray(),
-                namedArgs.NamedArgs.Select(a => a.Name).ToArray(),
-                namedArgs.HasPassThrough),
-            _ => throw new InvalidOperationException()
-        };
+        var (args, argNames, hasPassThrough) = argsRes.Arguments;
         return Expression.New(templateArgumentsConstructorInfo,
             Expression.NewArrayInit(typeof(object), args),
             Expression.Constant(argNames, typeof(string[])),
@@ -359,7 +362,7 @@ internal class TemplateCompiler {
             Debug.Assert(element.expr() != null);
             var expression = VisitExpr(element.expr()).Expr;
             Expression options = nullStrArrayExpr;
-            if (element.option() != null && element.option().Length != 0) {
+            if (element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
                 foreach (var optExpr in element.option().Select(VisitOption).OfType<OptionResult>()) {
                     initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
@@ -394,7 +397,7 @@ internal class TemplateCompiler {
         // preserve outer state
         _symbolTable = new SymbolTable(_symbolTable);
         var formalArgNames = subTemplate.ID();
-        if (formalArgNames?.Length > 0) {
+        if (formalArgNames.Length > 0) {
             foreach (var argName in formalArgNames.Select(id => id.GetText())) {
                 _symbolTable.AddSymbol(argName);
             }
@@ -554,26 +557,22 @@ internal class TemplateCompiler {
     private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
         var baseExpr = VisitPrimary(memberExpr.primary()).Expr;
         foreach (var memberRef in memberExpr.memberRef()) {
-            var refExpr = VisitMemberRef(memberRef) switch {
-                IndirectMemberRefResult indirectMemberRef => indirectMemberRef.MemberExpr,
-                DirectMemberRefResult directMemberRef => Expression.Constant(directMemberRef.Name),
-                _ => throw new InvalidOperationException()
-            };
-            baseExpr = Expression.Call(contextParam, getObjectPropertyMethodInfo, baseExpr, refExpr);
+            baseExpr = Expression.Call(contextParam, getObjectPropertyMethodInfo, baseExpr, VisitMemberRef(memberRef));
         }
         return new ExpressionResult(baseExpr);
     }
 
-    private MemberRefResult VisitMemberRef(TemplateParser.MemberRefContext memberRef) {
+    // The name of the referenced member: a constant for a direct reference, or the expression of an indirect one
+    private Expression VisitMemberRef(TemplateParser.MemberRefContext memberRef) {
         if (memberRef.ID() != null) {
-            return new DirectMemberRefResult(memberRef.ID().GetText());
+            return Expression.Constant(memberRef.ID().GetText());
         }
         Debug.Assert(memberRef.expr() != null);
         var oldIndirect = _isIndirect;
         try {
             // indirect member reference
             _isIndirect = true;
-            return new IndirectMemberRefResult(VisitExpr(memberRef.expr()).Expr);
+            return VisitExpr(memberRef.expr()).Expr;
         } finally {
             _isIndirect = oldIndirect;
         }
@@ -605,29 +604,14 @@ internal class TemplateCompiler {
             if (primary.invokeSuper != null) {
                 return new ExpressionResult(RunTemplateSuperByNameExpression(invoke.Name, invoke.Args, isRegion: false));
             }
-            var expr = invoke.Name switch {
-                "first" => Expression.Call(builtinFirstMethodInfo, GetSingleArg(invoke.Args)),
-                "last" => Expression.Call(builtinLastMethodInfo,   GetSingleArg(invoke.Args)),
-                "rest" => Expression.Call(builtinRestMethodInfo,   GetSingleArg(invoke.Args)),
-                "trunc" => Expression.Call(builtinTruncMethodInfo, GetSingleArg(invoke.Args)),
-                "strip" => Expression.Call(builtinStripMethodInfo, GetSingleArg(invoke.Args)),
-                "trim" => Expression.Call(builtinTrimMethodInfo,
-                    Expression.Call(
-                        contextParam,
-                        checkIsStringMethodInfo,
-                        GetSingleArg(invoke.Args),
-                        Expression.Constant(invoke.Name))),
-                "length" => Expression.Call(builtinLengthMethodInfo, GetSingleArg(invoke.Args)),
-                "strlen" => Expression.Call(builtinStrlenMethodInfo,
-                    Expression.Call(
-                        contextParam,
-                        checkIsStringMethodInfo,
-                        GetSingleArg(invoke.Args),
-                        Expression.Constant(invoke.Name))),
-                "reverse" => Expression.Call(builtinReverseMethodInfo, GetSingleArg(invoke.Args)),
-                _ => RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args)
-            };
-            return new ExpressionResult(expr);
+            if (!Builtins.TryGetValue(invoke.Name, out var builtin)) {
+                return new ExpressionResult(RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args));
+            }
+            var arg = GetSingleArg(invoke.Args);
+            if (builtin.RequiresString) {
+                arg = Expression.Call(contextParam, checkIsStringMethodInfo, arg, Expression.Constant(invoke.Name));
+            }
+            return new ExpressionResult(Expression.Call(builtin.Method, arg));
         }
         if (primary.ID() != null) {
             var attrName = primary.ID().GetText();
@@ -656,7 +640,7 @@ internal class TemplateCompiler {
                 _isIndirect = oldIndirect;
             }
             var res = primary.indirect != null
-                ? RunTemplateByNameExpression(indirect, primary.args() != null ? VisitArgs(primary.args()) : EmptyArgs)
+                ? RunTemplateByNameExpression(indirect, VisitArgs(primary.args()))
                 : indirect;
             return new ExpressionResult(res);
         }
@@ -693,11 +677,12 @@ internal class TemplateCompiler {
         listEntry.mapExpr() != null ? VisitMapExpr(listEntry.mapExpr()) : new ExpressionResult(nullStrExpr);
 
     private ListExpressionResult VisitList(TemplateParser.ListContext listCtx) {
-        if (listCtx.listEntry()?.Length == 0 ||
-            (listCtx.listEntry()?.Length == 1 && listCtx.listEntry().Single().GetText().Length == 0 )) {
+        // the grammar gives a list at least one entry, which is empty in []
+        var entries = listCtx.listEntry();
+        if (entries.Length == 1 && entries[0].GetText().Length == 0) {
             return new ListExpressionResult(emptyObjArrayExpr);
         }
-        var exprs =  listCtx.listEntry().Select(e => e != null ? VisitListEntry(e).Expr : nullStrExpr).ToArray();
+        var exprs = entries.Select(e => VisitListEntry(e).Expr).ToArray();
         var retVar = Expression.Variable(typeof(List<object>), "ret");
         var blockExprs = new List<Expression> {
             retVar,
@@ -773,18 +758,30 @@ internal class TemplateCompiler {
     private record ListExpressionResult(Expression Expr) : ExpressionResult(Expr);
     private record AttributeRefResult(Expression Expr) : ExpressionResult(Expr);
     private record InvokeResult(string Name, ArgsResult Args) : CodeGenResult;
-    private abstract record ArgsResult : CodeGenResult;
-    private record EmptyArgsResult : ArgsResult;
-    private record PassThroughArgsResult : ArgsResult;
-    private record ArgListResult(Expression[] Exprs) : ArgsResult;
-    private record NamedArgsResult(NamedArgResult[] NamedArgs, bool HasPassThrough) : ArgsResult;
+    private abstract record ArgsResult : CodeGenResult {
+        // the argument expressions, their names (null for positional arguments),
+        // and whether the remaining arguments are passed through
+        public abstract (Expression[] Args, string[]? Names, bool HasPassThrough) Arguments { get; }
+    }
+    private record EmptyArgsResult : ArgsResult {
+        public override (Expression[] Args, string[]? Names, bool HasPassThrough) Arguments => ([], null, false);
+    }
+    private record PassThroughArgsResult : ArgsResult {
+        public override (Expression[] Args, string[]? Names, bool HasPassThrough) Arguments => ([], [], true);
+    }
+    private record ArgListResult(Expression[] Exprs) : ArgsResult {
+        public override (Expression[] Args, string[]? Names, bool HasPassThrough) Arguments => (Exprs, null, false);
+    }
+    private record NamedArgsResult(NamedArgResult[] NamedArgs, bool HasPassThrough) : ArgsResult {
+        public override (Expression[] Args, string[]? Names, bool HasPassThrough) Arguments => (
+            NamedArgs.Select(a => a.Expr).ToArray(),
+            NamedArgs.Select(a => a.Name).ToArray(),
+            HasPassThrough);
+    }
     private record NamedArgListResult(NamedArgResult[] NamedArgs) : CodeGenResult;
     private record NamedArgResult(string Name, Expression Expr) : CodeGenResult;
     private record MapTemplateRefResult(Expression TemplateExpr, ArgsResult Args) : ExpressionResult(TemplateExpr);
     private record MapTemplateRefListResult(MapTemplateRefResult[] Refs) : CodeGenResult;
-    private abstract record MemberRefResult : CodeGenResult;
-    private record DirectMemberRefResult(string Name) : MemberRefResult;
-    private record IndirectMemberRefResult(Expression MemberExpr) : MemberRefResult;
 
     private static readonly EmptyArgsResult EmptyArgs = new ();
     private static readonly PassThroughArgsResult PassThroughArgsRes = new ();

@@ -451,4 +451,16 @@ public class TestRegions : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    // a region used with <@r()> and also defined with <@r>...<@end> in the same template,
+    // in either order: the embedded definition wins over the implicit one
+    [InlineData("a() ::= \"[<@r()>][<@r>x<@end>]\"\n")]
+    [InlineData("a() ::= \"[<@r>x<@end>][<@r()>]\"\n")]
+    public void TestImplicitAndEmbeddedRegionInSameTemplate(string templates) {
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("[x][x]", Render(st, MakeRuntimeContext()));
+    }
+
 }
+

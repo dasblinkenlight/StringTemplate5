@@ -309,7 +309,7 @@ internal class TemplateGroupReader {
                 case DictionaryValueResult val:
                     res.Add(kvp.Key, val.Value);
                     break;
-                case DictionaryEmptyResult:
+                default: // DictionaryEmptyResult
                     res.Add(kvp.Key, null);
                     break;
             }
@@ -322,7 +322,7 @@ internal class TemplateGroupReader {
                 case DictionaryValueResult valueResult:
                     res.DefaultValue = valueResult.Value;
                     break;
-                case DictionaryKeyResult:
+                default: // DictionaryKeyResult
                     res.SetDefaultMappingToKey();
                     break;
             }
@@ -345,12 +345,8 @@ internal class TemplateGroupReader {
 
     private DictionaryResult VisitKeyValue(TemplateGroupParser.KeyValueContext kv, string keyName) {
         if (kv.ID() != null) {
-            Debug.Assert(kv.ID().GetText() is "key" or "null");
-            return kv.ID().GetText() switch {
-                "key" => DictionaryKeyRes,
-                "null" => DictionaryNullValueRes,
-                _ => throw new InvalidOperationException()
-            };
+            // the grammar admits only "key" and "null" here
+            return kv.ID().GetText() == "key" ? DictionaryKeyRes : DictionaryNullValueRes;
         }
         if (kv.STRING() != null) {
             return new DictionaryValueResult(kv.STRING().GetText().Unquote().ReplaceEscapes());

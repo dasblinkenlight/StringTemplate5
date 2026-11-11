@@ -55,11 +55,7 @@ public class TemplateLookupResource : HierarchicalLookup {
         return $"{Path.Combine(parts.ToArray())}.{extension}";
     }
 
-    private static bool IsMatchingItem(string item, string prefix, string extension) {
-        if (!item.StartsWith(prefix) || !item.EndsWith(extension)) {
-            return false;
-        }
-        return item[prefix.Length..^extension.Length].IndexOf('.') < 0;
-    }
+    private static bool IsMatchingItem(string item, string prefix, string extension) =>
+        item.EndsWith(extension) && item[prefix.Length..^extension.Length].IndexOf('.') < 0;
 
 }

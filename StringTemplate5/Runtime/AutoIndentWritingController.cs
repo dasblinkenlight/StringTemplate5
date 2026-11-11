@@ -33,10 +33,8 @@ internal class AutoIndentWritingController : ITemplateWritingController {
             return;
         }
         LineWidth = other.LineWidth;
+        // Don't copy anchors, because outer controller deals with them.
         _column = other._column;
-        foreach (var anchor in other._anchors) {
-            _anchors.Push(anchor);
-        }
     }
 
     public virtual ITemplateWritingController Clone() => new AutoIndentWritingController(this);

@@ -16,7 +16,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private readonly ITemplateErrorListener _errorListener;
 
-    private Lazy<TemplateGroup> _rootGroup = new(TemplateGroup.InvariantGroup);
+    private Lazy<TemplateGroup?> _rootGroup = new(TemplateGroup.InvariantGroup);
 
     // set once templates or groups bound to the root have been handed out
     private volatile bool _used;
@@ -50,10 +50,9 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
     protected abstract string GetFullPath(string lookupKey);
 
     protected void FinishInitialization() {
-        // The root group lives at the root of the physical location, whatever the logical name;
-        // it may hold no templates or dictionaries, in which case we fall back on the invariant group.
+        // The root group lives at the root of the physical location, whatever the logical name.
         // It is read on first use, once the lookup's root is final.
-        _rootGroup = new Lazy<TemplateGroup>(() => ReadGroupFromLocation(string.Empty) ?? TemplateGroup.InvariantGroup);
+        _rootGroup = new Lazy<TemplateGroup?>(() => ReadGroupFromLocation(string.Empty));
     }
 
     // FindTemplate follows the Template Method pattern by relying on
@@ -148,14 +147,15 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return res;
     }
 
-    // The group of the folder holding a standalone template; templates directly
-    // in the root folder, or in folders we cannot read as a group, use the root group
+    // The group of the folder holding a standalone template that has just been read from it;
+    // templates directly in the root folder use the root group. A folder that has just yielded
+    // a template always reads as a group, so neither lookup below can come back empty.
     private TemplateGroup FindFolderGroup(string lookupKeyBase, int lastSeparatorIndex) {
         if (lastSeparatorIndex <= 0) {
-            return _rootGroup.Value;
+            return _rootGroup.Value!;
         }
         var folderName = $"{_logicalName}{lookupKeyBase[1..lastSeparatorIndex]}";
-        return FindGroup(folderName) as TemplateGroup ?? _rootGroup.Value;
+        return (TemplateGroup)FindGroup(folderName)!;
     }
 
     public override ITemplateDictionary? FindDictionary(string name) {

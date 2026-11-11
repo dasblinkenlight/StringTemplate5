@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -24,27 +25,31 @@ internal static partial class StringUtility {
         return text.Substring(trimStart, remainingLength);
     }
 
+    // The regular expressions below match only the keys of these maps, so a plain lookup
+    // replaces a switch whose default arm could never run
+    private static readonly Dictionary<string,string> Escapes = new() {
+        ["\n"] = "\\n",
+        ["\r"] = "\\r",
+        ["\t"] = "\\t"
+    };
+
+    private static readonly Dictionary<string,string> Unescapes = new() {
+        ["\\n"] = "\n",
+        ["\\r"] = "\r",
+        ["\\t"] = "\t"
+    };
+
     [GeneratedRegex("[\n\r\t]")]
     private static partial Regex WhitespaceRegex();
 
     public static string ReplaceEscapes(this string s) =>
-        WhitespaceRegex().Replace(s, match => match.Value switch {
-            "\n" => "\\n",
-            "\r" => "\\r",
-            "\t" => "\\t",
-            _ => match.Value
-        });
+        WhitespaceRegex().Replace(s, match => Escapes[match.Value]);
 
     [GeneratedRegex(@"\\[nrt]")]
     private static partial Regex WhitespaceUnescapeRegex();
 
     public static string Unescape(this string s) =>
-        WhitespaceUnescapeRegex().Replace(s, match => match.Value switch {
-            "\\n" => "\n",
-            "\\r" => "\r",
-            "\\t" => "\t",
-            _ => match.Value
-        });
+        WhitespaceUnescapeRegex().Replace(s, match => Unescapes[match.Value]);
 
     [GeneratedRegex(@"[\\]([^nrt\\])")]
     private static partial Regex RemoveSlashesRegex();

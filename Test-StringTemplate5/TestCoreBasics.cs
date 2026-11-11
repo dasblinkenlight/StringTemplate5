@@ -1,4 +1,5 @@
 using StringTemplate5;
+using StringTemplate5.Compiler.ErrorReporting;
 using StringTemplate5.Runtime;
 // ReSharper disable UnusedMember.Local
 
@@ -971,6 +972,40 @@ public class TestCoreBasics : AbstractParserTester {
         // An indexer with missing defaults will cause run-time error
         public object this[string key, int x] => $"val_{key}{x}";
         public const string missing = "missing";
+    }
+
+    // A controller whose output fails, as a writer to a closed file or a full disk would
+    private sealed class FailingWritingController : ITemplateWritingController {
+        public string NewLine => "\n";
+        public int CurrentIndex => 0;
+        public int LineWidth { get; set; } = ITemplateWritingController.NoWrapLineWidth;
+        public void PushIndentation(string indent) { }
+        public void PopIndentation() { }
+        public void PushAnchorPoint() { }
+        public void PopAnchorPoint() { }
+        public int Write(TextWriter writer, string str, string? wrap = null) => throw new IOException("write failed");
+        public int WriteWrap(TextWriter writer, string wrap) => throw new IOException("write failed");
+        public int WriteSeparator(TextWriter writer, string str) => throw new IOException("write failed");
+        public ITemplateWritingController Clone() => this;
+    }
+
+    [Fact]
+    public void TestWriteErrorIsReported() {
+        var template = CompileTemplate("<x>", "t");
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(("x", "v")),
+            controller: new FailingWritingController());
+        Assert.Equal("", Render(template, ctx, expectErrors: true));
+        Assert.Equal(["error writing output caused by"], Errors);
+    }
+
+    [Fact]
+    public void TestDefaultErrorListenerIgnoresErrors() {
+        var listener = new DefaultTemplateErrorListener();
+        var msg = new GenericTemplateMessage(TemplateErrorType.WriteIoError, null, []);
+        listener.CompileTimeError(msg);
+        listener.RuntimeError(msg);
+        listener.IOError(msg);
     }
 
 }

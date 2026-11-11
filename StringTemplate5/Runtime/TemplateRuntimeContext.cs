@@ -47,7 +47,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Controller = controller;
         ErrorListener = errorListener;
         _adaptorLookup = adaptorLookup ?? DefaultAdaptorLookup;
-        _contextLookup = templateLookup ?? EmptyTemplateLookup;
+        _contextLookup = templateLookup ?? ITemplateLookup.NullLookup;
         _rendererLookup = rendererLookup;
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
@@ -298,19 +298,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         var template = templateInfo.Template;
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
-        using var writer = new StringWriter();
         var locals = BuildFrameForTemplate(templateInfo, args, allowMissingVars);
-        try {
-            ExecuteTemplate(template,
-                templateInfo.NativeGroup,
-                templateInfo.NativeLookup,
-                writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
-        } catch (InvalidOperationException) {
-            throw;
-        } catch (Exception e) {
-            ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
-        }
-        return writer.ToString();
+        return ExecuteTemplateToString(template, templateInfo, preserveIndentation, locals, iterationNumber);
     }
 
     // Template defaults of parameters run in the group and lookup of the template that declares them
@@ -318,13 +307,22 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         CompiledTemplate template,
         CompiledTemplateInfo declaringTemplate,
         object?[] locals
+    ) => ExecuteTemplateToString(template, declaringTemplate, preserveIndentation: true, locals, iterationNumber: 0);
+
+    // Runs a template in the group and lookup of the given template instance, reporting errors it raises
+    private string ExecuteTemplateToString(
+        CompiledTemplate template,
+        CompiledTemplateInfo binding,
+        bool preserveIndentation,
+        object?[] locals,
+        int iterationNumber
     ) {
         using var writer = new StringWriter();
         try {
             ExecuteTemplate(template,
-                declaringTemplate.NativeGroup,
-                declaringTemplate.NativeLookup,
-                writer, MakeNestedController(preserveIndentation: true), locals, iterationCount: 0);
+                binding.NativeGroup,
+                binding.NativeLookup,
+                writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
         } catch (InvalidOperationException) {
             throw;
         } catch (Exception e) {
@@ -463,7 +461,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 }
                 continue;
             }
-            if (locals[index] == null && param.TemplateDefault != null) {
+            Debug.Assert(locals[index] == null);
+            if (param.TemplateDefault != null) {
                 deferred.Add(param);
                 if (!assigned[index]) {
                     assigned[index] = true;
@@ -599,13 +598,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             if (_templateLookup is not TemplateGroup resolveFrom) {
                 return _templateGroup.FindTemplateInfo(name);
             }
-            var res = resolveFrom.FindTemplateInfo(name);
-            if (res != null) {
-                return res;
-            }
             // The callee keeps the caller's resolve-from group (polymorphic behavior).
-            res = _templateGroup.FindTemplateInfo(name);
-            return res != null ? res with { NativeLookup = resolveFrom } : null;
+            // There is no fallback on the defined-in group: the resolve-from group is that group,
+            // or imports it, so it already reaches every template the defined-in group could find.
+            return resolveFrom.FindTemplateInfo(name);
         }
 
         // super.x() is looked up among the imports of the defined-in group,
@@ -640,13 +636,5 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
 
     }
-
-    private sealed class DefaultTemplateLookup : ITemplateLookup {
-        public ITemplate? FindTemplate(string name) => null;
-        public ITemplateDictionary? FindDictionary(string name) => null;
-        public ITemplateGroup? FindGroup(string name) => null;
-    }
-
-    private static readonly ITemplateLookup EmptyTemplateLookup = new DefaultTemplateLookup();
 
 }

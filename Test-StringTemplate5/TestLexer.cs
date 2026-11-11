@@ -414,4 +414,35 @@ public class TestLexer : AbstractLexerTester {
         Assert.Equal("[@-1,0:0='<no text>',<EOF>,1:-1]", eofToken.ToString());
     }
 
+    [Theory]
+    // same length as a keyword, differing in the first or in the last character
+    [InlineData("xf")] [InlineData("ix")]
+    [InlineData("xlse")] [InlineData("elsx")]
+    [InlineData("xrue")] [InlineData("trux")]
+    [InlineData("xndif")] [InlineData("endix")]
+    [InlineData("xuper")] [InlineData("supex")]
+    [InlineData("xalse")] [InlineData("falsx")]
+    [InlineData("xlseif")] [InlineData("elseix")]
+    // starting with a keyword
+    [InlineData("iffy")] [InlineData("elsewhere")] [InlineData("trueish")] [InlineData("endifs")]
+    [InlineData("superb")] [InlineData("falsehood")] [InlineData("elseiffy")]
+    public void TestIdentifiersResemblingKeywords(string word) {
+        var tokens = Tokenize($"<{word}>");
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(TemplateParser.ID, tokens[1].Type);
+        Assert.Equal(word, tokens[1].Text);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestFullyQualifiedTemplateReference() {
+        // an identifier may start with a slash, as in a reference to a template by its full path
+        var tokens = Tokenize("</sub/x()>");
+        Assert.Equal(5, tokens.Count);
+        Assert.Equal(TemplateParser.ID, tokens[1].Type);
+        Assert.Equal("/sub/x", tokens[1].Text);
+        Assert.Empty(Errors);
+    }
+
 }
+

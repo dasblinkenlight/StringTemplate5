@@ -452,4 +452,21 @@ public class TestLineWrap : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void TestAnchoredTemplateCallIsIndentedOnce() {
+        // b renders inside an anchored subtemplate; its second line must start at the anchor, column 3,
+        // whether the anchor is applied while b renders or when its output is written
+        const string templates = """
+            a() ::= "x: <{<b()>}; anchor>"
+            b() ::= <<
+            1
+            2
+            >>
+            """;
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("x: 1\n   2", Render(st, MakeRuntimeContext(newLine: "\n")));
+    }
+
 }
+

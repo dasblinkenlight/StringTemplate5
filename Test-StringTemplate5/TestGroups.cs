@@ -1,3 +1,4 @@
+using StringTemplate5;
 using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
@@ -901,4 +902,30 @@ public class TestGroups : AbstractParserTester {
         Assert.Equal("[group b]", Render(st, MakeRuntimeContext()));
     }
 
+    [Fact]
+    public void TestNullLookupFindsNothing() {
+        Assert.Null(ITemplateLookup.NullLookup.FindTemplate("a"));
+        Assert.Null(ITemplateLookup.NullLookup.FindGroup("a"));
+        Assert.Null(ITemplateLookup.NullLookup.FindDictionary("a"));
+    }
+
+    [Fact]
+    public void TestFindGroupInGroupWithoutRootLookup() {
+        // a group parsed from text is not attached to a lookup, so it finds no other groups
+        var group = ParseGroup("a() ::= \"a\"\n");
+        Assert.Null(group.FindGroup("b"));
+    }
+
+    [Fact]
+    public void TestFindGroupThroughGroupFromLookup() {
+        // a group from a lookup finds other groups through that lookup
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d2", "b.st"), "b() ::= \"b\"");
+        var lookup = MakeFilesystemLookup();
+        var group1 = lookup.FindGroup("d1");
+        Assert.NotNull(group1);
+        Assert.Same(lookup.FindGroup("d2"), group1.FindGroup("d2"));
+    }
+
 }
+
