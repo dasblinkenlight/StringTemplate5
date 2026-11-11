@@ -916,4 +916,16 @@ public class TestGroups : AbstractParserTester {
         Assert.Null(group.FindGroup("b"));
     }
 
+    [Fact]
+    public void TestFindGroupThroughGroupFromLookup() {
+        // a group from a lookup finds other groups through that lookup
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d2", "b.st"), "b() ::= \"b\"");
+        var lookup = MakeFilesystemLookup();
+        var group1 = lookup.FindGroup("d1");
+        Assert.NotNull(group1);
+        Assert.Same(lookup.FindGroup("d2"), group1.FindGroup("d2"));
+    }
+
 }
+
