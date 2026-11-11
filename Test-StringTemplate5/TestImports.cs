@@ -583,4 +583,20 @@ public class TestImports : AbstractParserTester {
         Assert.Equal([" 0:-1: can't find template(s) in import \"missing.st\""], Errors);
     }
 
+    [Fact]
+    public void TestSuperFromStandaloneTemplateThroughFolderGroupImports() {
+        // a standalone template is defined in its folder's group, so super reaches that group's imports
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<super.a()>]\"");
+        WriteFile(Path.Combine("d2", "a.st"), "a() ::= \"d2 a\"");
+        var lookup = MakeFilesystemLookup();
+        var group1 = lookup.FindGroup("d1");
+        Assert.NotNull(group1);
+        var group2 = lookup.FindGroup("d2");
+        Assert.NotNull(group2);
+        group1.ImportTemplates(group2);
+        var st = lookup.FindTemplate("d1/a");
+        Assert.NotNull(st);
+        Assert.Equal("[d2 a]", Render(st, MakeRuntimeContext()));
+    }
+
 }

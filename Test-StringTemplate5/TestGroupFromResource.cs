@@ -1,3 +1,5 @@
+using StringTemplate5.Runtime;
+
 namespace Test_StringTemplate5;
 
 public class TestGroupFromResource : AbstractParserTester {
@@ -90,6 +92,22 @@ public class TestGroupFromResource : AbstractParserTester {
         var st = lookup.FindTemplate("rs/nested/sub/x");
         Assert.NotNull(st);
         Assert.Equal("[sub y]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestResourceLookupWithoutLogicalName() {
+        var lookup = new TemplateLookupResource($"{GetType().Namespace}.TestResources", new BufferedErrorListener());
+        Assert.NotNull(lookup.FindTemplate("dict/var"));
+    }
+
+    [Fact]
+    public void TestResourceFolderWithTemplatesAndDictionaries() {
+        // a resource folder read as a group sorts its templates and dictionaries by extension
+        var lookup = MakeResourceLookup("rs");
+        var group = lookup.FindGroup("rs/dict");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("var", out _));
+        Assert.True(group.TryGetDictionary("typeInit", out _));
     }
 
 }

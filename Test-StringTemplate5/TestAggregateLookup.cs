@@ -313,4 +313,31 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Same(results[0], results[1]);
     }
 
+    [Fact]
+    public void TestFindDictionaryWithLogicalNameOnly() {
+        var lookup = MakeFilesystemLookup("fs");
+        Assert.Null(lookup.FindDictionary("fs/"));
+    }
+
+    // Behaves as if the given files were deleted after their folder had been listed
+    private sealed class VanishingLookup(string root, params string[] vanishedKeys)
+        : TemplateLookupFilesystem(root, new BufferedErrorListener(), "") {
+        protected override Stream? LookUpStream(string templateName) =>
+            vanishedKeys.Contains(templateName.TrimStart('/')) ? null : base.LookUpStream(templateName);
+    }
+
+    [Fact]
+    public void TestGroupDirectorySkipsFilesThatVanish() {
+        // a file listed in a group folder but gone when it is opened is skipped; the rest of the group loads
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\":\"v\"]");
+        var lookup = new VanishingLookup(Root.FullName, "d1/b.st", "d1/d.std");
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("a", out _));
+        Assert.False(group.TryGetTemplate("b", out _));
+        Assert.False(group.TryGetDictionary("d", out _));
+    }
+
 }
