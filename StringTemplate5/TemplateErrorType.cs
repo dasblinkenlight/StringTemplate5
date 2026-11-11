@@ -43,8 +43,7 @@ public enum TemplateErrorType {
     DuplicateParameterName,
     ZipGroupRequiresTemplate,
     // Run-time errors
-    WriteIoError,
-    CantLoadGroupFile
+    WriteIoError
 }
 
 public static class TemplateErrorTypeExtensions {
@@ -90,7 +89,6 @@ public static class TemplateErrorTypeExtensions {
         TemplateErrorType.DuplicateParameterName => "Template already has a parameter called {0}",
         TemplateErrorType.ZipGroupRequiresTemplate => "Zip group of {0} elements needs to be mapped to a template group with {0} parameters",
         TemplateErrorType.WriteIoError => "error writing output caused by",
-        TemplateErrorType.CantLoadGroupFile => "can't Load group file {0}",
         _ => "{0}"
     };
 
