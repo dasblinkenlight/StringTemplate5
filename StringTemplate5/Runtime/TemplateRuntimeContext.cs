@@ -438,7 +438,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // provide values for the omitted parameters
         // run template defaults after non-template defaults
         var deferred = new List<FormalParameter>();
-        foreach (var param in template.Parameters.OfType<FormalParameter>()) {
+        foreach (var param in template.Parameters) {
             var index = param.Index;
             // When we have named arguments, we skip locals with non-null values;
             // For positional arguments, skip positions up to arguments.Length.
