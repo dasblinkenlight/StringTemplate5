@@ -365,8 +365,11 @@ internal class TemplateCompiler {
             Expression options = nullStrArrayExpr;
             if (element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
-                foreach (var optExpr in element.option().Select(VisitOption).OfType<OptionResult>()) {
-                    initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
+                foreach (var optExpr in element.option().Select(VisitOption)) {
+                    // invalid options have been reported, and are left out
+                    if (optExpr != null) {
+                        initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
+                    }
                 }
                 options = Expression.NewArrayInit(typeof(string), initializers);
             }
@@ -459,13 +462,13 @@ internal class TemplateCompiler {
         return new ConditionalResult(res);
     }
 
-    private CodeGenResult VisitOption(TemplateParser.OptionContext optCtx) {
+    private OptionResult? VisitOption(TemplateParser.OptionContext optCtx) {
         var optName = optCtx.ID().GetText();
         var optLookup = _supportedOptions.TryGetValue(optName, out var opt);
         if (!optLookup) {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption,
                 optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
-            return DefaultResult;
+            return null;
         }
         var oldIndirect = _isIndirect;
         try {
@@ -700,8 +703,6 @@ internal class TemplateCompiler {
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
-    private static CodeGenResult DefaultResult { get; } = new NullResult();
-
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;
         private readonly TemplateCompiler _compilerVisitor;
@@ -746,7 +747,6 @@ internal class TemplateCompiler {
     }
 
     private abstract record CodeGenResult;
-    private record NullResult : CodeGenResult;
     private record TemplateGenResult(BlockExpression Block) : CodeGenResult;
     private record ElementResult(Expression[] Exprs) : CodeGenResult;
     private record SingleElementResult(Expression Expr) : CodeGenResult;
