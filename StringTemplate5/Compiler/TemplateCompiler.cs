@@ -168,6 +168,7 @@ internal class TemplateCompiler {
         Expression.Add(iterationCountParam, Expression.Constant(1)), typeof(object));
     private static readonly ParameterExpression[] lambdaParams = [writerParam, contextParam, iterationCountParam];
     private static readonly ConstantExpression nullStrExpr = Expression.Constant(null, typeof(string));
+    private static readonly ConstantExpression nullObjExpr = Expression.Constant(null, typeof(object));
     private static readonly ConstantExpression nullStrArrayExpr = Expression.Constant(null, typeof(string[]));
     private static readonly ConstantExpression emptyObjArrayExpr = Expression.Constant(Array.Empty<object>());
     private static readonly ConstantExpression zeroExpr = Expression.Constant(0);
@@ -607,7 +608,13 @@ internal class TemplateCompiler {
             if (!Builtins.TryGetValue(invoke.Name, out var builtin)) {
                 return new ExpressionResult(RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args));
             }
-            var arg = GetSingleArg(invoke.Args);
+            if (invoke.Args is not ArgListResult argList || argList.Exprs.Length != 1) {
+                var nameToken = primary.invoke().ID().Symbol;
+                _errorListener.CompileTimeError(TemplateErrorType.FunctionArgumentCountMismatch,
+                    nameToken.TokenSource.SourceName, nameToken, null, invoke.Name);
+                return new ExpressionResult(nullObjExpr);
+            }
+            var arg = argList.Exprs[0];
             if (builtin.RequiresString) {
                 arg = Expression.Call(contextParam, checkIsStringMethodInfo, arg, Expression.Constant(invoke.Name));
             }
@@ -692,11 +699,6 @@ internal class TemplateCompiler {
         blockExprs.Add(retVar);
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
-
-    private Expression GetSingleArg(ArgsResult args) => args switch {
-        ArgListResult argList => argList.Exprs.Length == 1 ? argList.Exprs[0] : throw new InvalidOperationException(),
-        _ => throw new InvalidOperationException()
-    };
 
     private static CodeGenResult DefaultResult { get; } = new NullResult();
 

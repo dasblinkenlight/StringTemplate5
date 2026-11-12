@@ -571,7 +571,7 @@ public class TestFunctions : AbstractParserTester {
     public static TheoryData<string,string> builtinErrorData =
         new MatrixTheoryData<string,string>(
             ["first", "last", "rest", "trunc", "strip", "trim", "length", "strlen", "reverse"],
-            ["", "x, y"]
+            ["", "x, y", "a=x", "..."]
         );
 
     [Theory]
@@ -579,7 +579,9 @@ public class TestFunctions : AbstractParserTester {
     public void TestInvalidArgListError(string function, string arguments) {
         var template = $"<{function}({arguments})>";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "x"), ("y", "y")));
-        Assert.Throws<InvalidOperationException>(() => Render(template, ["x", "y"], ctx));
+        var result = Render(template, ["x", "y"], ctx, expectErrors: true);
+        Assert.Equal(string.Empty, result);
+        Assert.Equal([$"<anonymous> 0:1: function {function} expects a single argument"], Errors);
     }
 
     private static IEnumerable<string?> AsEnumerable(string?[]? array) {
