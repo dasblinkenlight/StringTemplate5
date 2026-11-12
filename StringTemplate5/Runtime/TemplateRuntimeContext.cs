@@ -356,10 +356,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
         preserveIndentation ? Controller.Clone() : NoIndentController;
 
-    private static object? TemplateDictionaryModelAdaptorDelegate(object obj, object? property, string propertyName) =>
-        // this adaptor is added only for TemplateDictionary, so the cast will always succeed
-        ((TemplateDictionary)obj).GetValueOrDefault(property, propertyName);
-
     private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool allowMissingVars = false) {
         var template = templateInfo.Template;
         if (args.Arguments.Length > template.Parameters.Count) {
@@ -517,13 +513,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return false;
     }
 
-    private static ModelAdaptorLookupDelegate DefaultAdaptorLookup {
-        get {
-            var res = BuiltinModelAdaptors.DefaultAdaptors;
-            res.Add(typeof(TemplateDictionary), TemplateDictionaryModelAdaptorDelegate);
-            return res.TryGetValue;
-        }
-    }
+    private static ModelAdaptorLookupDelegate DefaultAdaptorLookup => BuiltinModelAdaptors.DefaultAdaptors.TryGetValue;
 
     public sealed class NoIndentWritingController : AutoIndentWritingController {
         public NoIndentWritingController(ITemplateWritingController? parent = null) :
