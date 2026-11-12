@@ -2,26 +2,38 @@ using System;
 
 namespace StringTemplate5.Runtime;
 
-public abstract class DirectTemplateLookup : ITemplateLookup {
+public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateLookup {
 
     // the aggregate this lookup belongs to, if any
-    private ITemplateLookup? _owner;
+    private ICompiledTemplateLookup? _owner;
 
     // The lookup that the templates and groups found here resolve names from:
     // the aggregate that owns this lookup, or the lookup itself. It never changes
     // once the lookup has been used, so cached results agree on it.
-    internal ITemplateLookup Root => _owner ?? this;
+    internal ICompiledTemplateLookup Root => _owner ?? this;
 
-    public abstract ITemplate? FindTemplate(string name);
+    public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
 
-    public abstract ITemplateGroup? FindGroup(string name);
+    public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
 
-    public abstract ITemplateDictionary? FindDictionary(string name);
+    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
+
+    internal abstract CompiledTemplateInfo? FindTemplateInfo(string name);
+
+    internal abstract TemplateGroup? FindTemplateGroup(string name);
+
+    internal abstract TemplateDictionary? FindTemplateDictionary(string name);
+
+    CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
+
+    TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);
+
+    TemplateDictionary? ICompiledTemplateLookup.FindTemplateDictionary(string name) => FindTemplateDictionary(name);
 
     // true once the lookup has handed out templates or groups bound to its root
-    internal abstract bool HasBeenUsed { get; }
+    protected abstract bool HasBeenUsed { get; }
 
-    internal void AttachTo(ITemplateLookup owner) {
+    internal void AttachTo(TemplateLookupAggregate owner) {
         if (_owner != null) {
             throw new InvalidOperationException("The lookup already belongs to an aggregate.");
         }

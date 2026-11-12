@@ -94,14 +94,14 @@ public class AbstractParserTester : IDisposable {
             templateText,
             "<anonymous>",
             paramNames.Select((name, index) => new FormalParameter(name, index)).ToArray());
-        var templateInfo = new CompiledTemplateInfo(
-            template, _auxGroup ?? TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup);
+        var group = _auxGroup ?? TemplateGroup.InvariantGroup;
+        var templateInfo = new CompiledTemplateInfo(template, group, group);
         return Render(templateInfo, context, expectErrors);
     }
 
     // Standalone compiled templates are not bound to any group
     internal string Render(CompiledTemplate template, TemplateRuntimeContext context, bool expectErrors = false) =>
-        Render(new CompiledTemplateInfo(template, TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup),
+        Render(new CompiledTemplateInfo(template, TemplateGroup.InvariantGroup, TemplateGroup.InvariantGroup),
             context, expectErrors);
 
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {

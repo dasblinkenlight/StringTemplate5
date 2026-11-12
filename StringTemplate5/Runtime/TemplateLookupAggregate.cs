@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace StringTemplate5.Runtime;
 
-public class TemplateLookupAggregate : ITemplateLookup {
+public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup {
 
     private readonly IReadOnlyCollection<DirectTemplateLookup> _lookups;
 
@@ -15,13 +15,25 @@ public class TemplateLookupAggregate : ITemplateLookup {
         }
     }
 
-    public ITemplate? FindTemplate(string name) =>
-        _lookups.Select(lookup => lookup.FindTemplate(name)).FirstOrDefault(t => t != null);
+    public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
 
-    public ITemplateDictionary? FindDictionary(string name) =>
-        _lookups.Select(lookup => lookup.FindDictionary(name)).FirstOrDefault(t => t != null);
+    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
 
-    public ITemplateGroup? FindGroup(string name) =>
-        _lookups.Select(lookup => lookup.FindGroup(name)).FirstOrDefault(t => t != null);
+    public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
+
+    private CompiledTemplateInfo? FindTemplateInfo(string name) =>
+        _lookups.Select(lookup => lookup.FindTemplateInfo(name)).FirstOrDefault(t => t != null);
+
+    private TemplateDictionary? FindTemplateDictionary(string name) =>
+        _lookups.Select(lookup => lookup.FindTemplateDictionary(name)).FirstOrDefault(t => t != null);
+
+    private TemplateGroup? FindTemplateGroup(string name) =>
+        _lookups.Select(lookup => lookup.FindTemplateGroup(name)).FirstOrDefault(t => t != null);
+
+    CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
+
+    TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);
+
+    TemplateDictionary? ICompiledTemplateLookup.FindTemplateDictionary(string name) => FindTemplateDictionary(name);
 
 }

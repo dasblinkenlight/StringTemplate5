@@ -7,30 +7,25 @@ internal class CompileTimeTemplateMessage : TemplateMessage {
 
     private readonly IToken? _token;
 
-    private readonly string _sourceName;
-
     public CompileTimeTemplateMessage(TemplateErrorType errorType, string sourceName,
         IToken? token, Exception? cause, object[] args)
         : base(errorType, cause, args) {
         _token = token;
-        _sourceName = sourceName;
+        Message = sourceName;
     }
 
     public override string Message {
         get {
-            var re = Cause as RecognitionException;
+            // When the cause is a parser exception, the token is its offending token
             var line = 0;
             var charPos = -1;
-            if (re?.OffendingToken != null) {
-                line = re.OffendingToken.Line;
-                charPos = re.OffendingToken.Column;
-            } else if (_token != null) {
+            if (_token != null) {
                 line = _token.Line;
                 charPos = _token.Column;
             }
             var filepos = line + ":" + charPos;
             var format = ErrorType.GetMessageFormat();
-            return _sourceName + " " + filepos + ": " + string.Format(format, _arg0, _arg1, _arg2);
+            return field + " " + filepos + ": " + string.Format(format, _arg0, _arg1, _arg2);
         }
     }
 

@@ -60,6 +60,28 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     [Fact]
+    public void TestImportTemplateFileFromOtherMember() {
+        // importing a template file goes through the aggregate, which finds it in another member
+        WriteFile(Path.Combine("a", "g.stg"), """
+            import "fs2/x.st"
+            main() ::= "<x()>"
+            """);
+        WriteFile(Path.Combine("b", "x.st"), "x() ::= \"from x\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        var st = lookup.FindTemplate("fs1/g/main");
+        Assert.NotNull(st);
+        Assert.Equal("from x", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestAggregateFindsGroupAndDictionaryOfMembers() {
+        WriteFile("g.stg", "a() ::= \"a\"");
+        var lookup = MakeAggregateLookup("dict");
+        Assert.NotNull(lookup.FindGroup("fs/g"));
+        Assert.NotNull(lookup.FindDictionary("rs/typeInit"));
+    }
+
+    [Fact]
     public void TestRootTemplateCallsSiblingWithLogicalName() {
         // templates in the root folder of a named lookup belong to its root group,
         // so they can call each other by their short names
@@ -248,7 +270,7 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Same(results[0], results[1]);
         // the template is bound to the one cached instance of its group file
         var templateInfo = Assert.IsType<CompiledTemplateInfo>(results[0]);
-        Assert.Same(lookup.FindGroup("g"), templateInfo.NativeGroup);
+        Assert.Same(lookup.FindGroup("g"), templateInfo.DefinedIn);
     }
 
     [Fact]

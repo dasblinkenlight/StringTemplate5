@@ -34,6 +34,21 @@ public class TestModelAdaptors : AbstractParserTester {
     }
 
     [Fact]
+    public void TestGroupDictionaryWithCustomAdaptors() {
+        // custom adaptor registries start from the default adaptors, which must cover group dictionaries
+        const string templates = """
+            d ::= ["k":"v"]
+            foo() ::= "<d.k>"
+            """;
+        var group = ParseGroup(templates);
+        var adaptors = BuiltinModelAdaptors.DefaultAdaptors;
+        adaptors.Add(typeof(User), GetUserProperty);
+        var ctx = MakeRuntimeContext(adaptorLookup: adaptors.TryGetValue);
+        Assert.True(group.TryGetTemplate("foo", out var st));
+        Assert.Equal("v", Render(st, ctx));
+    }
+
+    [Fact]
     public void TestSimpleAdaptor() {
         const string templates = "foo(x) ::= \"<x.id>: <x.name>\"\n";
         var group = ParseGroup(templates);

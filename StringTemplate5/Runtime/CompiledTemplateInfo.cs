@@ -2,14 +2,10 @@ using System.Collections.Generic;
 
 namespace StringTemplate5.Runtime;
 
-// A template "instance": compiled code plus the context it runs in.
-// NativeGroup is the "defined-in" group, used for super/imported lookups.
-// NativeLookup is the "resolve-from" lookup, used for names called from the template;
-// it can differ from NativeGroup, which is what makes polymorphic lookup possible.
 internal record CompiledTemplateInfo(
     CompiledTemplate Template,
-    TemplateGroup NativeGroup,
-    ITemplateLookup NativeLookup) : ITemplate {
+    TemplateGroup DefinedIn,
+    TemplateGroup ResolveFrom) : ITemplate {
 
     public string Name => Template.Name;
 

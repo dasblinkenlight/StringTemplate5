@@ -44,6 +44,7 @@ public enum TemplateErrorType {
     InvalidDelimiter,
     DuplicateParameterName,
     ZipGroupRequiresTemplate,
+    FunctionArgumentCountMismatch,
     // Run-time errors
     WriteIoError
 }
@@ -92,6 +93,7 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.InvalidDelimiter] = "Invalid template delimiter {0}, must be single-character string",
         [TemplateErrorType.DuplicateParameterName] = "Template already has a parameter called {0}",
         [TemplateErrorType.ZipGroupRequiresTemplate] = "Zip group of {0} elements needs to be mapped to a template group with {0} parameters",
+        [TemplateErrorType.FunctionArgumentCountMismatch] = "function {0} expects a single argument",
         [TemplateErrorType.WriteIoError] = "error writing output caused by"
     };
 

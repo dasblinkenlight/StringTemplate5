@@ -168,6 +168,7 @@ internal class TemplateCompiler {
         Expression.Add(iterationCountParam, Expression.Constant(1)), typeof(object));
     private static readonly ParameterExpression[] lambdaParams = [writerParam, contextParam, iterationCountParam];
     private static readonly ConstantExpression nullStrExpr = Expression.Constant(null, typeof(string));
+    private static readonly ConstantExpression nullObjExpr = Expression.Constant(null, typeof(object));
     private static readonly ConstantExpression nullStrArrayExpr = Expression.Constant(null, typeof(string[]));
     private static readonly ConstantExpression emptyObjArrayExpr = Expression.Constant(Array.Empty<object>());
     private static readonly ConstantExpression zeroExpr = Expression.Constant(0);
@@ -364,8 +365,11 @@ internal class TemplateCompiler {
             Expression options = nullStrArrayExpr;
             if (element.option().Length != 0) {
                 var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
-                foreach (var optExpr in element.option().Select(VisitOption).OfType<OptionResult>()) {
-                    initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
+                foreach (var optExpr in element.option().Select(VisitOption)) {
+                    // invalid options have been reported, and are left out
+                    if (optExpr != null) {
+                        initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
+                    }
                 }
                 options = Expression.NewArrayInit(typeof(string), initializers);
             }
@@ -458,13 +462,13 @@ internal class TemplateCompiler {
         return new ConditionalResult(res);
     }
 
-    private CodeGenResult VisitOption(TemplateParser.OptionContext optCtx) {
+    private OptionResult? VisitOption(TemplateParser.OptionContext optCtx) {
         var optName = optCtx.ID().GetText();
         var optLookup = _supportedOptions.TryGetValue(optName, out var opt);
         if (!optLookup) {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption,
                 optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
-            return DefaultResult;
+            return null;
         }
         var oldIndirect = _isIndirect;
         try {
@@ -607,7 +611,13 @@ internal class TemplateCompiler {
             if (!Builtins.TryGetValue(invoke.Name, out var builtin)) {
                 return new ExpressionResult(RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args));
             }
-            var arg = GetSingleArg(invoke.Args);
+            if (invoke.Args is not ArgListResult argList || argList.Exprs.Length != 1) {
+                var nameToken = primary.invoke().ID().Symbol;
+                _errorListener.CompileTimeError(TemplateErrorType.FunctionArgumentCountMismatch,
+                    nameToken.TokenSource.SourceName, nameToken, null, invoke.Name);
+                return new ExpressionResult(nullObjExpr);
+            }
+            var arg = argList.Exprs[0];
             if (builtin.RequiresString) {
                 arg = Expression.Call(contextParam, checkIsStringMethodInfo, arg, Expression.Constant(invoke.Name));
             }
@@ -693,13 +703,6 @@ internal class TemplateCompiler {
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
-    private Expression GetSingleArg(ArgsResult args) => args switch {
-        ArgListResult argList => argList.Exprs.Length == 1 ? argList.Exprs[0] : throw new InvalidOperationException(),
-        _ => throw new InvalidOperationException()
-    };
-
-    private static CodeGenResult DefaultResult { get; } = new NullResult();
-
     private class ParseErrorListener : BaseErrorListener {
         private readonly ITemplateErrorListener _listener;
         private readonly TemplateCompiler _compilerVisitor;
@@ -744,7 +747,6 @@ internal class TemplateCompiler {
     }
 
     private abstract record CodeGenResult;
-    private record NullResult : CodeGenResult;
     private record TemplateGenResult(BlockExpression Block) : CodeGenResult;
     private record ElementResult(Expression[] Exprs) : CodeGenResult;
     private record SingleElementResult(Expression Expr) : CodeGenResult;

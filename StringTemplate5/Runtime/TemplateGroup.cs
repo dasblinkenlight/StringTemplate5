@@ -18,7 +18,7 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal IEnumerable<string> TemplateNames => _templates.Keys;
 
-    internal ITemplateLookup? RootLookup { get; init; }
+    internal ICompiledTemplateLookup? RootLookup { get; init; }
 
     internal string? MyLocation { get; init; }
 
@@ -74,7 +74,7 @@ internal partial class TemplateGroup : ITemplateGroup {
             dictionary = res1;
             return true;
         }
-        var res = RootLookup?.FindDictionary(name);
+        var res = RootLookup?.FindTemplateDictionary(name);
         if (res != null) {
             dictionary = res;
             return true;
@@ -104,12 +104,12 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     // Templates found through the root lookup count as defined in this group.
     private CompiledTemplate? LookUpTemplate(string name) =>
-        (RootLookup?.FindTemplate($"{MyLocation}/{name}") as CompiledTemplateInfo)?.Template;
+        RootLookup?.FindTemplateInfo($"{MyLocation}/{name}")?.Template;
 
     public ITemplateDictionary? FindDictionary(string name) =>
-        _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindDictionary(name);
+        _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindTemplateDictionary(name);
 
-    public ITemplateGroup? FindGroup(string name) => RootLookup?.FindGroup(name);
+    public ITemplateGroup? FindGroup(string name) => RootLookup?.FindTemplateGroup(name);
 
     internal bool TryLookUpImportedTemplate(
         string name,

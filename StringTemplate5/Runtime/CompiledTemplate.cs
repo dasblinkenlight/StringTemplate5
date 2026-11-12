@@ -15,7 +15,7 @@ internal class CompiledTemplate {
 
     public string Name { get; }
     public string Description { get; }
-    public IReadOnlyList<IFormalParameter> Parameters => _parameters;
+    public IReadOnlyList<FormalParameter> Parameters => _parameters;
     public int RequiredParameterCount { get; }
     public bool IsEmpty => ReferenceEquals(_impl, EmptyImplementation);
     public bool IsAnonymous => Name.StartsWith(AnonymousSubtemplatePrefix);
