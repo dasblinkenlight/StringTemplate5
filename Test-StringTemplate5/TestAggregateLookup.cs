@@ -248,7 +248,7 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Same(results[0], results[1]);
         // the template is bound to the one cached instance of its group file
         var templateInfo = Assert.IsType<CompiledTemplateInfo>(results[0]);
-        Assert.Same(lookup.FindGroup("g"), templateInfo.NativeGroup);
+        Assert.Same(lookup.FindGroup("g"), templateInfo.DefinedIn);
     }
 
     [Fact]

@@ -120,10 +120,11 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                         TemplateErrorType.MismatchedTemplateName, "", null, null, lookupKey, template.Name);
                     template = null;
                 }
-                // Standalone templates are defined in the group of their folder and resolve from the root lookup
-                res = template != null ?
-                    new CompiledTemplateInfo(template, FindFolderGroup(lookupKeyBase, lastSeparatorIndex), Root) :
-                    null;
+                // Standalone templates are defined in the group of their folder and resolve names from it
+                if (template != null) {
+                    var folderGroup = FindFolderGroup(lookupKeyBase, lastSeparatorIndex);
+                    res = new CompiledTemplateInfo(template, folderGroup, folderGroup);
+                }
             }
         }
         // When another thread cached the same group file first, take the template from its instance,

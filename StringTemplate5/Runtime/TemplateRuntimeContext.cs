@@ -17,7 +17,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private readonly ITemplateLookup _contextLookup;
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"),
-        TemplateGroup.InvariantGroup, ITemplateLookup.NullLookup, [], null);
+        TemplateGroup.InvariantGroup, TemplateGroup.InvariantGroup, [], null);
 
     private readonly CultureInfo _culture;
 
@@ -96,7 +96,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         ITemplateWritingController controller,
         CompiledTemplateInfo templateInfo
     ) => ExecuteTemplate(templateInfo.Template,
-        templateInfo.NativeGroup, templateInfo.NativeLookup,
+        templateInfo.DefinedIn, templateInfo.ResolveFrom,
         writer, controller, BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
 
     private int WriteEnumerator(
@@ -212,8 +212,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             using var writer = new StringWriter();
             var argsObj = BuildFrameForTemplate(templateInfo, amendedArgs);
             ExecuteTemplate(template,
-                templateInfo.NativeGroup,
-                templateInfo.NativeLookup,
+                templateInfo.DefinedIn,
+                templateInfo.ResolveFrom,
                 writer, MakeNestedController(preserveIndentation), argsObj, iterationCount++);
             res.Add(writer.ToString());
         }
@@ -279,7 +279,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return null;
     }
 
-    // Anonymous subtemplates inherit the defined-in group and resolve-from lookup of the enclosing frame.
+    // Anonymous subtemplates inherit the defined-in and resolve-from groups of the enclosing frame.
     public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
         _topFrame.BindSubtemplate(subtemplate);
 
@@ -302,14 +302,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return ExecuteTemplateToString(template, templateInfo, preserveIndentation, locals, iterationNumber);
     }
 
-    // Template defaults of parameters run in the group and lookup of the template that declares them
+    // Template defaults of parameters run in the defined-in and resolve-from groups of the template that declares them
     private string RunTopLevelTemplateWithTemporaryLocals(
         CompiledTemplate template,
         CompiledTemplateInfo declaringTemplate,
         object?[] locals
     ) => ExecuteTemplateToString(template, declaringTemplate, preserveIndentation: true, locals, iterationNumber: 0);
 
-    // Runs a template in the group and lookup of the given template instance, reporting errors it raises
+    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises
     private string ExecuteTemplateToString(
         CompiledTemplate template,
         CompiledTemplateInfo binding,
@@ -320,8 +320,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         using var writer = new StringWriter();
         try {
             ExecuteTemplate(template,
-                binding.NativeGroup,
-                binding.NativeLookup,
+                binding.DefinedIn,
+                binding.ResolveFrom,
                 writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
         } catch (InvalidOperationException) {
             throw;
@@ -491,16 +491,16 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private int ExecuteTemplate(
         CompiledTemplate template,
-        TemplateGroup templateGroup,
-        ITemplateLookup templateLookup,
+        TemplateGroup definedIn,
+        TemplateGroup resolveFrom,
         TextWriter writer,
         ITemplateWritingController controller,
         object?[] locals,
         int iterationCount
     ) {
         _topFrame = new ContextFrame(template,
-            templateGroup,
-            templateLookup,
+            definedIn,
+            resolveFrom,
             locals, _topFrame);
         var tmpController = Controller;
         try {
@@ -540,17 +540,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         public ContextFrame? Parent { get; }
         private readonly int _stackDepth;
         private readonly CompiledTemplate _template;
-        private readonly TemplateGroup _templateGroup;
-        private readonly ITemplateLookup _templateLookup;
+        private readonly TemplateGroup _definedIn;
+        private readonly TemplateGroup _resolveFrom;
         private readonly object?[] _locals;
 
         public ContextFrame(CompiledTemplate template,
-            TemplateGroup templateGroup,
-            ITemplateLookup templateLookup,
+            TemplateGroup definedIn,
+            TemplateGroup resolveFrom,
             object?[] locals, ContextFrame? parent) {
             _template = template;
-            _templateGroup = templateGroup;
-            _templateLookup = templateLookup;
+            _definedIn = definedIn;
+            _resolveFrom = resolveFrom;
             _locals = locals;
             Parent = parent;
             _stackDepth = (parent?._stackDepth ?? 0) + 1;
@@ -579,8 +579,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                     return true;
                 }
                 // dictionaries come from the group where the template is defined first,
-                // then from the resolve-from lookup
-                dictionary ??= scope._templateGroup.FindDictionary(name) ?? scope._templateLookup.FindDictionary(name);
+                // then from the resolve-from group
+                dictionary ??= scope._definedIn.FindDictionary(name) ?? scope._resolveFrom.FindDictionary(name);
                 scope = scope.Parent;
             } while (scope != null);
             if (skipDictionaries) {
@@ -591,25 +591,17 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             return value != null;
         }
 
-        // Names called from the template are resolved from the resolve-from group first,
-        // falling back on the defined-in group. Lookups that are not groups (e.g. the root
-        // lookup of standalone template files) keep resolving from the defined-in group.
-        public CompiledTemplateInfo? FindTemplate(string name) {
-            if (_templateLookup is not TemplateGroup resolveFrom) {
-                return _templateGroup.FindTemplateInfo(name);
-            }
-            // The callee keeps the caller's resolve-from group (polymorphic behavior).
-            // There is no fallback on the defined-in group: the resolve-from group is that group,
-            // or imports it, so it already reaches every template the defined-in group could find.
-            return resolveFrom.FindTemplateInfo(name);
-        }
+        // Names called from the template are resolved from the resolve-from group,
+        // and the callee keeps it (polymorphic behavior). There is no fallback on the defined-in group:
+        // the resolve-from group is that group, or imports it, so it already reaches every template
+        // the defined-in group could find.
+        public CompiledTemplateInfo? FindTemplate(string name) => _resolveFrom.FindTemplateInfo(name);
 
         // super.x() is looked up among the imports of the defined-in group,
-        // but keeps the resolve-from lookup of the caller.
+        // but keeps the resolve-from group of the caller.
         public bool TryGetImportedTemplate(string name, [MaybeNullWhen(returnValue: false)] out CompiledTemplateInfo template) {
-            if (_templateGroup.TryLookUpImportedTemplate(name, out var res, out var definedIn)) {
-                template = new CompiledTemplateInfo(res, definedIn,
-                    _templateLookup is TemplateGroup resolveFrom ? resolveFrom : definedIn);
+            if (_definedIn.TryLookUpImportedTemplate(name, out var res, out var definedIn)) {
+                template = new CompiledTemplateInfo(res, definedIn, _resolveFrom);
                 return true;
             }
             template = null;
@@ -617,7 +609,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
 
         public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
-            new(subtemplate, _templateGroup, _templateLookup);
+            new(subtemplate, _definedIn, _resolveFrom);
 
         /** If an instance of x is enclosed in a y which is in a z, return
          *  a String of these instance names in order from topmost to lowest;
