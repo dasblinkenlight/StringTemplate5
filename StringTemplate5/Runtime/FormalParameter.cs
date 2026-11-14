@@ -8,6 +8,8 @@ internal class FormalParameter : IFormalParameter {
 
     public bool IsImplicit { get; }
 
+    public bool IsRequired => DefaultValueText == null;
+
     public object? DefaultValue { get; }
 
     public CompiledTemplate? TemplateDefault { get; private set; }
