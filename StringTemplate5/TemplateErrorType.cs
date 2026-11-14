@@ -49,6 +49,7 @@ public enum TemplateErrorType {
     NoSuchDictionary,
     TemplateNotPublic,
     DictionaryNotPublic,
+    UnreachableTemplate,
     // Run-time errors
     WriteIoError
 }
@@ -102,6 +103,7 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.NoSuchDictionary] = "no such dictionary: {0}",
         [TemplateErrorType.TemplateNotPublic] = "template {0} is not public",
         [TemplateErrorType.DictionaryNotPublic] = "dictionary {0} is not public",
+        [TemplateErrorType.UnreachableTemplate] = "template {0} is not public and is never used",
         [TemplateErrorType.WriteIoError] = "error writing output caused by"
     };
 

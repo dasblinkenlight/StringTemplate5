@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
@@ -38,8 +39,9 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
     // Reads and checks everything the member lookups hold, then stops reading their sources.
     // Returns false if a member has reported errors; every member is frozen either way.
     internal bool Freeze() {
-        var groups = LoadAllGroups();
-        return _lookups.Select(lookup => lookup.Freeze(groups)).ToList().All(frozenWithoutErrors => frozenWithoutErrors);
+        // the groups of all members are checked together: a group of one member can import a group of another
+        TemplateReferenceChecker.Check(LoadAllGroups(), this);
+        return _lookups.Select(lookup => lookup.StopReadingSource()).ToList().All(withoutErrors => withoutErrors);
     }
 
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);

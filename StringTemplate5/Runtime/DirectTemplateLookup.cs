@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
@@ -31,10 +32,14 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
 
     // Reads and checks everything the lookup holds, then stops reading its source.
     // Returns false if the lookup has reported errors, then or earlier; it is frozen either way.
-    internal bool Freeze() => Freeze(LoadAllGroups());
+    internal bool Freeze() {
+        TemplateReferenceChecker.Check(LoadAllGroups(), Root);
+        return StopReadingSource();
+    }
 
-    // Freezes the lookup as one of the lookups that hold the given groups
-    internal abstract bool Freeze(IReadOnlyCollection<TemplateGroup> allGroups);
+    // Stops reading the source, once everything in it has been read and checked.
+    // Returns false if the lookup has reported errors.
+    internal abstract bool StopReadingSource();
 
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 

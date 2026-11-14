@@ -172,13 +172,10 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return FindTemplateGroup(folderName)!;
     }
 
-    // Reads every group, checks the references between their templates, and stops reading the source:
-    // from then on, the lookup answers from what it has read. The templates and dictionaries kept in their
+    // From here on, the lookup answers from what it has read. The templates and dictionaries kept in their
     // own files are cached under their names first, as they would be when found by name.
-    internal override bool Freeze(IReadOnlyCollection<TemplateGroup> allGroups) {
-        var groups = LoadAllGroups();
-        TemplateReferenceChecker.Check(groups, _errorListener, Root, allGroups);
-        foreach (var group in groups) {
+    internal override bool StopReadingSource() {
+        foreach (var group in LoadAllGroups()) {
             group.Freeze();
         }
         _cacheLock.EnterWriteLock();
@@ -340,6 +337,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         var templates = new Dictionary<string,CompiledTemplate>();
         AddTemplateWithRegions(templates, templateInfo.Name, templateInfo.Template);
         return new TemplateGroup(templates, new Dictionary<string,TemplateDictionary>()) {
+            ErrorListener = _errorListener,
             RootLookup = Root,
             MyLocation = separatorIndex >= 0 ? templateName[..separatorIndex] : string.Empty
         };

@@ -64,7 +64,8 @@ public class TestPublicNames : AbstractParserTester {
                 "dictionary e is not public", "dictionary e is not public"
             ],
             Errors);
-        Assert.Empty(Warnings);
+        // freezing has found that nothing can use h
+        Assert.Equal(["template h is not public and is never used"], Warnings);
     }
 
     [Fact]

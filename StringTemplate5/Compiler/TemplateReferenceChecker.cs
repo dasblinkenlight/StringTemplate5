@@ -9,11 +9,10 @@ namespace StringTemplate5.Compiler;
 // A group that marks names public is checked exactly: only what its public templates reach is checked,
 // and every call must resolve. Any other group is checked template by template, and a call that does not
 // resolve is accepted when a group importing it can supply the template, as that group may be the one in use.
+// What is found is reported to the listener of the group concerned.
 internal sealed class TemplateReferenceChecker {
 
     private readonly IReadOnlyCollection<TemplateGroup> _groups;
-
-    private readonly ITemplateErrorListener _errorListener;
 
     // the lookup that finds templates by their full names, ahead of the group, as the runtime does
     private readonly ICompiledTemplateLookup? _lookup;
@@ -24,26 +23,45 @@ internal sealed class TemplateReferenceChecker {
     // templates of dictionaries that have been checked, each with the template instance that uses the dictionary
     private readonly HashSet<(CompiledTemplate, CompiledTemplateInfo)> _visitedDictionaryTemplates = [];
 
-    private TemplateReferenceChecker(
-        IReadOnlyCollection<TemplateGroup> groups,
-        ITemplateErrorListener errorListener,
-        ICompiledTemplateLookup? lookup
-    ) {
+    // The templates that have been reached, as compiled code and as names in the groups that define them:
+    // a template kept in its own file is compiled once for its group, and once more when it is found by name
+    private readonly HashSet<CompiledTemplate> _reachedTemplates = [];
+
+    private readonly HashSet<(TemplateGroup, string)> _reachedNames = [];
+
+    // the groups in which a checked template calls a template by a computed name
+    private readonly HashSet<TemplateGroup> _groupsWithIndirectCalls = [];
+
+    private TemplateReferenceChecker(IReadOnlyCollection<TemplateGroup> groups, ICompiledTemplateLookup? lookup) {
         _groups = groups;
-        _errorListener = errorListener;
         _lookup = lookup;
     }
 
-    // Checks the given groups. The groups that can import them are all the groups, or the given ones.
-    public static void Check(
-        IReadOnlyCollection<TemplateGroup> groups,
-        ITemplateErrorListener errorListener,
-        ICompiledTemplateLookup? lookup = null,
-        IReadOnlyCollection<TemplateGroup>? allGroups = null
-    ) {
-        var checker = new TemplateReferenceChecker(allGroups ?? groups, errorListener, lookup);
+    // Checks the given groups, which are all the groups that can import one another
+    public static void Check(IReadOnlyCollection<TemplateGroup> groups, ICompiledTemplateLookup? lookup = null) {
+        var checker = new TemplateReferenceChecker(groups, lookup);
         foreach (var group in groups) {
             checker.CheckGroup(group);
+        }
+        foreach (var group in groups.Where(g => g.HasPublicNames)) {
+            checker.WarnAboutUnreachableTemplates(group);
+        }
+    }
+
+    // A template that is not public, and that no checked template reaches, cannot be used: code outside the
+    // templates only finds public templates. Nothing is said about a group when a template running in it, or in
+    // a group importing it, calls a template by a computed name, which may be the name of any of its templates.
+    private void WarnAboutUnreachableTemplates(TemplateGroup group) {
+        if (_groupsWithIndirectCalls.Any(caller => caller == group || caller.Imports(group))) {
+            return;
+        }
+        var unreachable = group.Templates.Where(t =>
+            !TemplateGroup.IsRegionName(t.Key) &&
+            !group.PublicTemplates.Contains(t.Key) &&
+            !_reachedTemplates.Contains(t.Value) &&
+            !_reachedNames.Contains((group, t.Value.Name)));
+        foreach (var (name, _) in unreachable) {
+            group.ErrorListener.RuntimeWarning(TemplateErrorType.UnreachableTemplate, name);
         }
     }
 
@@ -58,7 +76,7 @@ internal sealed class TemplateReferenceChecker {
             if (group.FindTemplateInfo(name) is { } template) {
                 Visit(template);
             } else {
-                _errorListener.CompileTimeError(
+                group.ErrorListener.CompileTimeError(
                     TemplateErrorType.PublicTemplateUndefined, string.Empty, null, null, name);
             }
         }
@@ -68,6 +86,8 @@ internal sealed class TemplateReferenceChecker {
         if (!_visited.Add(template)) {
             return;
         }
+        _reachedTemplates.Add(template.Template);
+        _reachedNames.Add((template.DefinedIn, template.Template.Name));
         CheckReferences(template.Template, template);
         // template defaults of parameters run in the groups of the template that declares them
         foreach (var parameter in template.Template.Parameters) {
@@ -97,24 +117,26 @@ internal sealed class TemplateReferenceChecker {
                     owner = binding.ResolveFrom.FindGroupOfLookedUpTemplate(name);
                 }
                 if (owner != null && !IsAccessible(owner, owner.PublicTemplates, name, binding.ResolveFrom)) {
-                    Report(TemplateErrorType.TemplateNotPublic, reference);
+                    Report(TemplateErrorType.TemplateNotPublic, reference, binding);
                 }
                 if (callee != null) {
                     Visit(callee);
                 } else if (binding.ResolveFrom.HasPublicNames || !IsSuppliedByImporter(binding.ResolveFrom, name)) {
-                    Report(TemplateErrorType.NoSuchTemplate, reference);
+                    Report(TemplateErrorType.NoSuchTemplate, reference, binding);
                 }
             } else if (reference.Kind == TemplateReferenceKind.SuperTemplate) {
                 // super is looked up among the imports of the defined-in group, and keeps the resolve-from group
                 if (binding.DefinedIn.TryLookUpImportedTemplate(reference.Name!, out var template, out var definedIn)) {
                     Visit(new CompiledTemplateInfo(template, definedIn, binding.ResolveFrom));
                 } else {
-                    Report(TemplateErrorType.NoImportedTemplate, reference);
+                    Report(TemplateErrorType.NoImportedTemplate, reference, binding);
                 }
             } else if (reference.Kind == TemplateReferenceKind.DictionaryOrAttribute) {
                 CheckDictionary(reference, binding);
+            } else {
+                // an indirect reference has no name to check
+                _groupsWithIndirectCalls.Add(binding.ResolveFrom);
             }
-            // indirect references have no name to check
         }
     }
 
@@ -128,7 +150,7 @@ internal sealed class TemplateReferenceChecker {
         if (dictionary != null) {
             var owner = dictionary.Group.Value;
             if (!IsAccessible(owner, owner.PublicDictionaries, name, binding.ResolveFrom)) {
-                Report(TemplateErrorType.DictionaryNotPublic, reference);
+                Report(TemplateErrorType.DictionaryNotPublic, reference, binding);
             }
             foreach (var template in dictionary.Dictionary.Templates) {
                 // a template of a dictionary may refer to the dictionary itself
@@ -137,7 +159,7 @@ internal sealed class TemplateReferenceChecker {
                 }
             }
         } else if (name.Contains('/') && _reported.Add(reference)) {
-            _errorListener.Warning(
+            binding.DefinedIn.ErrorListener.Warning(
                 TemplateErrorType.NoSuchDictionary, reference.Token.TokenSource.SourceName, reference.Token, name);
         }
     }
@@ -161,9 +183,10 @@ internal sealed class TemplateReferenceChecker {
     // The same reference can fail in several resolve-from groups; it is reported once
     private readonly HashSet<TemplateReference> _reported = [];
 
-    private void Report(TemplateErrorType errorType, TemplateReference reference) {
+    // Reports to the listener of the group that defines the template with the reference
+    private void Report(TemplateErrorType errorType, TemplateReference reference, CompiledTemplateInfo binding) {
         if (_reported.Add(reference)) {
-            _errorListener.CompileTimeError(
+            binding.DefinedIn.ErrorListener.CompileTimeError(
                 errorType, reference.Token.TokenSource.SourceName, reference.Token, null, reference.Name!);
         }
     }

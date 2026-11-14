@@ -331,4 +331,67 @@ public class TestTemplateReferenceChecker : AbstractParserTester {
         AssertSingleError("dictionary fs2/d is not public");
     }
 
+    [Fact]
+    public void TestUnreachableTemplates() {
+        // c and d are not public, and are only used by each other; regions are left out
+        var group = ParseGroup("""
+            public a() ::= "<b()>[<@r>x<@end>]"
+            b() ::= "b"
+            c() ::= "<d()>"
+            d() ::= "d"
+            """);
+        CheckReferences(group);
+        Assert.Empty(Errors);
+        Assert.Equal(
+            ["template c is not public and is never used", "template d is not public and is never used"],
+            Warnings);
+    }
+
+    [Fact]
+    public void TestTemplateUsedByImportingGroupIsReachable() {
+        var baseGroup = ParseGroup("""
+            public a() ::= "a"
+            c() ::= "c"
+            """);
+        var derived = ParseGroup("x() ::= \"<c()>\"");
+        derived.ImportTemplates(baseGroup);
+        CheckReferences(baseGroup, derived);
+        Assert.Empty(Warnings);
+    }
+
+    [Fact]
+    public void TestComputedNameInGroupLeavesItsTemplatesAlone() {
+        // the computed name may be c
+        var group = ParseGroup("""
+            public a(n) ::= "<(n)()>"
+            c() ::= "c"
+            """);
+        CheckReferences(group);
+        Assert.Empty(Warnings);
+    }
+
+    [Fact]
+    public void TestComputedNameInImportingGroupLeavesTemplatesAlone() {
+        var baseGroup = ParseGroup("""
+            public a() ::= "a"
+            c() ::= "c"
+            """);
+        var derived = ParseGroup("x(n) ::= \"<(n)()>\"");
+        derived.ImportTemplates(baseGroup);
+        CheckReferences(baseGroup, derived);
+        Assert.Empty(Warnings);
+    }
+
+    [Fact]
+    public void TestComputedNameInOtherGroupDoesNotReachTemplate() {
+        // a group that does not import the group of c cannot call c by a computed name
+        var group = ParseGroup("""
+            public a() ::= "a"
+            c() ::= "c"
+            """);
+        var other = ParseGroup("x(n) ::= \"<(n)()>\"");
+        CheckReferences(group, other);
+        Assert.Equal(["template c is not public and is never used"], Warnings);
+    }
+
 }
