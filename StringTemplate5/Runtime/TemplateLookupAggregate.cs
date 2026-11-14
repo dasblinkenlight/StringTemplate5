@@ -34,6 +34,13 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
     internal IReadOnlyCollection<TemplateGroup> LoadAllGroups() =>
         _lookups.SelectMany(lookup => lookup.LoadAllGroups()).ToList();
 
+    // Reads and checks everything the member lookups hold, then stops reading their sources.
+    // Returns false if a member has reported errors; every member is frozen either way.
+    internal bool Freeze() {
+        var groups = LoadAllGroups();
+        return _lookups.Select(lookup => lookup.Freeze(groups)).ToList().All(frozenWithoutErrors => frozenWithoutErrors);
+    }
+
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 
     TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);

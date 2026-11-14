@@ -28,6 +28,13 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
     // Reads every group the lookup holds
     internal abstract IReadOnlyCollection<TemplateGroup> LoadAllGroups();
 
+    // Reads and checks everything the lookup holds, then stops reading its source.
+    // Returns false if the lookup has reported errors, then or earlier; it is frozen either way.
+    internal bool Freeze() => Freeze(LoadAllGroups());
+
+    // Freezes the lookup as one of the lookups that hold the given groups
+    internal abstract bool Freeze(IReadOnlyCollection<TemplateGroup> allGroups);
+
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 
     TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);

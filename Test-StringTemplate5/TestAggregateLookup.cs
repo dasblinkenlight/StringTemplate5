@@ -1,3 +1,5 @@
+using StringTemplate5;
+using StringTemplate5.Compiler.ErrorReporting;
 using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
@@ -231,6 +233,83 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Equal(2, groups.Count);
         Assert.Contains(groups, g => g.TryGetTemplate("x", out _));
         Assert.Contains(groups, g => g.TryGetTemplate("y", out _));
+    }
+
+    [Fact]
+    public void TestFrozenLookupDoesNotReadItsSource() {
+        WriteFile("a.st", "a() ::= \"[<@r>a<@end>]<d1/b()><g/x()>\"");
+        WriteFile("d.std", "d ::= [\"k\":\"root\"]");
+        WriteFile("g.stg", "x() ::= \"x\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "e.std"), "e ::= [\"k\":\"folder\"]");
+        var lookup = MakeFilesystemLookup();
+        // a folder that is not there is remembered as such
+        Assert.Null(lookup.FindGroup("missing"));
+        Assert.True(lookup.Freeze());
+        Assert.Empty(Errors);
+        // what is added or removed afterwards makes no difference
+        WriteFile("late.st", "late() ::= \"late\"");
+        WriteFile(Path.Combine("late", "c.st"), "c() ::= \"c\"");
+        File.Delete(Path.Combine(Root.FullName, "a.st"));
+        File.Delete(Path.Combine(Root.FullName, "d.std"));
+        Directory.Delete(Path.Combine(Root.FullName, "d1"), recursive: true);
+        Assert.Null(lookup.FindTemplate("late"));
+        Assert.Null(lookup.FindGroup("late"));
+        Assert.Null(lookup.FindDictionary("late"));
+        Assert.NotNull(lookup.FindGroup("d1"));
+        Assert.NotNull(lookup.FindDictionary("d"));
+        Assert.NotNull(lookup.FindDictionary("d1/e"));
+        var st = lookup.FindTemplate("a");
+        Assert.NotNull(st);
+        Assert.Equal("[a]bx", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestFreezeReportsUnresolvedCall() {
+        WriteFile("a.st", "a() ::= \"<missing()>\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.False(lookup.Freeze());
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("no such template: missing", error);
+    }
+
+    [Fact]
+    public void TestFreezeReportsFileThatDoesNotCompile() {
+        WriteFile("a.st", "a() ::= \"a\"");
+        WriteFile("b.st", "b( ::= \"b\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.False(lookup.Freeze());
+        Assert.NotEmpty(Errors);
+        Assert.NotNull(lookup.FindTemplate("a"));
+        Assert.Null(lookup.FindTemplate("b"));
+    }
+
+    [Fact]
+    public void TestFreezeAggregate() {
+        // x is called across the member lookups; the call to missing fails in the second one
+        WriteFile(Path.Combine("a", "x.st"), "x() ::= \"x\"");
+        WriteFile(Path.Combine("b", "y.st"), "y() ::= \"<fs1/x()><missing()>\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        Assert.False(lookup.Freeze());
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("no such template: missing", error);
+        // both members are frozen
+        WriteFile(Path.Combine("a", "late.st"), "late() ::= \"late\"");
+        WriteFile(Path.Combine("b", "late.st"), "late() ::= \"late\"");
+        Assert.Null(lookup.FindTemplate("fs1/late"));
+        Assert.Null(lookup.FindTemplate("fs2/late"));
+        Assert.NotNull(lookup.FindTemplate("fs1/x"));
+    }
+
+    [Fact]
+    public void TestErrorCountingListener() {
+        var listener = new ErrorCountingListener(new BufferedErrorListener());
+        var msg = new GenericTemplateMessage(TemplateErrorType.WriteIoError, null, []);
+        listener.CompileTimeError(msg);
+        listener.RuntimeError(msg);
+        listener.IOError(msg);
+        listener.Warning(msg);
+        Assert.Equal(3, listener.ErrorCount);
     }
 
     [Fact]

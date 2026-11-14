@@ -34,12 +34,14 @@ internal sealed class TemplateReferenceChecker {
         _lookup = lookup;
     }
 
+    // Checks the given groups. The groups that can import them are all the groups, or the given ones.
     public static void Check(
         IReadOnlyCollection<TemplateGroup> groups,
         ITemplateErrorListener errorListener,
-        ICompiledTemplateLookup? lookup = null
+        ICompiledTemplateLookup? lookup = null,
+        IReadOnlyCollection<TemplateGroup>? allGroups = null
     ) {
-        var checker = new TemplateReferenceChecker(groups, errorListener, lookup);
+        var checker = new TemplateReferenceChecker(allGroups ?? groups, errorListener, lookup);
         foreach (var group in groups) {
             checker.CheckGroup(group);
         }

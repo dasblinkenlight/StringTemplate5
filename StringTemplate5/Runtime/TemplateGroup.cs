@@ -18,6 +18,11 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal IEnumerable<string> TemplateNames => _templates.Keys;
 
+    // the group's own templates and dictionaries
+    internal IReadOnlyDictionary<string,CompiledTemplate> Templates => _templates;
+
+    internal IReadOnlyDictionary<string,TemplateDictionary> Dictionaries => _dictionaries;
+
     internal IEnumerable<TemplateGroup> ImportedGroups => _imported;
 
     internal ICompiledTemplateLookup? RootLookup { get; init; }
