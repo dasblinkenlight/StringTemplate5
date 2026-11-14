@@ -171,20 +171,20 @@ public class AbstractParserTester : IDisposable {
         GC.SuppressFinalize(this);
     }
 
-    private class TestTemplateLookup : ITemplateLookup {
-        private readonly ITemplateGroup _group;
+    // Finds templates by name in a group, as a lookup finds them by their full names
+    private class TestTemplateLookup : ICompiledTemplateLookup {
+        private readonly TemplateGroup _group;
 
         public TestTemplateLookup(ITemplateGroup group) {
-            _group = group;
+            _group = (TemplateGroup)group;
         }
 
-        public ITemplate? FindTemplate(string name) =>
-           _group.TryGetTemplate(name, out var template) ? template : null;
+        public CompiledTemplateInfo? FindTemplateInfo(string name) => _group.FindTemplateInfo(name);
 
-        public ITemplateDictionary? FindDictionary(string name) =>
-           _group.TryGetDictionary(name, out var dict) ? dict : null;
+        public TemplateGroup FindTemplateGroup(string name) =>
+            throw new NotImplementedException();
 
-        public ITemplateGroup FindGroup(string name) =>
+        public TemplateDictionaryInfo FindDictionaryInfo(string name) =>
             throw new NotImplementedException();
 
     }

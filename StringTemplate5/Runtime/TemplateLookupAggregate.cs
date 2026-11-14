@@ -15,9 +15,10 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
         }
     }
 
-    public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
+    public ITemplate? FindTemplate(string name) => TemplateGroup.AsPublicTemplate(FindTemplateInfo(name), name);
 
-    public ITemplateDictionary? FindDictionary(string name) => FindDictionaryInfo(name)?.Dictionary;
+    public ITemplateDictionary? FindDictionary(string name) =>
+        TemplateGroup.AsPublicDictionary(FindDictionaryInfo(name), name);
 
     public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
 

@@ -433,6 +433,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return new TemplateGroup(templates, dictionaries) {
             PublicTemplates = publicTemplates,
             PublicDictionaries = publicDictionaries,
+            ErrorListener = _errorListener,
             RootLookup = Root,
             // groups pass names built from their location to the root lookup, which expects logical names
             MyLocation = $"{_logicalName}{location}".TrimEnd('/')

@@ -13,11 +13,12 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
     // once the lookup has been used, so cached results agree on it.
     internal ICompiledTemplateLookup Root => _owner ?? this;
 
-    public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
+    public ITemplate? FindTemplate(string name) => TemplateGroup.AsPublicTemplate(FindTemplateInfo(name), name);
 
     public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
 
-    public ITemplateDictionary? FindDictionary(string name) => FindDictionaryInfo(name)?.Dictionary;
+    public ITemplateDictionary? FindDictionary(string name) =>
+        TemplateGroup.AsPublicDictionary(FindDictionaryInfo(name), name);
 
     internal abstract CompiledTemplateInfo? FindTemplateInfo(string name);
 

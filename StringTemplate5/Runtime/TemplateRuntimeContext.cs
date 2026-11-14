@@ -14,7 +14,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    private readonly ITemplateLookup _contextLookup;
+    // finds templates by their full names, ahead of the groups of the running template
+    private readonly ICompiledTemplateLookup? _contextLookup;
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"),
         TemplateGroup.InvariantGroup, TemplateGroup.InvariantGroup, [], null);
@@ -38,7 +39,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         ITemplateWritingController controller,
         ITemplateErrorListener errorListener,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
-        ITemplateLookup? templateLookup = null,
+        ICompiledTemplateLookup? templateLookup = null,
         AttributeRendererLookupDelegate? rendererLookup = null,
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
@@ -47,7 +48,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Controller = controller;
         ErrorListener = errorListener;
         _adaptorLookup = adaptorLookup ?? DefaultAdaptorLookup;
-        _contextLookup = templateLookup ?? ITemplateLookup.NullLookup;
+        _contextLookup = templateLookup;
         _rendererLookup = rendererLookup;
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
@@ -259,7 +260,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public CompiledTemplateInfo? GetTemplate(object? nameObj) {
         if (nameObj != null) {
             var name = ToString(nameObj)!;
-            var res = _contextLookup.FindTemplate(name) as CompiledTemplateInfo ?? _topFrame.FindTemplate(name);
+            var res = _contextLookup?.FindTemplateInfo(name) ?? _topFrame.FindTemplate(name);
             if (res == null) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
             }
@@ -570,7 +571,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 }
                 // dictionaries come from the group where the template is defined first,
                 // then from the resolve-from group
-                dictionary ??= scope._definedIn.FindDictionary(name) ?? scope._resolveFrom.FindDictionary(name);
+                dictionary ??= scope._definedIn.FindTemplateDictionary(name) ??
+                    scope._resolveFrom.FindTemplateDictionary(name);
                 scope = scope.Parent;
             } while (scope != null);
             if (skipDictionaries) {

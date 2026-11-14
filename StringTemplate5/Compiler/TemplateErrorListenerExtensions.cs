@@ -19,6 +19,11 @@ internal static class TemplateErrorListenerExtensions {
         params object[] args
     ) => listener.Warning(new CompileTimeTemplateMessage(errorType, source, token, cause: null, args));
 
+    public static void RuntimeWarning(this ITemplateErrorListener listener,
+        TemplateErrorType errorType,
+        params object[] args
+    ) => listener.Warning(new GenericTemplateMessage(errorType, null, args));
+
     public static void RuntimeError(this ITemplateErrorListener listener,
         TemplateErrorType errorType,
         Exception? cause,
