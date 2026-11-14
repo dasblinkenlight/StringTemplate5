@@ -26,7 +26,10 @@ internal class TemplateGroupReader {
 
     private readonly Dictionary<string,TemplateDefinition> _templates = new();
 
-    private readonly Dictionary<string,TemplateDictionary> _dictionaries = new();
+    private readonly Dictionary<string,DictionaryDefinition> _dictionaries = new();
+
+    // names of templates declared public without a definition
+    private readonly HashSet<string> _publicDeclarations = [];
 
     public static GroupReaderResult ReadGroup(string template, ITemplateErrorListener errorListener) =>
         ReadGroup(new StringReader(template), "<str>", errorListener);
@@ -100,7 +103,13 @@ internal class TemplateGroupReader {
         foreach (var def in group.definition()) {
             VisitDefinition(def);
         }
-        return new TemplateGroup(_templates.ToDictionary(t => t.Key, t => t.Value.Template), _dictionaries);
+        return new TemplateGroup(
+            _templates.ToDictionary(t => t.Key, t => t.Value.Template),
+            _dictionaries.ToDictionary(d => d.Key, d => d.Value.Dictionary)) {
+            PublicTemplates = _templates.Where(t => t.Value.IsPublic).Select(t => t.Key)
+                .Concat(_publicDeclarations).ToHashSet(),
+            PublicDictionaries = _dictionaries.Where(d => d.Value.IsPublic).Select(d => d.Key).ToHashSet()
+        };
     }
 
     private void VisitDefinition(TemplateGroupParser.DefinitionContext def) {
@@ -112,6 +121,9 @@ internal class TemplateGroupReader {
         }
         if (def.templateAlias() != null) {
             VisitTemplateAlias(def.templateAlias());
+        }
+        if (def.publicDeclaration() != null) {
+            _publicDeclarations.Add(def.publicDeclaration().name.Text);
         }
     }
 
@@ -146,7 +158,7 @@ internal class TemplateGroupReader {
                 _sourceName, alias.Start, null, alias.from.Text, alias.to.Text);
             return;
         }
-        AddTemplate(alias.to.Text, template.Template, alias.from, null);
+        AddTemplate(alias.to.Text, template.Template, alias.from, null, isPublic: alias.publicModifier() != null);
     }
 
     private CompiledTemplate? VisitTemplateDef(TemplateGroupParser.TemplateDefContext templateDef) {
@@ -212,11 +224,13 @@ internal class TemplateGroupReader {
             _delimiters?.StopChar,
             ignoreNewLine,
             args);
-        AddTemplate(fullyQualifiedTemplateName, compiledTemplate, templateDef.name, regionType);
+        // the grammar allows the modifier on templates only, not on regions
+        AddTemplate(fullyQualifiedTemplateName, compiledTemplate, templateDef.name, regionType,
+            isPublic: templateDef.publicModifier() != null);
         // make regions from this template available for look-up in the group
         foreach (var regionTemplate in compiledTemplate.RegionTemplates) {
             AddTemplate(regionTemplate.Name, regionTemplate, templateDef.name,
-                regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded);
+                regionTemplate.IsEmpty ? RegionType.Implicit : RegionType.Embedded, isPublic: false);
         }
         return compiledTemplate;
     }
@@ -285,6 +299,7 @@ internal class TemplateGroupReader {
 
     private TemplateDictionary? VisitDictDef(TemplateGroupParser.DictDefContext dict) {
         var dictName = dict.ID().GetText();
+        var isPublic = dict.publicModifier() != null;
         if (_dictionaries.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.MapRedefinition, _sourceName, dict.Start, null, dictName);
@@ -296,7 +311,7 @@ internal class TemplateGroupReader {
             return null;
         }
         if (dict.dictPairs() == null) {
-            _dictionaries.Add(dictName, TemplateDictionary.Empty);
+            _dictionaries.Add(dictName, new DictionaryDefinition(TemplateDictionary.Empty, isPublic));
             return null;
         }
         var res = new TemplateDictionary();
@@ -327,7 +342,7 @@ internal class TemplateGroupReader {
                     break;
             }
         }
-        _dictionaries.Add(dictName, res);
+        _dictionaries.Add(dictName, new DictionaryDefinition(res, isPublic));
         return res;
     }
 
@@ -406,7 +421,7 @@ internal class TemplateGroupReader {
      *      Embedded   ->   Embedded       Error    Previous    Multiple embedded definitions of the same region were given in a
      *                                                          template. Give an error and use the previous one.
      */
-    private void AddTemplate(string fullName, CompiledTemplate template, IToken token, RegionType? regionType) {
+    private void AddTemplate(string fullName, CompiledTemplate template, IToken token, RegionType? regionType, bool isPublic) {
         var unmangled =  TemplateGroup.UnmangledRegionName(fullName, out var t, out var r) ? $"{t}.{r}" : fullName;
         if (_templates.TryGetValue(fullName, out var existing)) {
             if (!existing.RegionType.HasValue) {
@@ -442,7 +457,7 @@ internal class TemplateGroupReader {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchRegion, _sourceName, token, null, t!, r!);
             return;
         }
-        _templates[fullName] = new (template, regionType);
+        _templates[fullName] = new (template, regionType, isPublic);
     }
 
     private class ParseErrorListener : BaseErrorListener {
@@ -459,7 +474,8 @@ internal class TemplateGroupReader {
         }
     }
 
-    private record TemplateDefinition(CompiledTemplate Template, RegionType? RegionType = null);
+    private record TemplateDefinition(CompiledTemplate Template, RegionType? RegionType, bool IsPublic);
+    private record DictionaryDefinition(TemplateDictionary Dictionary, bool IsPublic);
 
     private abstract record ReaderResult;
     private record FormalArgumentListResult(FormalParameter[] Arguments) : ReaderResult;

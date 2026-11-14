@@ -447,4 +447,87 @@ public class TestGroupSyntax : AbstractParserTester {
         Assert.Equal(["argument name does not match argument names in template: y"], Errors);
     }
 
+    [Fact]
+    public void TestPublicModifier() {
+        const string templates = """
+            public page(title) ::= "<title>"
+            helper() ::= "h"
+            public home ::= page
+            other ::= helper
+            public colors ::= ["red":"r"]
+            public none ::= []
+            sizes ::= ["big":"b"]
+            """;
+        var group = ParseGroup(templates);
+        Assert.Empty(Errors);
+        Assert.True(group.PublicTemplates.SetEquals(["page", "home"]));
+        Assert.True(group.PublicDictionaries.SetEquals(["colors", "none"]));
+        // unmarked definitions are still read
+        Assert.True(group.TryGetTemplate("helper", out _));
+        Assert.True(group.TryGetTemplate("other", out _));
+        Assert.True(group.TryGetDictionary("sizes", out _));
+    }
+
+    [Theory]
+    [InlineData("public() ::= \"x\"")]
+    [InlineData("foo() ::= \"x\"\npublic ::= foo")]
+    public void TestTemplateNamedPublic(string templates) {
+        // "public" is a modifier only in front of a name
+        var group = ParseGroup(templates);
+        Assert.Empty(Errors);
+        Assert.True(group.TryGetTemplate("public", out _));
+        Assert.Empty(group.PublicTemplates);
+    }
+
+    [Fact]
+    public void TestDictionaryNamedPublic() {
+        var group = ParseGroup("public ::= [\"k\":\"v\"]");
+        Assert.Empty(Errors);
+        Assert.True(group.TryGetDictionary("public", out _));
+        Assert.Empty(group.PublicDictionaries);
+    }
+
+    [Fact]
+    public void TestPublicTemplateNamedPublic() {
+        var group = ParseGroup("public public() ::= \"x\"");
+        Assert.Empty(Errors);
+        Assert.True(group.PublicTemplates.SetEquals(["public"]));
+    }
+
+    [Fact]
+    public void TestPublicRegionIsSyntaxError() {
+        ParseGroup("a() ::= \"x\"\npublic @a.r() ::= \"y\"");
+        Assert.NotEmpty(Errors);
+    }
+
+    [Fact]
+    public void TestPublicDeclaration() {
+        // a declaration makes a name public without defining it, e.g. for an imported template
+        const string templates = """
+            public page
+            foo() ::= "x"
+            public foo
+            public bar
+            """;
+        var group = ParseGroup(templates);
+        Assert.Empty(Errors);
+        Assert.True(group.PublicTemplates.SetEquals(["page", "foo", "bar"]));
+        Assert.True(group.TryGetTemplate("foo", out _));
+        Assert.False(group.TryGetTemplate("page", out _));
+    }
+
+    [Fact]
+    public void TestPublicDeclarationBeforeTemplateNamedPublic() {
+        var group = ParseGroup("public page\npublic() ::= \"x\"");
+        Assert.Empty(Errors);
+        Assert.True(group.PublicTemplates.SetEquals(["page"]));
+        Assert.True(group.TryGetTemplate("public", out _));
+    }
+
+    [Fact]
+    public void TestDeclarationWithoutPublicIsSyntaxError() {
+        ParseGroup("foo bar");
+        Assert.NotEmpty(Errors);
+    }
+
 }

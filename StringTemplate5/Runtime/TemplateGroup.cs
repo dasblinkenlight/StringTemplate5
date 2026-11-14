@@ -22,6 +22,11 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal string? MyLocation { get; init; }
 
+    // names of the group's own templates and dictionaries that are marked public
+    internal IReadOnlySet<string> PublicTemplates { get; init; } = ImmutableHashSet<string>.Empty;
+
+    internal IReadOnlySet<string> PublicDictionaries { get; init; } = ImmutableHashSet<string>.Empty;
+
     public string Description {
         get {
             StringBuilder res = new();
