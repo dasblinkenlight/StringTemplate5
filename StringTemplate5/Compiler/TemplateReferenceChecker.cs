@@ -4,7 +4,8 @@ using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
 
-// Checks ahead of time that the templates of loaded groups can resolve the templates they call.
+// Checks ahead of time that the templates of loaded groups can resolve the templates they call,
+// including the calls made by templates kept in the dictionaries they use.
 // A group that marks names public is checked exactly: only what its public templates reach is checked,
 // and every call must resolve. Any other group is checked template by template, and a call that does not
 // resolve is accepted when a group importing it can supply the template, as that group may be the one in use.
@@ -19,6 +20,9 @@ internal sealed class TemplateReferenceChecker {
 
     // template instances that have been checked, each in its own defined-in and resolve-from groups
     private readonly HashSet<CompiledTemplateInfo> _visited = [];
+
+    // templates of dictionaries that have been checked, each with the template instance that uses the dictionary
+    private readonly HashSet<(CompiledTemplate, CompiledTemplateInfo)> _visitedDictionaryTemplates = [];
 
     private TemplateReferenceChecker(
         IReadOnlyCollection<TemplateGroup> groups,
@@ -94,8 +98,30 @@ internal sealed class TemplateReferenceChecker {
                 } else {
                     Report(TemplateErrorType.NoImportedTemplate, reference);
                 }
+            } else if (reference.Kind == TemplateReferenceKind.DictionaryOrAttribute) {
+                CheckDictionary(reference, binding);
             }
-            // indirect references have no name to check; dictionaries and attributes are not checked
+            // indirect references have no name to check
+        }
+    }
+
+    // A name that finds a dictionary, as the runtime would, has the templates of the dictionary checked:
+    // they run in the groups of the template that uses the dictionary. Any other name is an attribute,
+    // except that a name with a path can only be meant as a dictionary.
+    private void CheckDictionary(TemplateReference reference, CompiledTemplateInfo binding) {
+        var name = reference.Name!;
+        var dictionary = binding.DefinedIn.FindTemplateDictionary(name) ??
+            binding.ResolveFrom.FindTemplateDictionary(name);
+        if (dictionary != null) {
+            foreach (var template in dictionary.Templates) {
+                // a template of a dictionary may refer to the dictionary itself
+                if (_visitedDictionaryTemplates.Add((template, binding))) {
+                    CheckReferences(template, binding);
+                }
+            }
+        } else if (name.Contains('/') && _reported.Add(reference)) {
+            _errorListener.Warning(
+                TemplateErrorType.NoSuchDictionary, reference.Token.TokenSource.SourceName, reference.Token, name);
         }
     }
 

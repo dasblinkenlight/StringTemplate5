@@ -167,4 +167,89 @@ public class TestTemplateReferenceChecker : AbstractParserTester {
         Assert.Empty(Errors);
     }
 
+    [Fact]
+    public void TestTemplatesOfDictionary() {
+        // the templates among the values and the default value are checked
+        var group = ParseGroup("""
+            d ::= ["k":{<b()>}, "s":"text", default:{<missing()>}]
+            a() ::= "<d.k>"
+            b() ::= "b"
+            """);
+        CheckReferences(group);
+        AssertSingleError("no such template: missing");
+    }
+
+    [Fact]
+    public void TestUnusedDictionaryIsNotChecked() {
+        var group = ParseGroup("""
+            public a() ::= "a"
+            d ::= ["k":{<missing()>}]
+            """);
+        CheckReferences(group);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestDictionaryTemplateResolvesInGroupOfItsUser() {
+        // the dictionary is found in the group that defines a, and its template calls helper in the group in use
+        var baseGroup = ParseGroup("""
+            a() ::= "<d.k>"
+            d ::= ["k":{<helper()>}]
+            """);
+        var derived = ParseGroup("""
+            public a
+            helper() ::= "h"
+            """);
+        derived.ImportTemplates(baseGroup);
+        CheckReferences(baseGroup, derived);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestDictionaryOfGroupInUse() {
+        // the group that defines a has no dictionary d, so the one of the group in use is found
+        var baseGroup = ParseGroup("a() ::= \"<d.k>\"");
+        var derived = ParseGroup("""
+            public a
+            d ::= ["k":{<missing()>}]
+            """);
+        derived.ImportTemplates(baseGroup);
+        CheckReferences(baseGroup, derived);
+        AssertSingleError("no such template: missing");
+    }
+
+    [Fact]
+    public void TestDictionaryTemplateReferringToItsDictionary() {
+        var group = ParseGroup("""
+            d ::= ["k":{<d.j>}]
+            a() ::= "<d.k>"
+            """);
+        CheckReferences(group);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestDictionaryByFullName() {
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"<d2/d.k>\"");
+        WriteFile(Path.Combine("d2", "d.std"), "d ::= [\"k\":{<missing()>}]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d1");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        AssertSingleError("no such template: missing");
+        Assert.Empty(Warnings);
+    }
+
+    [Fact]
+    public void TestUnresolvedDictionaryWithPathIsWarning() {
+        // the name fails in the base group and in the group importing it, and is reported once
+        var baseGroup = ParseGroup("a() ::= \"<x/y.k>\"");
+        var derived = ParseGroup("b() ::= \"<a()>\"");
+        derived.ImportTemplates(baseGroup);
+        CheckReferences(baseGroup, derived);
+        Assert.Empty(Errors);
+        var warning = Assert.Single(Warnings);
+        Assert.EndsWith("no such dictionary: x/y", warning);
+    }
+
 }

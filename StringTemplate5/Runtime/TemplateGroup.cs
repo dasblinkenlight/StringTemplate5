@@ -116,7 +116,9 @@ internal partial class TemplateGroup : ITemplateGroup {
     private CompiledTemplate? LookUpTemplate(string name) =>
         RootLookup?.FindTemplateInfo($"{MyLocation}/{name}")?.Template;
 
-    public ITemplateDictionary? FindDictionary(string name) =>
+    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
+
+    internal TemplateDictionary? FindTemplateDictionary(string name) =>
         _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindTemplateDictionary(name);
 
     public ITemplateGroup? FindGroup(string name) => RootLookup?.FindTemplateGroup(name);
