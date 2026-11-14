@@ -27,6 +27,8 @@ internal class TemplateCompiler {
     private const string SubtemplateArgI0 = "i0";
     private const string ImplicitParameterName = "it";
     private readonly List<CompiledTemplate> _subTemplates = [];
+    // references of the template being compiled; replaced while a region is compiled
+    private List<TemplateReference> _references = [];
 
     public static CompiledTemplate CompileAnonymous(
         string template,
@@ -80,7 +82,16 @@ internal class TemplateCompiler {
             fullText.RemoveUnnecessarySlashes(),
             parametersInOrder,
             impl,
-            visitor._subTemplates.Where(t => TemplateGroup.IsRegionName(t.Name)));
+            visitor._subTemplates.Where(t => TemplateGroup.IsRegionName(t.Name))) {
+            References = visitor._references
+        };
+    }
+
+    // Only the first reference of a kind to a name is kept: the repeats resolve the same way
+    private void AddReference(TemplateReferenceKind kind, string? name, IToken token) {
+        if (!_references.Any(r => r.Kind == kind && r.Name == name)) {
+            _references.Add(new TemplateReference(kind, name, token));
+        }
     }
 
     private TemplateCompiler(string templateName, ITemplateErrorListener errorListener, FormalParameter[]? parameters) {
@@ -383,16 +394,21 @@ internal class TemplateCompiler {
 
     private RegionResult VisitRegion(TemplateParser.RegionContext region, string? indent) {
         var mangledName = TemplateGroup.MangledRegionName(_templateName, region.ID().GetText());
-        // preserve outer state
+        // preserve outer state; the region collects its own references, because it can be overridden
         _symbolTable = new SymbolTable(_symbolTable);
+        var outerReferences = _references;
+        _references = [];
         var expression = VisitTemplate(region.template()).Block;
         var impl = Expression.Lambda<CompiledTemplateDelegate>(expression, lambdaParams).Compile();
         // store new anonymous template for this region
         var regionTemplate = new CompiledTemplate(
             mangledName,
-            region.template().GetText(), [], impl);
+            region.template().GetText(), [], impl) {
+            References = _references
+        };
         // restore outer state
         _symbolTable = _symbolTable.Parent!;
+        _references = outerReferences;
         _subTemplates.Add(regionTemplate);
         return new RegionResult(regionTemplate.Name, region.indentedIfNull == null ? indent : null);
     }
@@ -538,6 +554,7 @@ internal class TemplateCompiler {
     private MapTemplateRefResult VisitMapTemplateRef(TemplateParser.MapTemplateRefContext templateRef) {
         if (templateRef.invoke() != null) {
             var invoke = VisitInvoke(templateRef.invoke());
+            AddReference(TemplateReferenceKind.Template, invoke.Name, templateRef.invoke().ID().Symbol);
             return new MapTemplateRefResult(
                 Expression.Call(contextParam, getTemplateMethodInfo, Expression.Constant(invoke.Name)),
                 invoke.Args);
@@ -552,6 +569,7 @@ internal class TemplateCompiler {
             _isIndirect = true;
             var templateNameExpr = VisitExpr(templateRef.expr()).Expr;
             var args = VisitArgs(templateRef.args());
+            AddReference(TemplateReferenceKind.IndirectTemplate, null, templateRef.Start);
             return new MapTemplateRefResult(Expression.Call(contextParam, getTemplateMethodInfo, templateNameExpr), args);
         } finally {
             _isIndirect = oldIndirect;
@@ -605,14 +623,16 @@ internal class TemplateCompiler {
         }
         if (primary.invoke() != null) {
             var invoke = VisitInvoke(primary.invoke());
+            var nameToken = primary.invoke().ID().Symbol;
             if (primary.invokeSuper != null) {
+                AddReference(TemplateReferenceKind.SuperTemplate, invoke.Name, nameToken);
                 return new ExpressionResult(RunTemplateSuperByNameExpression(invoke.Name, invoke.Args, isRegion: false));
             }
             if (!Builtins.TryGetValue(invoke.Name, out var builtin)) {
+                AddReference(TemplateReferenceKind.Template, invoke.Name, nameToken);
                 return new ExpressionResult(RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args));
             }
             if (invoke.Args is not ArgListResult argList || argList.Exprs.Length != 1) {
-                var nameToken = primary.invoke().ID().Symbol;
                 _errorListener.CompileTimeError(TemplateErrorType.FunctionArgumentCountMismatch,
                     nameToken.TokenSource.SourceName, nameToken, null, invoke.Name);
                 return new ExpressionResult(nullObjExpr);
@@ -629,7 +649,7 @@ internal class TemplateCompiler {
                 _ when _symbolTable.TryGetSymbol(attrName, out var varIndex) => ExpressionGetFrameAttribute(varIndex),
                 SubtemplateArgI0 => iterationCountExpr,
                 SubtemplateArgI => iterationCountPlusOneExpr,
-                _ =>  ExpressionGetAttribute(attrName)
+                _ => ExpressionGetFreeAttribute(primary.ID().Symbol)
             };
             return new AttributeRefResult(res);
         }
@@ -649,13 +669,20 @@ internal class TemplateCompiler {
             } finally {
                 _isIndirect = oldIndirect;
             }
-            var res = primary.indirect != null
-                ? RunTemplateByNameExpression(indirect, VisitArgs(primary.args()))
-                : indirect;
-            return new ExpressionResult(res);
+            if (primary.indirect == null) {
+                return new ExpressionResult(indirect);
+            }
+            AddReference(TemplateReferenceKind.IndirectTemplate, null, primary.Start);
+            return new ExpressionResult(RunTemplateByNameExpression(indirect, VisitArgs(primary.args())));
         }
         Debug.Assert(primary.list() != null);
         return VisitList(primary.list());
+    }
+
+    // A name that is not a parameter is looked up at run time among the callers' attributes and the dictionaries
+    private MethodCallExpression ExpressionGetFreeAttribute(IToken name) {
+        AddReference(TemplateReferenceKind.DictionaryOrAttribute, name.Text, name);
+        return ExpressionGetAttribute(name.Text);
     }
 
     private InvokeResult VisitInvoke(TemplateParser.InvokeContext invoke) =>
