@@ -13,6 +13,8 @@ public class AbstractParserTester : IDisposable {
 
     protected IList<string> Errors => _errorListener.Errors;
 
+    protected IList<string> Warnings => _errorListener.Warnings;
+
     private DirectoryInfo? _root;
 
     protected DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");

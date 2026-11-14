@@ -1006,6 +1006,7 @@ public class TestCoreBasics : AbstractParserTester {
         listener.CompileTimeError(msg);
         listener.RuntimeError(msg);
         listener.IOError(msg);
+        listener.Warning(msg);
     }
 
 }

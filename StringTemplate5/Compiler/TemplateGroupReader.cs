@@ -440,8 +440,8 @@ internal class TemplateGroupReader {
                 // handle the Explicit/Embedded and Embedded/Explicit warning cases
                 case RegionType.Embedded when existing.RegionType == RegionType.Explicit:
                 case RegionType.Explicit when existing.RegionType == RegionType.Embedded: {
-                    _errorListener.CompileTimeError(TemplateErrorType.HiddenEmbeddedRegionDefinition,
-                        _sourceName, token, null, unmangled);
+                    _errorListener.Warning(TemplateErrorType.HiddenEmbeddedRegionDefinition,
+                        _sourceName, token, unmangled);
                     // keep the previous one only if that's the explicit definition
                     if (regionType == RegionType.Explicit) {
                         return;

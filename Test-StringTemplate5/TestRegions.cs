@@ -124,11 +124,11 @@ public class TestRegions : AbstractParserTester {
         var ctx = MakeRuntimeContext();
         Assert.True(group.TryGetTemplate("a", out var st));
         const string expected = "[bar]";
-        var result = Render(st, ctx, expectErrors:true);
+        var result = Render(st, ctx);
         Assert.Equal(expected, result);
-        const string expectedError =
+        const string expectedWarning =
             "<str> 2:0: the explicit definition of region a.r hides an embedded definition in the same group";
-        Assert.Equal([expectedError], Errors);
+        Assert.Equal([expectedWarning], Warnings);
     }
 
     [Fact]
@@ -145,10 +145,11 @@ public class TestRegions : AbstractParserTester {
         const string expected = "[bar]";
         var result = Render(st, ctx, expectErrors:true);
         Assert.Equal(expected, result);
-        const string expectedError1 = "<str> 2:3: redefinition of region a.r";
-        const string expectedError2 =
+        const string expectedError = "<str> 2:3: redefinition of region a.r";
+        const string expectedWarning =
             "<str> 3:0: the explicit definition of region a.r hides an embedded definition in the same group";
-        Assert.Equal([expectedError1, expectedError2], Errors);
+        Assert.Equal([expectedError], Errors);
+        Assert.Equal([expectedWarning], Warnings);
     }
 
     [Fact]
@@ -194,7 +195,8 @@ public class TestRegions : AbstractParserTester {
         var group = ParseGroup(g);
         Assert.NotNull(group);
         const string expected = "<str> 2:3: the explicit definition of region a.r hides an embedded definition in the same group";
-        Assert.Equal([expected], Errors);
+        Assert.Empty(Errors);
+        Assert.Equal([expected], Warnings);
     }
 
     [Fact]

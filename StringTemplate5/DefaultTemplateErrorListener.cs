@@ -7,4 +7,6 @@ public class DefaultTemplateErrorListener : ITemplateErrorListener {
     }
     public void IOError(TemplateMessage msg) {
     }
+    public void Warning(TemplateMessage msg) {
+    }
 }
