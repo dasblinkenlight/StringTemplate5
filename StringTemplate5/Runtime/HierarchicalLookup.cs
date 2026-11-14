@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using StringTemplate5.Compiler;
 
@@ -257,12 +258,25 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             return null;
         }
         var separatorIndex = templateName.LastIndexOf('/');
-        return new TemplateGroup(
-            new Dictionary<string,CompiledTemplate> { [templateInfo.Name] = templateInfo.Template },
-            new Dictionary<string,TemplateDictionary>()) {
+        var templates = new Dictionary<string,CompiledTemplate>();
+        AddTemplateWithRegions(templates, templateInfo.Name, templateInfo.Template);
+        return new TemplateGroup(templates, new Dictionary<string,TemplateDictionary>()) {
             RootLookup = Root,
             MyLocation = separatorIndex >= 0 ? templateName[..separatorIndex] : string.Empty
         };
+    }
+
+    // A template read from its own file brings its regions along, so that they are found by name when it runs.
+    // An embedded region goes ahead of a reference to a region of the same name, which only holds its place.
+    private static void AddTemplateWithRegions(
+        Dictionary<string,CompiledTemplate> templates,
+        string name,
+        CompiledTemplate template
+    ) {
+        templates.Add(name, template);
+        foreach (var region in template.RegionTemplates.OrderBy(r => r.IsEmpty)) {
+            templates.TryAdd(region.Name, region);
+        }
     }
 
     private TemplateGroup ReadGroupFromStream(Stream groupStream, string sourceName) {
@@ -309,7 +323,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 if (templateFullName.StartsWith('/')) {
                     templateFullName = templateFullName[1..];
                 }
-                templates.Add(templateFullName, template);
+                AddTemplateWithRegions(templates, templateFullName, template);
                 if (definition.IsPublic) {
                     publicTemplates.Add(templateFullName);
                 }

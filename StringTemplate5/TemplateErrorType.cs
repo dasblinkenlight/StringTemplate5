@@ -45,6 +45,7 @@ public enum TemplateErrorType {
     DuplicateParameterName,
     ZipGroupRequiresTemplate,
     FunctionArgumentCountMismatch,
+    PublicTemplateUndefined,
     // Run-time errors
     WriteIoError
 }
@@ -94,6 +95,7 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.DuplicateParameterName] = "Template already has a parameter called {0}",
         [TemplateErrorType.ZipGroupRequiresTemplate] = "Zip group of {0} elements needs to be mapped to a template group with {0} parameters",
         [TemplateErrorType.FunctionArgumentCountMismatch] = "function {0} expects a single argument",
+        [TemplateErrorType.PublicTemplateUndefined] = "public template {0} is not defined",
         [TemplateErrorType.WriteIoError] = "error writing output caused by"
     };
 

@@ -18,6 +18,8 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal IEnumerable<string> TemplateNames => _templates.Keys;
 
+    internal IEnumerable<TemplateGroup> ImportedGroups => _imported;
+
     internal ICompiledTemplateLookup? RootLookup { get; init; }
 
     internal string? MyLocation { get; init; }
@@ -26,6 +28,9 @@ internal partial class TemplateGroup : ITemplateGroup {
     internal IReadOnlySet<string> PublicTemplates { get; init; } = ImmutableHashSet<string>.Empty;
 
     internal IReadOnlySet<string> PublicDictionaries { get; init; } = ImmutableHashSet<string>.Empty;
+
+    // a group that marks nothing public keeps all its names public
+    internal bool HasPublicNames => PublicTemplates.Count != 0 || PublicDictionaries.Count != 0;
 
     public string Description {
         get {

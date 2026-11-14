@@ -73,6 +73,12 @@ public class AbstractParserTester : IDisposable {
     internal TemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
         TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener).Group;
 
+    internal void CheckReferences(params TemplateGroup[] groups) =>
+        TemplateReferenceChecker.Check(groups, _errorListener);
+
+    internal void CheckReferences(ICompiledTemplateLookup lookup, params TemplateGroup[] groups) =>
+        TemplateReferenceChecker.Check(groups, _errorListener, lookup);
+
     protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
         new (Path.Combine(Root.FullName, prefix), _errorListener, logicalName);
 

@@ -464,5 +464,49 @@ public class TestRegions : AbstractParserTester {
         Assert.Equal("[x][x]", Render(st, MakeRuntimeContext()));
     }
 
+    [Fact]
+    public void TestEmbeddedRegionInTemplateFile() {
+        // an embedded region of a template kept in its own file is found when the template runs
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<@r>x<@end>]\"");
+        var lookup = MakeFilesystemLookup();
+        var st = lookup.FindTemplate("d1/a");
+        Assert.NotNull(st);
+        Assert.Equal("[x]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestRegionReferenceAndEmbeddedRegionInTemplateFile() {
+        // a reference to a region runs the embedded definition of that region, wherever it comes in the template
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<@r()>|<@r>x<@end>]\"");
+        var lookup = MakeFilesystemLookup();
+        var st = lookup.FindTemplate("d1/a");
+        Assert.NotNull(st);
+        Assert.Equal("[x|x]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestEmbeddedRegionInImportedTemplateFile() {
+        WriteFile("g.stg", "import \"c.st\"\nb() ::= \"<c()>\"\n");
+        WriteFile("c.st", "c() ::= \"[<@r>x<@end>]\"");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("g.stg");
+        Assert.NotNull(group);
+        Assert.True(group.TryGetTemplate("b", out var st));
+        Assert.Equal("[x]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestEmbeddedRegionDefinedTwiceInTemplateFile() {
+        // as in a group file, the second definition is an error, and the first one is used
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<@r>x<@end><@r>y<@end>]\"");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindGroup("d1");
+        Assert.NotNull(group);
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("region a.r is embedded and thus already implicitly defined", error);
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal("[xx]", Render(st, MakeRuntimeContext(), expectErrors: true));
+    }
+
 }
 
