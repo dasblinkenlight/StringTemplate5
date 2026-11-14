@@ -52,4 +52,8 @@ internal class CompiledTemplate {
 
     public IReadOnlyList<CompiledTemplate> RegionTemplates => _regionTemplates;
 
+    // The names this template refers to, once per kind and name, including those in its
+    // anonymous subtemplates; region templates keep their own references
+    public IReadOnlyList<TemplateReference> References { get; init; } = [];
+
 }

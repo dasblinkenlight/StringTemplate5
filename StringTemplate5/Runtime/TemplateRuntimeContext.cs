@@ -14,7 +14,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller { get; private set; }
 
-    private readonly ITemplateLookup _contextLookup;
+    // finds templates by their full names, ahead of the groups of the running template
+    private readonly ICompiledTemplateLookup? _contextLookup;
 
     private ContextFrame _topFrame = new (CompiledTemplate.MakeEmpty("root-frame"),
         TemplateGroup.InvariantGroup, TemplateGroup.InvariantGroup, [], null);
@@ -38,7 +39,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         ITemplateWritingController controller,
         ITemplateErrorListener errorListener,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
-        ITemplateLookup? templateLookup = null,
+        ICompiledTemplateLookup? templateLookup = null,
         AttributeRendererLookupDelegate? rendererLookup = null,
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
@@ -47,7 +48,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         Controller = controller;
         ErrorListener = errorListener;
         _adaptorLookup = adaptorLookup ?? DefaultAdaptorLookup;
-        _contextLookup = templateLookup ?? ITemplateLookup.NullLookup;
+        _contextLookup = templateLookup;
         _rendererLookup = rendererLookup;
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
@@ -259,11 +260,15 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public CompiledTemplateInfo? GetTemplate(object? nameObj) {
         if (nameObj != null) {
             var name = ToString(nameObj)!;
-            var res = _contextLookup.FindTemplate(name) as CompiledTemplateInfo ?? _topFrame.FindTemplate(name);
+            var byFullName = _contextLookup?.FindTemplateInfo(name);
+            var res = byFullName ?? _topFrame.FindTemplate(name);
             if (res == null) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchTemplate, null, name);
+                return null;
             }
-            return res;
+            // a template found by a path belongs to another group, which decides whether it can be used here
+            var owner = byFullName != null ? byFullName.ResolveFrom : _topFrame.FindGroupOfPath(name);
+            return owner == null || _topFrame.CanUseTemplateOf(owner, name, ErrorListener) ? res : null;
         }
         ErrorListener.RuntimeError(TemplateErrorType.InvalidTemplateNameSpecifier, null);
         return null;
@@ -570,7 +575,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 }
                 // dictionaries come from the group where the template is defined first,
                 // then from the resolve-from group
-                dictionary ??= scope._definedIn.FindDictionary(name) ?? scope._resolveFrom.FindDictionary(name);
+                dictionary ??= scope._definedIn.FindTemplateDictionary(name) ??
+                    scope._resolveFrom.FindTemplateDictionary(name);
                 scope = scope.Parent;
             } while (scope != null);
             if (skipDictionaries) {
@@ -586,6 +592,13 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         // the resolve-from group is that group, or imports it, so it already reaches every template
         // the defined-in group could find.
         public CompiledTemplateInfo? FindTemplate(string name) => _resolveFrom.FindTemplateInfo(name);
+
+        // The other group that a name with a path leads to from the resolve-from group, if it leads to one
+        public TemplateGroup? FindGroupOfPath(string name) =>
+            name.Contains('/') ? _resolveFrom.FindGroupOfLookedUpTemplate(name) : null;
+
+        public bool CanUseTemplateOf(TemplateGroup owner, string path, ITemplateErrorListener listener) =>
+            owner.AllowsUseFrom(_resolveFrom, path, listener);
 
         // super.x() is looked up among the imports of the defined-in group,
         // but keeps the resolve-from group of the caller.

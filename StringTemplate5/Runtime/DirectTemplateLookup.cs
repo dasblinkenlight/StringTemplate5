@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
@@ -12,23 +14,38 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
     // once the lookup has been used, so cached results agree on it.
     internal ICompiledTemplateLookup Root => _owner ?? this;
 
-    public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
+    public ITemplate? FindTemplate(string name) => TemplateGroup.AsPublicTemplate(FindTemplateInfo(name), name);
 
     public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
 
-    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
+    public ITemplateDictionary? FindDictionary(string name) =>
+        TemplateGroup.AsPublicDictionary(FindDictionaryInfo(name), name);
 
     internal abstract CompiledTemplateInfo? FindTemplateInfo(string name);
 
     internal abstract TemplateGroup? FindTemplateGroup(string name);
 
-    internal abstract TemplateDictionary? FindTemplateDictionary(string name);
+    internal abstract TemplateDictionaryInfo? FindDictionaryInfo(string name);
+
+    // Reads every group the lookup holds
+    internal abstract IReadOnlyCollection<TemplateGroup> LoadAllGroups();
+
+    // Reads and checks everything the lookup holds, then stops reading its source.
+    // Returns false if the lookup has reported errors, then or earlier; it is frozen either way.
+    internal bool Freeze() {
+        TemplateReferenceChecker.Check(LoadAllGroups(), Root);
+        return StopReadingSource();
+    }
+
+    // Stops reading the source, once everything in it has been read and checked.
+    // Returns false if the lookup has reported errors.
+    internal abstract bool StopReadingSource();
 
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 
     TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);
 
-    TemplateDictionary? ICompiledTemplateLookup.FindTemplateDictionary(string name) => FindTemplateDictionary(name);
+    TemplateDictionaryInfo? ICompiledTemplateLookup.FindDictionaryInfo(string name) => FindDictionaryInfo(name);
 
     // true once the lookup has handed out templates or groups bound to its root
     protected abstract bool HasBeenUsed { get; }

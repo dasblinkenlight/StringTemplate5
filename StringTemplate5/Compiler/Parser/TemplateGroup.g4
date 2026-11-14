@@ -14,6 +14,7 @@ definition
     :   templateDef
     |   templateAlias
     |   dictDef
+    |   publicDeclaration
     ;
 
 delimiters
@@ -25,11 +26,11 @@ imports
     ;
 
 templateAlias
-    :   to=ID TMPL_ASSIGN from=ID // alias one template to another
+    :   publicModifier? to=ID TMPL_ASSIGN from=ID // alias one template to another
     ;
 
 templateDef
-    :   ( AT enclosing=ID DOT name=ID LPAREN RPAREN | name=ID LPAREN formalArgs? RPAREN )
+    :   ( AT enclosing=ID DOT name=ID LPAREN RPAREN | publicModifier? name=ID LPAREN formalArgs? RPAREN )
         TMPL_ASSIGN
         (   STRING          // "..."
         |   BIGSTRING       // <<...>>
@@ -54,7 +55,16 @@ formalArg
     ;
 
 dictDef
-    : ID TMPL_ASSIGN LBRACK dictPairs? RBRACK
+    : publicModifier? ID TMPL_ASSIGN LBRACK dictPairs? RBRACK
+    ;
+
+// makes a template public in this group without defining it here, e.g. an imported one
+publicDeclaration
+    :   publicModifier name=ID
+    ;
+
+publicModifier
+    :   { TokenStream.LT(1).Text == "public" }? ID
     ;
 
 dictPairs

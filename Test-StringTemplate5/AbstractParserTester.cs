@@ -13,6 +13,8 @@ public class AbstractParserTester : IDisposable {
 
     protected IList<string> Errors => _errorListener.Errors;
 
+    protected IList<string> Warnings => _errorListener.Warnings;
+
     private DirectoryInfo? _root;
 
     protected DirectoryInfo Root => _root ??= Directory.CreateTempSubdirectory("st-test-");
@@ -39,6 +41,7 @@ public class AbstractParserTester : IDisposable {
         ModelAdaptorLookupDelegate? adaptorLookup = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
         ITemplateGroup? templateGroupForLookup = null,
+        ICompiledTemplateLookup? templateLookup = null,
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null,
@@ -52,7 +55,8 @@ public class AbstractParserTester : IDisposable {
             errorListener ?? _errorListener,
             adaptorLookup: adaptorLookup,
             rendererLookup: attributeRendererLookup,
-            templateLookup: templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null,
+            templateLookup: templateLookup ??
+                (templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null),
             variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
             culture: culture);
         return res;
@@ -66,10 +70,16 @@ public class AbstractParserTester : IDisposable {
         TemplateCompiler.Compile(template, name, name, _errorListener, parameters: parameters);
 
     internal CompiledTemplate? CompileTemplateDef(string template) =>
-        TemplateGroupReader.ReadTemplate(new StringReader(template), "<str>", _errorListener);
+        TemplateGroupReader.ReadTemplate(new StringReader(template), "<str>", _errorListener)?.Template;
 
     internal TemplateGroup ParseGroup(string content, ITemplateErrorListener? errorListener = null) =>
         TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener).Group;
+
+    internal void CheckReferences(params TemplateGroup[] groups) =>
+        TemplateReferenceChecker.Check(groups);
+
+    internal void CheckReferences(ICompiledTemplateLookup lookup, params TemplateGroup[] groups) =>
+        TemplateReferenceChecker.Check(groups, lookup);
 
     protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
         new (Path.Combine(Root.FullName, prefix), _errorListener, logicalName);
@@ -163,20 +173,20 @@ public class AbstractParserTester : IDisposable {
         GC.SuppressFinalize(this);
     }
 
-    private class TestTemplateLookup : ITemplateLookup {
-        private readonly ITemplateGroup _group;
+    // Finds templates by name in a group, as a lookup finds them by their full names
+    private class TestTemplateLookup : ICompiledTemplateLookup {
+        private readonly TemplateGroup _group;
 
         public TestTemplateLookup(ITemplateGroup group) {
-            _group = group;
+            _group = (TemplateGroup)group;
         }
 
-        public ITemplate? FindTemplate(string name) =>
-           _group.TryGetTemplate(name, out var template) ? template : null;
+        public CompiledTemplateInfo? FindTemplateInfo(string name) => _group.FindTemplateInfo(name);
 
-        public ITemplateDictionary? FindDictionary(string name) =>
-           _group.TryGetDictionary(name, out var dict) ? dict : null;
+        public TemplateGroup FindTemplateGroup(string name) =>
+            throw new NotImplementedException();
 
-        public ITemplateGroup FindGroup(string name) =>
+        public TemplateDictionaryInfo FindDictionaryInfo(string name) =>
             throw new NotImplementedException();
 
     }

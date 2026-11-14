@@ -4,4 +4,5 @@ public interface ITemplateErrorListener {
     void CompileTimeError(TemplateMessage msg);
     void RuntimeError(TemplateMessage msg);
     void IOError(TemplateMessage msg);
+    void Warning(TemplateMessage msg);
 }

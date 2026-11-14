@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace StringTemplate5.Runtime;
 
@@ -12,6 +13,10 @@ internal class TemplateDictionary : IEnumerable<KeyValuePair<string,object?>>, I
     private readonly Dictionary<string,object?> _dictionary = new();
 
     public object? DefaultValue { get; set; }
+
+    // the templates among the values, including the default value
+    public IEnumerable<CompiledTemplate> Templates =>
+        _dictionary.Values.Append(DefaultValue).OfType<CompiledTemplate>();
 
     public IEnumerator<KeyValuePair<string,object?>> GetEnumerator() =>
         _dictionary.GetEnumerator();

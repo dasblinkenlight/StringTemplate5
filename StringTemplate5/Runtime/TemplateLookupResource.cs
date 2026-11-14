@@ -32,9 +32,7 @@ public class TemplateLookupResource : HierarchicalLookup {
     protected override string GetFullPath(string lookupKey) => Path.Combine(_root, lookupKey);
 
     protected override IEnumerable<string>? GetItemsInGroup(string groupName, string extension) {
-        // resource names separate folders with dots, group names separate them with slashes
-        var dirPath = groupName.Replace('/', '.').Trim('.');
-        var dirPrefix = dirPath.Length != 0 ? $"{_root}{dirPath}." : _root;
+        var dirPrefix = GetResourcePrefix(groupName);
         var matchingResources = _assembly
             .GetManifestResourceNames()
             .Where(a => a.StartsWith(dirPrefix)).ToList();
@@ -44,6 +42,25 @@ public class TemplateLookupResource : HierarchicalLookup {
         return matchingResources
             .Where(a => IsMatchingItem(a, dirPrefix, $".{extension}"))
             .Select(r => ToItemKey(r[dirPrefix.Length..], groupName, extension));
+    }
+
+    // A resource in a subgroup has the name of the subgroup between the prefix of the group
+    // and the name and extension of the item
+    protected internal override IEnumerable<string> GetSubgroupNames(string groupName) {
+        var dirPrefix = GetResourcePrefix(groupName);
+        return _assembly
+            .GetManifestResourceNames()
+            .Where(a => a.StartsWith(dirPrefix))
+            .Select(a => a[dirPrefix.Length..].Split('.'))
+            .Where(parts => parts.Length > 2)
+            .Select(parts => $"{groupName}/{parts[0]}".TrimStart('/'))
+            .Distinct();
+    }
+
+    // resource names separate folders with dots, group names separate them with slashes
+    private string GetResourcePrefix(string groupName) {
+        var dirPath = groupName.Replace('/', '.').Trim('.');
+        return dirPath.Length != 0 ? $"{_root}{dirPath}." : _root;
     }
 
     private static string ToItemKey(string resourceName, string groupName, string extension) {

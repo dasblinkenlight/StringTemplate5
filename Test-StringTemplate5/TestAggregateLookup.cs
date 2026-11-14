@@ -1,3 +1,5 @@
+using StringTemplate5;
+using StringTemplate5.Compiler.ErrorReporting;
 using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
@@ -79,6 +81,7 @@ public class TestAggregateLookup : AbstractParserTester {
         var lookup = MakeAggregateLookup("dict");
         Assert.NotNull(lookup.FindGroup("fs/g"));
         Assert.NotNull(lookup.FindDictionary("rs/typeInit"));
+        Assert.Null(lookup.FindDictionary("rs/missing"));
     }
 
     [Fact]
@@ -138,6 +141,175 @@ public class TestAggregateLookup : AbstractParserTester {
     public void TestResourceLookupEmptyGroupName() {
         var lookup = MakeResourceLookup("rs");
         Assert.Null(lookup.FindGroup("rs/"));
+    }
+
+    [Fact]
+    public void TestPublicModifierInGroupDirectory() {
+        // template and dictionary files of a folder carry the public modifier into the folder's group
+        WriteFile(Path.Combine("d1", "a.st"), "public a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "c.std"), "public c ::= [\"k\":\"v\"]");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\":\"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d1");
+        Assert.NotNull(group);
+        Assert.Empty(Errors);
+        Assert.True(group.PublicTemplates.SetEquals(["a"]));
+        Assert.True(group.PublicDictionaries.SetEquals(["c"]));
+        Assert.True(group.TryGetTemplate("b", out _));
+        Assert.True(group.TryGetDictionary("d", out _));
+        // a public template is still found by its path
+        Assert.NotNull(lookup.FindTemplate("d1/a"));
+        Assert.NotNull(lookup.FindDictionary("d1/c"));
+    }
+
+    [Fact]
+    public void TestFileLookupSubgroupNames() {
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "sub", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d2", "c.st"), "c() ::= \"c\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.Equal(["d1", "d2"], lookup.GetSubgroupNames("").Order());
+        Assert.Equal(["d1/sub"], lookup.GetSubgroupNames("d1"));
+        Assert.Empty(lookup.GetSubgroupNames("d2"));
+    }
+
+    [Fact]
+    public void TestResourceLookupSubgroupNames() {
+        var lookup = MakeResourceLookup();
+        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], lookup.GetSubgroupNames("").Order());
+        Assert.Equal(["nested/sub"], lookup.GetSubgroupNames("nested"));
+        Assert.Empty(lookup.GetSubgroupNames("nested/sub"));
+    }
+
+    [Fact]
+    public void TestLoadAllGroups() {
+        WriteFile("a.st", "a() ::= \"a\"");
+        WriteFile("g.stg", "x() ::= \"x\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "h.stg"), "y() ::= \"y\"");
+        WriteFile(Path.Combine("d1", "sub", "c.st"), "c() ::= \"c\"");
+        // a folder that only holds another folder is still a group, with nothing in it
+        WriteFile(Path.Combine("e", "sub", "d.st"), "d() ::= \"d\"");
+        var lookup = MakeFilesystemLookup();
+        var groups = lookup.LoadAllGroups();
+        Assert.Empty(Errors);
+        // the root group, two group files and four folders
+        Assert.Equal(7, groups.Count);
+        foreach (var name in new[] { "g.stg", "d1", "d1/h.stg", "d1/sub", "e", "e/sub" }) {
+            Assert.Contains(lookup.FindTemplateGroup(name), groups);
+        }
+        Assert.Contains(groups, g => g.TryGetTemplate("a", out _));
+    }
+
+    [Fact]
+    public void TestLoadAllGroupsWithGroupFileNamedAsFolder() {
+        // the group file takes the name, so the folder is not a group of its own
+        WriteFile("p.stg", "x() ::= \"x\"");
+        WriteFile(Path.Combine("p", "y.st"), "y() ::= \"y\"");
+        var lookup = MakeFilesystemLookup();
+        var groups = lookup.LoadAllGroups();
+        Assert.Equal(2, groups.Count);
+        Assert.Contains(lookup.FindTemplateGroup("p"), groups);
+        Assert.DoesNotContain(groups, g => g.TryGetTemplate("y", out _));
+    }
+
+    [Fact]
+    public void TestLoadAllGroupsOfResources() {
+        var lookup = MakeResourceLookup();
+        var groups = lookup.LoadAllGroups();
+        foreach (var name in new[] { "sample.stg", "agg", "agg/resfromfile.stg", "dict", "dir1", "dir2", "nested/sub" }) {
+            Assert.Contains(lookup.FindTemplateGroup(name), groups);
+        }
+        Assert.Contains(groups, g => g.TryGetTemplate("top", out _));
+    }
+
+    [Fact]
+    public void TestLoadAllGroupsOfAggregate() {
+        WriteFile(Path.Combine("a", "x.st"), "x() ::= \"x\"");
+        WriteFile(Path.Combine("b", "y.st"), "y() ::= \"y\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        var groups = lookup.LoadAllGroups();
+        Assert.Equal(2, groups.Count);
+        Assert.Contains(groups, g => g.TryGetTemplate("x", out _));
+        Assert.Contains(groups, g => g.TryGetTemplate("y", out _));
+    }
+
+    [Fact]
+    public void TestFrozenLookupDoesNotReadItsSource() {
+        WriteFile("a.st", "a() ::= \"[<@r>a<@end>]<d1/b()><g/x()>\"");
+        WriteFile("d.std", "d ::= [\"k\":\"root\"]");
+        WriteFile("g.stg", "x() ::= \"x\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "e.std"), "e ::= [\"k\":\"folder\"]");
+        var lookup = MakeFilesystemLookup();
+        // a folder that is not there is remembered as such
+        Assert.Null(lookup.FindGroup("missing"));
+        Assert.True(lookup.Freeze());
+        Assert.Empty(Errors);
+        // what is added or removed afterwards makes no difference
+        WriteFile("late.st", "late() ::= \"late\"");
+        WriteFile(Path.Combine("late", "c.st"), "c() ::= \"c\"");
+        File.Delete(Path.Combine(Root.FullName, "a.st"));
+        File.Delete(Path.Combine(Root.FullName, "d.std"));
+        Directory.Delete(Path.Combine(Root.FullName, "d1"), recursive: true);
+        Assert.Null(lookup.FindTemplate("late"));
+        Assert.Null(lookup.FindGroup("late"));
+        Assert.Null(lookup.FindDictionary("late"));
+        Assert.NotNull(lookup.FindGroup("d1"));
+        Assert.NotNull(lookup.FindDictionary("d"));
+        Assert.NotNull(lookup.FindDictionary("d1/e"));
+        var st = lookup.FindTemplate("a");
+        Assert.NotNull(st);
+        Assert.Equal("[a]bx", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestFreezeReportsUnresolvedCall() {
+        WriteFile("a.st", "a() ::= \"<missing()>\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.False(lookup.Freeze());
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("no such template: missing", error);
+    }
+
+    [Fact]
+    public void TestFreezeReportsFileThatDoesNotCompile() {
+        WriteFile("a.st", "a() ::= \"a\"");
+        WriteFile("b.st", "b( ::= \"b\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.False(lookup.Freeze());
+        Assert.NotEmpty(Errors);
+        Assert.NotNull(lookup.FindTemplate("a"));
+        Assert.Null(lookup.FindTemplate("b"));
+    }
+
+    [Fact]
+    public void TestFreezeAggregate() {
+        // x is called across the member lookups; the call to missing fails in the second one
+        WriteFile(Path.Combine("a", "x.st"), "x() ::= \"x\"");
+        WriteFile(Path.Combine("b", "y.st"), "y() ::= \"<fs1/x()><missing()>\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        Assert.False(lookup.Freeze());
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("no such template: missing", error);
+        // both members are frozen
+        WriteFile(Path.Combine("a", "late.st"), "late() ::= \"late\"");
+        WriteFile(Path.Combine("b", "late.st"), "late() ::= \"late\"");
+        Assert.Null(lookup.FindTemplate("fs1/late"));
+        Assert.Null(lookup.FindTemplate("fs2/late"));
+        Assert.NotNull(lookup.FindTemplate("fs1/x"));
+    }
+
+    [Fact]
+    public void TestErrorCountingListener() {
+        var listener = new ErrorCountingListener(new BufferedErrorListener());
+        var msg = new GenericTemplateMessage(TemplateErrorType.WriteIoError, null, []);
+        listener.CompileTimeError(msg);
+        listener.RuntimeError(msg);
+        listener.IOError(msg);
+        listener.Warning(msg);
+        Assert.Equal(3, listener.ErrorCount);
     }
 
     [Fact]
