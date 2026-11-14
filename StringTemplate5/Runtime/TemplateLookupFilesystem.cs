@@ -44,6 +44,14 @@ public class TemplateLookupFilesystem : HierarchicalLookup {
             .Select(f => ToTemplateKey(f[absName.Length..], groupName));
     }
 
+    protected internal override IEnumerable<string> GetSubgroupNames(string groupName) {
+        var parts = new List<string> { _root };
+        parts.AddRange(groupName.Split('/').Where(s => !string.IsNullOrEmpty(s)));
+        return Directory
+            .EnumerateDirectories(Path.Combine(parts.ToArray()))
+            .Select(d => $"{groupName}/{Path.GetFileName(d)}".TrimStart('/'));
+    }
+
     private static string ToTemplateKey(string fileName, string groupName) {
         List<string> parts = [groupName];
         parts.AddRange(fileName.Split('/').Where(s => !string.IsNullOrEmpty(s)));

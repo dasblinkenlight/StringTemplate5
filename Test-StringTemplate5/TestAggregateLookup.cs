@@ -162,6 +162,25 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     [Fact]
+    public void TestFileLookupSubgroupNames() {
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "sub", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d2", "c.st"), "c() ::= \"c\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.Equal(["d1", "d2"], lookup.GetSubgroupNames("").Order());
+        Assert.Equal(["d1/sub"], lookup.GetSubgroupNames("d1"));
+        Assert.Empty(lookup.GetSubgroupNames("d2"));
+    }
+
+    [Fact]
+    public void TestResourceLookupSubgroupNames() {
+        var lookup = MakeResourceLookup();
+        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], lookup.GetSubgroupNames("").Order());
+        Assert.Equal(["nested/sub"], lookup.GetSubgroupNames("nested"));
+        Assert.Empty(lookup.GetSubgroupNames("nested/sub"));
+    }
+
+    [Fact]
     public void TestDictionaryInGroupDirectory() {
         // dictionaries in a group folder are stored under their short names
         WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<d.k>]\"");

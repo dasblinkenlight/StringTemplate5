@@ -48,6 +48,10 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     protected abstract IEnumerable<string>? GetItemsInGroup(string groupName, string extension);
 
+    // The names of the groups held directly in a group that exists, e.g. "d1/sub" for "d1";
+    // the root group has the empty name
+    protected internal abstract IEnumerable<string> GetSubgroupNames(string groupName);
+
     protected abstract string GetFullPath(string lookupKey);
 
     protected void FinishInitialization() {
