@@ -12,6 +12,10 @@ internal class TemplateGroupReader {
 
     public record GroupReaderResult(TemplateGroup Group, string[] Imports);
 
+    public record TemplateReaderResult(CompiledTemplate Template, bool IsPublic);
+
+    public record DictionaryReaderResult(TemplateDictionary Dictionary, bool IsPublic);
+
     private static readonly GroupReaderResult EmptyResult = new (TemplateGroup.InvariantGroup, []);
 
     private readonly string _sourceName;
@@ -34,25 +38,36 @@ internal class TemplateGroupReader {
     public static GroupReaderResult ReadGroup(string template, ITemplateErrorListener errorListener) =>
         ReadGroup(new StringReader(template), "<str>", errorListener);
 
-    public static CompiledTemplate? ReadTemplate(
+    public static TemplateReaderResult? ReadTemplate(
         TextReader templateReader,
         string sourceName,
-        ITemplateErrorListener errorListener) => Read(
+        ITemplateErrorListener errorListener) => Read<TemplateReaderResult?>(
             templateReader,
             sourceName,
             errorListener,
-            (visitor, parser) => visitor.VisitTemplateDef(parser.templateDef()),
+            (visitor, parser) => {
+                var definition = parser.templateDef();
+                return visitor.VisitTemplateDef(definition) is { } template ?
+                    new TemplateReaderResult(template, definition.publicModifier() != null) :
+                    null;
+            },
             null);
 
-    public static TemplateDictionary? ReadDictionary(
+    public static DictionaryReaderResult? ReadDictionary(
         TextReader templateReader,
         string sourceName,
-        ITemplateErrorListener errorListener) => Read(
-        templateReader,
-        sourceName,
-        errorListener,
-        (visitor, parser) => visitor.VisitDictDef(parser.dictDef()),
-        null);
+        ITemplateErrorListener errorListener) => Read<DictionaryReaderResult?>(
+            templateReader,
+            sourceName,
+            errorListener,
+            (visitor, parser) => {
+                // a dictionary read on its own cannot be a redefinition, so it is always recorded
+                var definition = parser.dictDef();
+                visitor.VisitDictDef(definition);
+                var dictionary = visitor._dictionaries[definition.ID().GetText()];
+                return new DictionaryReaderResult(dictionary.Dictionary, dictionary.IsPublic);
+            },
+            null);
 
     public static GroupReaderResult ReadGroup(
         TextReader templateReader,
@@ -297,22 +312,22 @@ internal class TemplateGroupReader {
         return new FormalArgResult(name);
     }
 
-    private TemplateDictionary? VisitDictDef(TemplateGroupParser.DictDefContext dict) {
+    private void VisitDictDef(TemplateGroupParser.DictDefContext dict) {
         var dictName = dict.ID().GetText();
         var isPublic = dict.publicModifier() != null;
         if (_dictionaries.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.MapRedefinition, _sourceName, dict.Start, null, dictName);
-            return null;
+            return;
         }
         if (_templates.ContainsKey(dictName)) {
             _errorListener.CompileTimeError(
                 TemplateErrorType.TemplateRedefinitionAsMap, _sourceName, dict.Start, null, dictName);
-            return null;
+            return;
         }
         if (dict.dictPairs() == null) {
             _dictionaries.Add(dictName, new DictionaryDefinition(TemplateDictionary.Empty, isPublic));
-            return null;
+            return;
         }
         var res = new TemplateDictionary();
         var pairs = VisitDictPairs(dict.dictPairs());
@@ -343,7 +358,6 @@ internal class TemplateGroupReader {
             }
         }
         _dictionaries.Add(dictName, new DictionaryDefinition(res, isPublic));
-        return res;
     }
 
     private DictPairsResult VisitDictPairs(TemplateGroupParser.DictPairsContext pairs) =>

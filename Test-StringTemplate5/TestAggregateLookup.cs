@@ -141,6 +141,26 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     [Fact]
+    public void TestPublicModifierInGroupDirectory() {
+        // template and dictionary files of a folder carry the public modifier into the folder's group
+        WriteFile(Path.Combine("d1", "a.st"), "public a() ::= \"a\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "c.std"), "public c ::= [\"k\":\"v\"]");
+        WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\":\"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d1");
+        Assert.NotNull(group);
+        Assert.Empty(Errors);
+        Assert.True(group.PublicTemplates.SetEquals(["a"]));
+        Assert.True(group.PublicDictionaries.SetEquals(["c"]));
+        Assert.True(group.TryGetTemplate("b", out _));
+        Assert.True(group.TryGetDictionary("d", out _));
+        // a public template is still found by its path
+        Assert.NotNull(lookup.FindTemplate("d1/a"));
+        Assert.NotNull(lookup.FindDictionary("d1/c"));
+    }
+
+    [Fact]
     public void TestDictionaryInGroupDirectory() {
         // dictionaries in a group folder are stored under their short names
         WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<d.k>]\"");

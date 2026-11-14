@@ -808,6 +808,27 @@ public class TestDictionaries : AbstractParserTester {
     }
 
     [Fact]
+    public void TestEmptyDictionaryInFile() {
+        // an empty dictionary in its own file is a dictionary, not a missing one
+        WriteFile("d.std", "d ::= []");
+        WriteFile("a.st", "a() ::= \"[<d.k>]\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.NotNull(lookup.FindDictionary("d"));
+        var st = lookup.FindTemplate("a");
+        Assert.NotNull(st);
+        Assert.Equal("[]", Render(st, MakeRuntimeContext()));
+    }
+
+    [Fact]
+    public void TestBrokenDictionaryFileIsNotFound() {
+        // a dictionary file that does not parse is reported, and looking it up finds nothing
+        WriteFile("d.std", "d ::= [\"k\" \"v\"]");
+        var lookup = MakeFilesystemLookup();
+        Assert.Null(lookup.FindDictionary("d"));
+        Assert.NotEmpty(Errors);
+    }
+
+    [Fact]
     public void TestFindDictionaryWithExtension() {
         // a dictionary can be looked up with or without its file extension
         WriteFile("d.std", "d ::= [\"k\":\"v\"]");

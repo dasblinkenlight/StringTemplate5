@@ -113,7 +113,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         if (group == null) {
             using var templateStream = LookUpStream(lookupKey);
             if (templateStream != null) {
-                var template = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey));
+                var template = ReadTemplateFromStream(templateStream, GetFullPath(lookupKey))?.Template;
                 // The name inside the definition must match the file name
                 if (template != null && template.Name != lookupKeyBase[(lastSeparatorIndex+1)..]) {
                     _errorListener.CompileTimeError(
@@ -181,7 +181,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         }
         using var dictStream = LookUpStream(lookupDictKey);
         if (dictStream != null) {
-            res = ReadDictionaryFromStream(dictStream, GetFullPath(lookupDictKey));
+            res = ReadDictionaryFromStream(dictStream, GetFullPath(lookupDictKey))?.Dictionary;
         }
         _cacheLock.EnterWriteLock();
         try {
@@ -272,12 +272,12 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return res;
     }
 
-    private CompiledTemplate? ReadTemplateFromStream(Stream templateStream, string sourceName) {
+    private TemplateGroupReader.TemplateReaderResult? ReadTemplateFromStream(Stream templateStream, string sourceName) {
         using var reader = new StreamReader(templateStream);
         return TemplateGroupReader.ReadTemplate(reader, sourceName, _errorListener);
     }
 
-    private TemplateDictionary? ReadDictionaryFromStream(Stream dictStream, string sourceName) {
+    private TemplateGroupReader.DictionaryReaderResult? ReadDictionaryFromStream(Stream dictStream, string sourceName) {
         using var reader = new StreamReader(dictStream);
         return TemplateGroupReader.ReadDictionary(reader, sourceName, _errorListener);
     }
@@ -289,16 +289,18 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             return null;
         }
         var templates = new Dictionary<string,CompiledTemplate>();
+        var publicTemplates = new HashSet<string>();
         if (templateList != null) {
             foreach (var templateKey in templateList) {
                 var templateStream = LookUpStream(templateKey);
                 if (templateStream == null) {
                     continue;
                 }
-                var template = ReadTemplateFromStream(templateStream, GetFullPath(templateKey));
-                if (template == null) {
+                var definition = ReadTemplateFromStream(templateStream, GetFullPath(templateKey));
+                if (definition == null) {
                     continue;
                 }
+                var template = definition.Template;
                 var expectedName = Path.GetFileNameWithoutExtension(templateKey);
                 if (expectedName != template.Name) {
                     continue;
@@ -308,9 +310,13 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                     templateFullName = templateFullName[1..];
                 }
                 templates.Add(templateFullName, template);
+                if (definition.IsPublic) {
+                    publicTemplates.Add(templateFullName);
+                }
             }
         }
         var dictionaries = new Dictionary<string,TemplateDictionary>();
+        var publicDictionaries = new HashSet<string>();
         if (dictList != null) {
             foreach (var dictKey in dictList) {
                 using var dictStream = LookUpStream(dictKey);
@@ -325,10 +331,15 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 if (dictFullName.StartsWith('/')) {
                     dictFullName = dictFullName[1..];
                 }
-                dictionaries.Add(dictFullName, dict);
+                dictionaries.Add(dictFullName, dict.Dictionary);
+                if (dict.IsPublic) {
+                    publicDictionaries.Add(dictFullName);
+                }
             }
         }
         return new TemplateGroup(templates, dictionaries) {
+            PublicTemplates = publicTemplates,
+            PublicDictionaries = publicDictionaries,
             RootLookup = Root,
             // groups pass names built from their location to the root lookup, which expects logical names
             MyLocation = $"{_logicalName}{location}".TrimEnd('/')
