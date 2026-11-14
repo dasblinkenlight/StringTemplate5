@@ -42,7 +42,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private readonly Dictionary<string,TemplateGroup?> _cacheFolder = new ();
 
-    private readonly Dictionary<string,TemplateDictionary?> _cacheDict = new ();
+    private readonly Dictionary<string,TemplateDictionaryInfo?> _cacheDict = new ();
 
     protected abstract Stream? LookUpStream(string templateName);
 
@@ -160,7 +160,17 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return FindTemplateGroup(folderName)!;
     }
 
-    internal override TemplateDictionary? FindTemplateDictionary(string name) {
+    // A dictionary file that has been read belongs to the group of its folder, or to the root group;
+    // either group exists, because the folder holds the file
+    private TemplateGroup FindGroupOfDictionaryFile(string lookupDictKey) {
+        var path = lookupDictKey.TrimStart('/');
+        var separatorIndex = path.LastIndexOf('/');
+        return separatorIndex < 0 ?
+            _rootGroup.Value! :
+            FindTemplateGroup($"{_logicalName}{path[..separatorIndex]}")!;
+    }
+
+    internal override TemplateDictionaryInfo? FindDictionaryInfo(string name) {
         if (!name.StartsWith(_logicalName)) {
             return null;
         }
@@ -171,7 +181,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         if (!name.EndsWith($".{DictionaryExtension}")) {
             lookupDictKey = $"{lookupDictKey}.{DictionaryExtension}";
         }
-        TemplateDictionary? res;
+        TemplateDictionaryInfo? res;
         _cacheLock.EnterReadLock();
         try {
             if (_cacheDict.TryGetValue(lookupDictKey, out res)) {
@@ -181,8 +191,9 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             _cacheLock.ExitReadLock();
         }
         using var dictStream = LookUpStream(lookupDictKey);
-        if (dictStream != null) {
-            res = ReadDictionaryFromStream(dictStream, GetFullPath(lookupDictKey))?.Dictionary;
+        if (dictStream != null && ReadDictionaryFromStream(dictStream, GetFullPath(lookupDictKey)) is { } read) {
+            res = new TemplateDictionaryInfo(
+                read.Dictionary, new Lazy<TemplateGroup>(() => FindGroupOfDictionaryFile(lookupDictKey)));
         }
         _cacheLock.EnterWriteLock();
         try {

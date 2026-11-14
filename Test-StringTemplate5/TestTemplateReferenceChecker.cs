@@ -1,3 +1,5 @@
+using StringTemplate5.Runtime;
+
 namespace Test_StringTemplate5;
 
 public class TestTemplateReferenceChecker : AbstractParserTester {
@@ -250,6 +252,83 @@ public class TestTemplateReferenceChecker : AbstractParserTester {
         Assert.Empty(Errors);
         var warning = Assert.Single(Warnings);
         Assert.EndsWith("no such dictionary: x/y", warning);
+    }
+
+    private void WriteGroupWithPublicTemplate() {
+        // the folder marks b public, which keeps h to the group
+        WriteFile(Path.Combine("d2", "b.st"), "public b() ::= \"<d2/h()>\"");
+        WriteFile(Path.Combine("d2", "h.st"), "h() ::= \"h\"");
+    }
+
+    [Fact]
+    public void TestCallByFullNameToTemplateThatIsNotPublic() {
+        WriteGroupWithPublicTemplate();
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"<d2/b()><d2/h()>\"");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d1");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        AssertSingleError("template d2/h is not public");
+    }
+
+    [Fact]
+    public void TestCallByFullNameWithinGroup() {
+        // b calls h of its own group by its full name
+        WriteGroupWithPublicTemplate();
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d2");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestCallByFullNameFromImportingGroup() {
+        WriteGroupWithPublicTemplate();
+        WriteFile("g.stg", "import \"d2\"\nx() ::= \"<d2/h()>\"\n");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("g.stg");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestCallByPathToTemplateThatIsNotPublic() {
+        // the path leads from the folder of a into its subfolder, which is a group of its own
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"<sub/b()><sub/h()>\"");
+        WriteFile(Path.Combine("d1", "sub", "b.st"), "public b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "sub", "h.st"), "h() ::= \"h\"");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d1");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        AssertSingleError("template sub/h is not public");
+    }
+
+    [Fact]
+    public void TestDictionaryByFullNameThatIsNotPublic() {
+        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"<d2/d.k><d2/x.k>\"");
+        WriteFile(Path.Combine("d2", "d.std"), "public d ::= [\"k\":\"v\"]");
+        WriteFile(Path.Combine("d2", "x.std"), "x ::= [\"k\":\"v\"]");
+        var lookup = MakeFilesystemLookup();
+        var group = lookup.FindTemplateGroup("d1");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        AssertSingleError("dictionary d2/x is not public");
+    }
+
+    [Fact]
+    public void TestRootDictionaryOfOtherLookupThatIsNotPublic() {
+        // the dictionary is in the root folder of the second lookup, whose root group marks only p public
+        WriteFile(Path.Combine("a", "d1", "t.st"), "t() ::= \"<fs2/d.k>\"");
+        WriteFile(Path.Combine("b", "d.std"), "d ::= [\"k\":\"v\"]");
+        WriteFile(Path.Combine("b", "p.st"), "public p() ::= \"p\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        var group = (TemplateGroup?)lookup.FindGroup("fs1/d1");
+        Assert.NotNull(group);
+        CheckReferences(lookup, group);
+        AssertSingleError("dictionary fs2/d is not public");
     }
 
 }

@@ -17,15 +17,15 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
 
     public ITemplate? FindTemplate(string name) => FindTemplateInfo(name);
 
-    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
+    public ITemplateDictionary? FindDictionary(string name) => FindDictionaryInfo(name)?.Dictionary;
 
     public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
 
     private CompiledTemplateInfo? FindTemplateInfo(string name) =>
         _lookups.Select(lookup => lookup.FindTemplateInfo(name)).FirstOrDefault(t => t != null);
 
-    private TemplateDictionary? FindTemplateDictionary(string name) =>
-        _lookups.Select(lookup => lookup.FindTemplateDictionary(name)).FirstOrDefault(t => t != null);
+    private TemplateDictionaryInfo? FindDictionaryInfo(string name) =>
+        _lookups.Select(lookup => lookup.FindDictionaryInfo(name)).FirstOrDefault(t => t != null);
 
     private TemplateGroup? FindTemplateGroup(string name) =>
         _lookups.Select(lookup => lookup.FindTemplateGroup(name)).FirstOrDefault(t => t != null);
@@ -34,6 +34,6 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
 
     TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);
 
-    TemplateDictionary? ICompiledTemplateLookup.FindTemplateDictionary(string name) => FindTemplateDictionary(name);
+    TemplateDictionaryInfo? ICompiledTemplateLookup.FindDictionaryInfo(string name) => FindDictionaryInfo(name);
 
 }

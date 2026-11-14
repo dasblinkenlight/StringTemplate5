@@ -85,7 +85,18 @@ internal sealed class TemplateReferenceChecker {
         foreach (var reference in code.References) {
             if (reference.Kind == TemplateReferenceKind.Template) {
                 var name = reference.Name!;
-                var callee = _lookup?.FindTemplateInfo(name) ?? binding.ResolveFrom.FindTemplateInfo(name);
+                var callee = _lookup?.FindTemplateInfo(name);
+                // the group that holds a template found by its full name, or by a path from the group in use
+                TemplateGroup? owner;
+                if (callee != null) {
+                    owner = callee.ResolveFrom;
+                } else {
+                    callee = binding.ResolveFrom.FindTemplateInfo(name);
+                    owner = binding.ResolveFrom.FindGroupOfLookedUpTemplate(name);
+                }
+                if (owner != null && !IsAccessible(owner, owner.PublicTemplates, name, binding.ResolveFrom)) {
+                    Report(TemplateErrorType.TemplateNotPublic, reference);
+                }
                 if (callee != null) {
                     Visit(callee);
                 } else if (binding.ResolveFrom.HasPublicNames || !IsSuppliedByImporter(binding.ResolveFrom, name)) {
@@ -110,10 +121,14 @@ internal sealed class TemplateReferenceChecker {
     // except that a name with a path can only be meant as a dictionary.
     private void CheckDictionary(TemplateReference reference, CompiledTemplateInfo binding) {
         var name = reference.Name!;
-        var dictionary = binding.DefinedIn.FindTemplateDictionary(name) ??
-            binding.ResolveFrom.FindTemplateDictionary(name);
+        // the runtime looks in the defined-in group first
+        var dictionary = binding.DefinedIn.FindDictionaryInfo(name) ?? binding.ResolveFrom.FindDictionaryInfo(name);
         if (dictionary != null) {
-            foreach (var template in dictionary.Templates) {
+            var owner = dictionary.Group.Value;
+            if (!IsAccessible(owner, owner.PublicDictionaries, name, binding.ResolveFrom)) {
+                Report(TemplateErrorType.DictionaryNotPublic, reference);
+            }
+            foreach (var template in dictionary.Dictionary.Templates) {
                 // a template of a dictionary may refer to the dictionary itself
                 if (_visitedDictionaryTemplates.Add((template, binding))) {
                     CheckReferences(template, binding);
@@ -124,6 +139,19 @@ internal sealed class TemplateReferenceChecker {
                 TemplateErrorType.NoSuchDictionary, reference.Token.TokenSource.SourceName, reference.Token, name);
         }
     }
+
+    // A template or dictionary found by a path can be used from outside its group only if it is public there.
+    // The group itself and the groups importing it can use all its names.
+    private static bool IsAccessible(
+        TemplateGroup group,
+        IReadOnlySet<string> publicNames,
+        string path,
+        TemplateGroup from
+    ) =>
+        !group.HasPublicNames ||
+        publicNames.Contains(path[(path.LastIndexOf('/') + 1)..]) ||
+        from == group ||
+        Imports(from, group, []);
 
     private bool IsSuppliedByImporter(TemplateGroup group, string name) =>
         _groups.Any(importer => Imports(importer, group, []) && importer.FindTemplateInfo(name) != null);

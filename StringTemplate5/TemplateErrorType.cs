@@ -47,6 +47,8 @@ public enum TemplateErrorType {
     FunctionArgumentCountMismatch,
     PublicTemplateUndefined,
     NoSuchDictionary,
+    TemplateNotPublic,
+    DictionaryNotPublic,
     // Run-time errors
     WriteIoError
 }
@@ -98,6 +100,8 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.FunctionArgumentCountMismatch] = "function {0} expects a single argument",
         [TemplateErrorType.PublicTemplateUndefined] = "public template {0} is not defined",
         [TemplateErrorType.NoSuchDictionary] = "no such dictionary: {0}",
+        [TemplateErrorType.TemplateNotPublic] = "template {0} is not public",
+        [TemplateErrorType.DictionaryNotPublic] = "dictionary {0} is not public",
         [TemplateErrorType.WriteIoError] = "error writing output caused by"
     };
 

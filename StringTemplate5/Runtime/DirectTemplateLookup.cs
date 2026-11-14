@@ -16,19 +16,19 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
 
     public ITemplateGroup? FindGroup(string name) => FindTemplateGroup(name);
 
-    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
+    public ITemplateDictionary? FindDictionary(string name) => FindDictionaryInfo(name)?.Dictionary;
 
     internal abstract CompiledTemplateInfo? FindTemplateInfo(string name);
 
     internal abstract TemplateGroup? FindTemplateGroup(string name);
 
-    internal abstract TemplateDictionary? FindTemplateDictionary(string name);
+    internal abstract TemplateDictionaryInfo? FindDictionaryInfo(string name);
 
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 
     TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);
 
-    TemplateDictionary? ICompiledTemplateLookup.FindTemplateDictionary(string name) => FindTemplateDictionary(name);
+    TemplateDictionaryInfo? ICompiledTemplateLookup.FindDictionaryInfo(string name) => FindDictionaryInfo(name);
 
     // true once the lookup has handed out templates or groups bound to its root
     protected abstract bool HasBeenUsed { get; }

@@ -84,7 +84,7 @@ internal partial class TemplateGroup : ITemplateGroup {
             dictionary = res1;
             return true;
         }
-        var res = RootLookup?.FindTemplateDictionary(name);
+        var res = RootLookup?.FindDictionaryInfo(name)?.Dictionary;
         if (res != null) {
             dictionary = res;
             return true;
@@ -116,10 +116,19 @@ internal partial class TemplateGroup : ITemplateGroup {
     private CompiledTemplate? LookUpTemplate(string name) =>
         RootLookup?.FindTemplateInfo($"{MyLocation}/{name}")?.Template;
 
-    public ITemplateDictionary? FindDictionary(string name) => FindTemplateDictionary(name);
+    public ITemplateDictionary? FindDictionary(string name) =>
+        _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindDictionaryInfo(name)?.Dictionary;
 
-    internal TemplateDictionary? FindTemplateDictionary(string name) =>
-        _dictionaries.GetValueOrDefault(name) ?? RootLookup?.FindTemplateDictionary(name);
+    // A dictionary this group finds, with the group it belongs to:
+    // this group, or the group of a dictionary found through the root lookup by its full name
+    internal TemplateDictionaryInfo? FindDictionaryInfo(string name) =>
+        _dictionaries.TryGetValue(name, out var own) ?
+            new TemplateDictionaryInfo(own, new Lazy<TemplateGroup>(this)) :
+            RootLookup?.FindDictionaryInfo(name);
+
+    // The group that holds a template this group reaches through the root lookup, by a path from its location
+    internal TemplateGroup? FindGroupOfLookedUpTemplate(string name) =>
+        _templates.ContainsKey(name) ? null : RootLookup?.FindTemplateInfo($"{MyLocation}/{name}")?.ResolveFrom;
 
     public ITemplateGroup? FindGroup(string name) => RootLookup?.FindTemplateGroup(name);
 

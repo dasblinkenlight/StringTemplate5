@@ -79,6 +79,7 @@ public class TestAggregateLookup : AbstractParserTester {
         var lookup = MakeAggregateLookup("dict");
         Assert.NotNull(lookup.FindGroup("fs/g"));
         Assert.NotNull(lookup.FindDictionary("rs/typeInit"));
+        Assert.Null(lookup.FindDictionary("rs/missing"));
     }
 
     [Fact]
