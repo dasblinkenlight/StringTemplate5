@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace StringTemplate5.Runtime;
 
@@ -23,6 +24,9 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
     internal abstract TemplateGroup? FindTemplateGroup(string name);
 
     internal abstract TemplateDictionaryInfo? FindDictionaryInfo(string name);
+
+    // Reads every group the lookup holds
+    internal abstract IReadOnlyCollection<TemplateGroup> LoadAllGroups();
 
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 

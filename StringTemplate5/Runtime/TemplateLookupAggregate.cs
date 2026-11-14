@@ -30,6 +30,10 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
     private TemplateGroup? FindTemplateGroup(string name) =>
         _lookups.Select(lookup => lookup.FindTemplateGroup(name)).FirstOrDefault(t => t != null);
 
+    // Reads every group of every member lookup
+    internal IReadOnlyCollection<TemplateGroup> LoadAllGroups() =>
+        _lookups.SelectMany(lookup => lookup.LoadAllGroups()).ToList();
+
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);
 
     TemplateGroup? ICompiledTemplateLookup.FindTemplateGroup(string name) => FindTemplateGroup(name);

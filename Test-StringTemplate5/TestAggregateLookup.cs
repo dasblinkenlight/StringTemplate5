@@ -181,6 +181,59 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     [Fact]
+    public void TestLoadAllGroups() {
+        WriteFile("a.st", "a() ::= \"a\"");
+        WriteFile("g.stg", "x() ::= \"x\"");
+        WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
+        WriteFile(Path.Combine("d1", "h.stg"), "y() ::= \"y\"");
+        WriteFile(Path.Combine("d1", "sub", "c.st"), "c() ::= \"c\"");
+        // a folder that only holds another folder is still a group, with nothing in it
+        WriteFile(Path.Combine("e", "sub", "d.st"), "d() ::= \"d\"");
+        var lookup = MakeFilesystemLookup();
+        var groups = lookup.LoadAllGroups();
+        Assert.Empty(Errors);
+        // the root group, two group files and four folders
+        Assert.Equal(7, groups.Count);
+        foreach (var name in new[] { "g.stg", "d1", "d1/h.stg", "d1/sub", "e", "e/sub" }) {
+            Assert.Contains(lookup.FindTemplateGroup(name), groups);
+        }
+        Assert.Contains(groups, g => g.TryGetTemplate("a", out _));
+    }
+
+    [Fact]
+    public void TestLoadAllGroupsWithGroupFileNamedAsFolder() {
+        // the group file takes the name, so the folder is not a group of its own
+        WriteFile("p.stg", "x() ::= \"x\"");
+        WriteFile(Path.Combine("p", "y.st"), "y() ::= \"y\"");
+        var lookup = MakeFilesystemLookup();
+        var groups = lookup.LoadAllGroups();
+        Assert.Equal(2, groups.Count);
+        Assert.Contains(lookup.FindTemplateGroup("p"), groups);
+        Assert.DoesNotContain(groups, g => g.TryGetTemplate("y", out _));
+    }
+
+    [Fact]
+    public void TestLoadAllGroupsOfResources() {
+        var lookup = MakeResourceLookup();
+        var groups = lookup.LoadAllGroups();
+        foreach (var name in new[] { "sample.stg", "agg", "agg/resfromfile.stg", "dict", "dir1", "dir2", "nested/sub" }) {
+            Assert.Contains(lookup.FindTemplateGroup(name), groups);
+        }
+        Assert.Contains(groups, g => g.TryGetTemplate("top", out _));
+    }
+
+    [Fact]
+    public void TestLoadAllGroupsOfAggregate() {
+        WriteFile(Path.Combine("a", "x.st"), "x() ::= \"x\"");
+        WriteFile(Path.Combine("b", "y.st"), "y() ::= \"y\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        var groups = lookup.LoadAllGroups();
+        Assert.Equal(2, groups.Count);
+        Assert.Contains(groups, g => g.TryGetTemplate("x", out _));
+        Assert.Contains(groups, g => g.TryGetTemplate("y", out _));
+    }
+
+    [Fact]
     public void TestDictionaryInGroupDirectory() {
         // dictionaries in a group folder are stored under their short names
         WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"[<d.k>]\"");

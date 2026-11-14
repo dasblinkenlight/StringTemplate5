@@ -164,6 +164,25 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return FindTemplateGroup(folderName)!;
     }
 
+    // Reads the root group, the group of each folder, and each group file.
+    // A folder with a group file of the same name is not a group: the group file takes its name.
+    internal override IReadOnlyCollection<TemplateGroup> LoadAllGroups() {
+        var groups = new HashSet<TemplateGroup> { _rootGroup.Value! };
+        LoadGroupsIn(string.Empty, groups);
+        return groups;
+    }
+
+    // The folder exists, as do the group files and subfolders listed in it, so each of them reads as a group
+    private void LoadGroupsIn(string groupName, HashSet<TemplateGroup> groups) {
+        foreach (var groupFile in GetItemsInGroup(groupName, GroupExtension)!) {
+            groups.Add(FindTemplateGroup($"{_logicalName}{groupFile}")!);
+        }
+        foreach (var subgroupName in GetSubgroupNames(groupName)) {
+            groups.Add(FindTemplateGroup($"{_logicalName}{subgroupName}")!);
+            LoadGroupsIn(subgroupName, groups);
+        }
+    }
+
     // A dictionary file that has been read belongs to the group of its folder, or to the root group;
     // either group exists, because the folder holds the file
     private TemplateGroup FindGroupOfDictionaryFile(string lookupDictKey) {
