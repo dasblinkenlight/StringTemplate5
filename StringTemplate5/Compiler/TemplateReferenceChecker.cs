@@ -153,14 +153,10 @@ internal sealed class TemplateReferenceChecker {
         !group.HasPublicNames ||
         publicNames.Contains(path[(path.LastIndexOf('/') + 1)..]) ||
         from == group ||
-        Imports(from, group, []);
+        from.Imports(group);
 
     private bool IsSuppliedByImporter(TemplateGroup group, string name) =>
-        _groups.Any(importer => Imports(importer, group, []) && importer.FindTemplateInfo(name) != null);
-
-    // true if the group imports the other one, directly or through its imports
-    private static bool Imports(TemplateGroup group, TemplateGroup imported, HashSet<TemplateGroup> seen) =>
-        seen.Add(group) && group.ImportedGroups.Any(g => g == imported || Imports(g, imported, seen));
+        _groups.Any(importer => importer.Imports(group) && importer.FindTemplateInfo(name) != null);
 
     // The same reference can fail in several resolve-from groups; it is reported once
     private readonly HashSet<TemplateReference> _reported = [];

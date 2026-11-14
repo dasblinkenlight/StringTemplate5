@@ -24,7 +24,11 @@ internal partial class TemplateGroup : ITemplateGroup {
 
     internal IReadOnlyDictionary<string,TemplateDictionary> Dictionaries => _dictionaries;
 
-    internal IEnumerable<TemplateGroup> ImportedGroups => _imported;
+    // true if this group imports the other one, directly or through its imports
+    internal bool Imports(TemplateGroup other) => Imports(other, []);
+
+    private bool Imports(TemplateGroup other, HashSet<TemplateGroup> seen) =>
+        seen.Add(this) && _imported.Any(group => group == other || group.Imports(other, seen));
 
     internal ICompiledTemplateLookup? RootLookup { get; init; }
 
@@ -67,6 +71,15 @@ internal partial class TemplateGroup : ITemplateGroup {
         !HasPublicNames ||
         publicNames.Contains(path[(path.LastIndexOf('/') + 1)..]) ||
         _notPublicNameHandler(ErrorListener, errorType, path);
+
+    // A template running in another group can use a template of this group that it has found by a path
+    // if the template is public, or if that group imports this one; the group itself can use all its templates.
+    internal bool AllowsUseFrom(TemplateGroup from, string path, ITemplateErrorListener listener) =>
+        !HasPublicNames ||
+        PublicTemplates.Contains(path[(path.LastIndexOf('/') + 1)..]) ||
+        from == this ||
+        from.Imports(this) ||
+        _notPublicNameHandler(listener, TemplateErrorType.TemplateNotPublic, path);
 
     // The template found by its full name from outside the templates, if it can be used there
     internal static CompiledTemplateInfo? AsPublicTemplate(CompiledTemplateInfo? template, string name) {

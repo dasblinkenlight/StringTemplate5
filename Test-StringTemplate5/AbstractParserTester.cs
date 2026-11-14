@@ -41,6 +41,7 @@ public class AbstractParserTester : IDisposable {
         ModelAdaptorLookupDelegate? adaptorLookup = null,
         AttributeRendererLookupDelegate? attributeRendererLookup = null,
         ITemplateGroup? templateGroupForLookup = null,
+        ICompiledTemplateLookup? templateLookup = null,
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null,
@@ -54,7 +55,8 @@ public class AbstractParserTester : IDisposable {
             errorListener ?? _errorListener,
             adaptorLookup: adaptorLookup,
             rendererLookup: attributeRendererLookup,
-            templateLookup: templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null,
+            templateLookup: templateLookup ??
+                (templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null),
             variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
             culture: culture);
         return res;

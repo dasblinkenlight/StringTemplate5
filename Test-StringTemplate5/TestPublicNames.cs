@@ -106,4 +106,56 @@ public class TestPublicNames : AbstractParserTester {
         Assert.Equal(["template fs1/h is not public", "dictionary fs1/e is not public"], Errors);
     }
 
+    // Templates that call a template by a name they are given, in three kinds of groups:
+    // the group of h itself, a group that imports it, and a group that has nothing to do with it
+    private void WriteTemplatesCallingByComputedName() {
+        WriteFile(Path.Combine("d2", "b.st"), "public b(n) ::= \"<(n)()>\"");
+        WriteFile(Path.Combine("d2", "h.st"), "h() ::= \"h\"");
+        WriteFile(Path.Combine("d2", "p.st"), "public p() ::= \"p\"");
+        WriteFile("g.stg", "import \"d2\"\nx(n) ::= \"<(n)()>\"\n");
+        WriteFile(Path.Combine("d1", "a.st"), "a(n) ::= \"<(n)()>\"");
+        WriteFile(Path.Combine("d1", "c.st"), "c() ::= \"c\"");
+        WriteFile(Path.Combine("d1", "sub", "s.st"), "public s() ::= \"s\"");
+        WriteFile(Path.Combine("d1", "sub", "t.st"), "t() ::= \"t\"");
+    }
+
+    private string RenderWithName(StringTemplate5.Runtime.TemplateLookupFilesystem lookup, string template, string name) {
+        var ctx = MakeRuntimeContext(templateLookup: lookup, runtimeVars: MakeRuntimeVariables(("n", name)));
+        var st = lookup.FindTemplate(template);
+        Assert.NotNull(st);
+        return Render(st, ctx, expectErrors: true);
+    }
+
+    [Fact]
+    public void TestComputedFullNameOfTemplateThatIsNotPublic() {
+        WriteTemplatesCallingByComputedName();
+        var lookup = MakeFilesystemLookup();
+        // the group of h and a group that imports it can use h
+        Assert.Equal("h", RenderWithName(lookup, "d2/b", "d2/h"));
+        Assert.Equal("h", RenderWithName(lookup, "g/x", "d2/h"));
+        // any group can use a public template, and a template of a group that marks nothing public
+        Assert.Equal("p", RenderWithName(lookup, "d1/a", "d2/p"));
+        Assert.Equal("c", RenderWithName(lookup, "d1/a", "d1/c"));
+        Assert.Empty(Warnings);
+        // another group can use h with a warning, until the lookup is frozen
+        Assert.Equal("h", RenderWithName(lookup, "d1/a", "d2/h"));
+        Assert.Equal(["template d2/h is not public"], Warnings);
+        Assert.Empty(Errors);
+        Assert.True(lookup.Freeze());
+        Assert.Equal("", RenderWithName(lookup, "d1/a", "d2/h"));
+        Assert.Equal(["template d2/h is not public"], Errors);
+    }
+
+    [Fact]
+    public void TestComputedPathOfTemplateThatIsNotPublic() {
+        // the path leads from the group of a into the group of its subfolder
+        WriteTemplatesCallingByComputedName();
+        var lookup = MakeFilesystemLookup();
+        Assert.Equal("s", RenderWithName(lookup, "d1/a", "sub/s"));
+        Assert.Empty(Warnings);
+        Assert.Equal("t", RenderWithName(lookup, "d1/a", "sub/t"));
+        Assert.Equal(["template sub/t is not public"], Warnings);
+        Assert.Empty(Errors);
+    }
+
 }
