@@ -199,6 +199,7 @@ internal class TemplateCompiler {
         { "anchor", RenderOption.Anchor },
         { "format", RenderOption.Format },
         { "null", RenderOption.Null },
+        { "output", RenderOption.Output },
         { "separator", RenderOption.Separator },
         { "wrap", RenderOption.Wrap }
     };

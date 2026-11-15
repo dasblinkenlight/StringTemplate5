@@ -30,6 +30,10 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private readonly RuntimeVariableLookupDelegate _variableLookup;
 
+    private readonly ITemplateOutputResolver? _outputResolver;
+
+    private readonly HashSet<string> _writtenOutputs = [];
+
     public ITemplateErrorListener ErrorListener { get; }
 
     private ITemplateWritingController NoIndentController =>
@@ -43,7 +47,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         AttributeRendererLookupDelegate? rendererLookup = null,
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
-        string? newLine = null
+        string? newLine = null,
+        ITemplateOutputResolver? outputResolver = null
     ) {
         Controller = controller;
         ErrorListener = errorListener;
@@ -53,16 +58,42 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
+        _outputResolver = outputResolver;
     }
 
+    // Writes the object where the template is being written, or to the output that the output option names.
+    // The named output gets the text with indentation of its own, and nothing is written here.
     public int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options) {
+        var outputName = options?[(int)RenderOption.Output];
+        if (outputName == null) {
+            return WriteObjectWithAnchor(writer, Controller, obj, options);
+        }
+        if (_outputResolver == null) {
+            ErrorListener.RuntimeError(TemplateErrorType.NoOutputResolver, null, outputName);
+            return 0;
+        }
+        try {
+            using var output = _outputResolver.Open(outputName, append: !_writtenOutputs.Add(outputName));
+            WriteObjectWithAnchor(output, new AutoIndentWritingController(NewLine, Controller.LineWidth), obj, options);
+        } catch (IOException ioe) {
+            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
+        }
+        return 0;
+    }
+
+    private int WriteObjectWithAnchor(
+        TextWriter writer,
+        ITemplateWritingController controller,
+        object? obj,
+        string?[]? options
+    ) {
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         if (needAnchor) {
-            Controller.PushAnchorPoint();
+            controller.PushAnchorPoint();
         }
-        var res = WriteObject(writer, Controller, obj, options);
+        var res = WriteObject(writer, controller, obj, options);
         if (needAnchor) {
-            Controller.PopAnchorPoint();
+            controller.PopAnchorPoint();
         }
         return res;
     }
