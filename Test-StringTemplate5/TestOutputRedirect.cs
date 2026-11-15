@@ -14,7 +14,7 @@ public class TestOutputRedirect : AbstractParserTester {
     private string RenderWithOutputs(string templates, string templateName, params (string Attr, object? Val)[] attr) {
         var group = ParseGroup(templates);
         Assert.True(group.TryGetTemplate(templateName, out var st));
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(attr), outputResolver: _resolver);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(attr), outputResolver: _resolver.Open);
         return Render(st, ctx);
     }
 
@@ -91,16 +91,12 @@ public class TestOutputRedirect : AbstractParserTester {
         Assert.Equal(["no output resolver is configured to write log"], Errors);
     }
 
-    private sealed class FailingOutputResolver : ITemplateOutputResolver {
-        public TextWriter Open(string name, bool append) => throw new IOException("cannot open");
-    }
-
     [Fact]
     public void TestOutputThatCannotBeOpened() {
         var group = ParseGroup("""t(a) ::= <<[<a; output="log">]>>""");
         Assert.True(group.TryGetTemplate("t", out var st));
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("a", "1")), outputResolver: new FailingOutputResolver());
+            runtimeVars: MakeRuntimeVariables(("a", "1")), outputResolver: (_, _) => throw new IOException("cannot open"));
         Assert.Equal("[]", Render(st, ctx, expectErrors: true));
         Assert.Single(Errors);
     }
@@ -111,7 +107,7 @@ public class TestOutputRedirect : AbstractParserTester {
         var group = ParseGroup(templates);
         Assert.True(group.TryGetTemplate(templateName, out var st));
         var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(attr), outputResolver: new FileOutputResolver(OutputFolder));
+            runtimeVars: MakeRuntimeVariables(attr), outputResolver: new FileOutputResolver(OutputFolder).Open);
         return Render(st, ctx, expectErrors: true);
     }
 

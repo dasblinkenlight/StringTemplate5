@@ -6,7 +6,8 @@ using System.Text;
 namespace StringTemplate5.Runtime;
 
 // Keeps the outputs that templates name in memory, as text by name
-internal sealed class InMemoryOutputResolver : ITemplateOutputResolver {
+// Its Open method is the output resolver.
+internal sealed class InMemoryOutputResolver {
 
     private readonly Dictionary<string,StringBuilder> _outputs = new();
 

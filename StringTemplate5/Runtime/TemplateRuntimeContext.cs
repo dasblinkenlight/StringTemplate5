@@ -88,7 +88,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private readonly RuntimeVariableLookupDelegate _variableLookup;
 
-    private readonly ITemplateOutputResolver? _outputResolver;
+    private readonly OutputResolverDelegate? _outputResolver;
 
     private readonly HashSet<string> _writtenOutputs = [];
 
@@ -106,7 +106,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
         string? newLine = null,
-        ITemplateOutputResolver? outputResolver = null
+        OutputResolverDelegate? outputResolver = null
     ) {
         // nothing is written before a template runs, which brings a writer of its own
         _output = new OutputScope(TextWriter.Null, controller, null);
@@ -137,7 +137,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         WriteInScope(
             () => new NamedOutputScope(
-                resolver.Open(outputName, append: !_writtenOutputs.Add(outputName)),
+                resolver(outputName, append: !_writtenOutputs.Add(outputName)),
                 new AutoIndentWritingController(NewLine, Controller.LineWidth),
                 _output),
             () => WriteObjectWithAnchor(obj, options));

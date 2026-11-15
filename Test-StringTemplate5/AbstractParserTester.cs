@@ -46,7 +46,7 @@ public class AbstractParserTester : IDisposable {
         bool noIndent = false,
         int? lineWidth = null,
         ITemplateWritingController? controller = null,
-        ITemplateOutputResolver? outputResolver = null
+        OutputResolverDelegate? outputResolver = null
     ) {
         var ctrl = controller ?? (noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :

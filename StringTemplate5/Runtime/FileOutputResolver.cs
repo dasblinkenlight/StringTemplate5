@@ -3,7 +3,8 @@ using System.IO;
 
 namespace StringTemplate5.Runtime;
 
-internal sealed class FileOutputResolver : ITemplateOutputResolver {
+// Its Open method is the output resolver.
+internal sealed class FileOutputResolver {
 
     private readonly string _root;
 
