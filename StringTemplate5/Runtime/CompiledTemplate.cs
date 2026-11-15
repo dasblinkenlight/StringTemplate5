@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 namespace StringTemplate5.Runtime;
 
 // Runtime context, iteration number -> number of chars written
-using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
+using CompiledTemplateDelegate = Func<TemplateRuntimeContext,int,int>;
 
 internal class CompiledTemplate {
 
     public const string AnonymousSubtemplatePrefix = "_sub";
-    private static readonly CompiledTemplateDelegate EmptyImplementation = (_, _, _) => 0;
+    private static readonly CompiledTemplateDelegate EmptyImplementation = (_, _) => 0;
 
     public string Name { get; }
     public string Description { get; }
@@ -50,7 +49,6 @@ internal class CompiledTemplate {
         _impl = impl;
     }
 
-    public int Execute(TextWriter writer, TemplateRuntimeContext ctx, int iterationCount) =>
-        _impl(writer, ctx, iterationCount);
+    public int Execute(TemplateRuntimeContext ctx, int iterationCount) => _impl(ctx, iterationCount);
 
 }
