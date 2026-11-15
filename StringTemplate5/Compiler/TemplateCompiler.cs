@@ -487,6 +487,9 @@ internal class TemplateCompiler {
                 optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
             return null;
         }
+        if (opt == RenderOption.Output) {
+            AddReference(TemplateReferenceKind.Output, null, optCtx.ID().Symbol);
+        }
         var oldIndirect = _isIndirect;
         try {
             // render options the same way as attributes for indirect references, i.e. no indentation
