@@ -105,4 +105,58 @@ public class TestOutputRedirect : AbstractParserTester {
         Assert.Single(Errors);
     }
 
+    private string OutputFolder => Path.Combine(Root.FullName, "out");
+
+    private string RenderToFiles(string templates, string templateName, params (string Attr, object? Val)[] attr) {
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate(templateName, out var st));
+        var ctx = MakeRuntimeContext(
+            runtimeVars: MakeRuntimeVariables(attr), outputResolver: new FileOutputResolver(OutputFolder));
+        return Render(st, ctx, expectErrors: true);
+    }
+
+    [Fact]
+    public void TestOutputToFiles() {
+        // the folder for outputs and the subfolder that the names lead into are created
+        const string templates = """
+            all(types) ::= "<types:{t | <header(t); output={include/<t>.h}><source(t); output={<t>.cpp}>}>"
+            header(t) ::= "class <t>;"
+            source(t) ::= "// <t>"
+            """;
+        Assert.Equal("", RenderToFiles(templates, "all", ("types", new[] { "X", "Y" })));
+        Assert.Empty(Errors);
+        Assert.Equal("class X;", File.ReadAllText(Path.Combine(OutputFolder, "include", "X.h")));
+        Assert.Equal("class Y;", File.ReadAllText(Path.Combine(OutputFolder, "include", "Y.h")));
+        Assert.Equal("// X", File.ReadAllText(Path.Combine(OutputFolder, "X.cpp")));
+        Assert.Equal("// Y", File.ReadAllText(Path.Combine(OutputFolder, "Y.cpp")));
+    }
+
+    [Fact]
+    public void TestOutputToFileIsAddedToAndStartedAnew() {
+        const string templates = """t(a, b) ::= <<[<a; output="log"><b; output="log">]>>""";
+        RenderToFiles(templates, "t", ("a", "1"), ("b", "2"));
+        Assert.Equal("12", File.ReadAllText(Path.Combine(OutputFolder, "log")));
+        // the next rendering replaces what the file holds
+        RenderToFiles(templates, "t", ("a", "3"), ("b", "4"));
+        Assert.Equal("34", File.ReadAllText(Path.Combine(OutputFolder, "log")));
+        Assert.Empty(Errors);
+    }
+
+    [Theory]
+    [InlineData("../escaped")]
+    [InlineData(".")]
+    public void TestOutputOutsideFolderIsRefused(string name) {
+        const string templates = """t(n) ::= <<[<"x"; output=n>]>>""";
+        Assert.Equal("[]", RenderToFiles(templates, "t", ("n", name)));
+        Assert.Single(Errors);
+        Assert.False(File.Exists(Path.Combine(Root.FullName, "escaped")));
+    }
+
+    [Fact]
+    public void TestFileBeingWrittenCannotBeOpenedAgain() {
+        var resolver = new FileOutputResolver(OutputFolder);
+        using var writer = resolver.Open("f", append: false);
+        Assert.Throws<IOException>(() => resolver.Open("f", append: true));
+    }
+
 }
