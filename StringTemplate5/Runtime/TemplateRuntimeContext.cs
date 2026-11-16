@@ -51,8 +51,6 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     public ITemplateWritingController Controller => _output.Controller;
 
-    private TextWriter Writer => _output.Writer;
-
     // Writes into a scope of its own, which is opened first and closed afterward. This is the one place where
     // a failure to open, write or close an output is handled: it is reported, and ends what is written to the scope.
     private int WriteInScope(Func<OutputScope> open, Func<int> write) {
@@ -95,7 +93,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     public ITemplateErrorListener ErrorListener { get; }
 
     private ITemplateWritingController NoIndentController =>
-        new NoIndentWritingController(Controller);
+        new NoIndentWritingController(_output.Controller);
 
     public TemplateRuntimeContext(
         ITemplateWritingController controller,
@@ -123,7 +121,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     // Writes the object where the template is being written, or to the output that the output option names.
     // The named output gets the text with indentation of its own, and nothing is written here.
     // Writes text of the template itself
-    public int WriteText(string text) => Controller.Write(Writer, text, wrap:null);
+    public int WriteText(string text) => _output.Controller.Write(_output.Writer, text, wrap:null);
 
     public int WriteObjectWithOptions(object? obj, string?[]? options) {
         var outputName = options?[(int)RenderOption.Output];
@@ -138,7 +136,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         WriteInScope(
             () => new NamedOutputScope(
                 resolver(outputName, append: !_writtenOutputs.Add(outputName)),
-                new AutoIndentWritingController(NewLine, Controller.LineWidth),
+                new AutoIndentWritingController(NewLine, _output.Controller.LineWidth),
                 _output),
             () => WriteObjectWithAnchor(obj, options));
         return 0;
@@ -147,11 +145,11 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private int WriteObjectWithAnchor(object? obj, string?[]? options) {
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         if (needAnchor) {
-            Controller.PushAnchorPoint();
+            _output.Controller.PushAnchorPoint();
         }
         var res = WriteObject(obj, options);
         if (needAnchor) {
-            Controller.PopAnchorPoint();
+            _output.Controller.PopAnchorPoint();
         }
         return res;
     }
@@ -174,7 +172,8 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private int WriteTemplate(CompiledTemplateInfo templateInfo) =>
         ExecuteTemplate(templateInfo.Template,
             templateInfo.DefinedIn, templateInfo.ResolveFrom,
-            Writer, Controller, BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
+            _output.Writer, _output.Controller,
+            BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
 
     private int WriteEnumerator(IEnumerator it, string?[]? options) {
         var n = 0;
@@ -187,7 +186,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 (iterValue != null // either we have a value
             ||  options?[(int)RenderOption.Null] != null); // or no value but null option
             if (needSeparator && separator != null) {
-                n += Controller.WriteSeparator(Writer, separator);
+                n += _output.Controller.WriteSeparator(_output.Writer, separator);
             }
             var nw = WriteObject(iterValue, options);
             if (nw > 0) {
@@ -214,7 +213,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 val = obj.ToString()!;
             }
         }
-        return Controller.Write(Writer, val, options?[(int)RenderOption.Wrap]);
+        return _output.Controller.Write(_output.Writer, val, options?[(int)RenderOption.Wrap]);
     }
 
     private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) =>
@@ -425,7 +424,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
-        preserveIndentation ? Controller.Clone() : NoIndentController;
+        preserveIndentation ? _output.Controller.Clone() : NoIndentController;
 
     private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool allowMissingVars = false) {
         var template = templateInfo.Template;
