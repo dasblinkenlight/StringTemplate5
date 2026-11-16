@@ -1,6 +1,9 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 
-namespace StringTemplate5;
+namespace StringTemplate5.Runtime;
 
 public class RuntimeVariables {
 

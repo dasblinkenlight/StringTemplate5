@@ -12,7 +12,63 @@ namespace StringTemplate5.Runtime;
 
 internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
-    public ITemplateWritingController Controller { get; private set; }
+    // The output that is being written: the writer that receives it, and the controller that lays it out.
+    // The scopes form a stack: running a template, turning a value into text, and writing to a named output
+    // each put a scope on top of it, and take the scope off when they are done.
+    // The writer of this kind of scope belongs to whoever made it.
+    private class OutputScope {
+
+        public TextWriter Writer { get; }
+
+        public ITemplateWritingController Controller { get; }
+
+        public OutputScope? Parent { get; }
+
+        public OutputScope(TextWriter writer, ITemplateWritingController controller, OutputScope? parent) {
+            Writer = writer;
+            Controller = controller;
+            Parent = parent;
+        }
+
+        // called when the scope is taken off the stack
+        public virtual void Close() {
+        }
+
+    }
+
+    // The scope of an output that a template names; its writer was opened for the scope, and is closed with it
+    private sealed class NamedOutputScope : OutputScope {
+
+        public NamedOutputScope(TextWriter writer, ITemplateWritingController controller, OutputScope? parent) :
+            base(writer, controller, parent) {
+        }
+
+        public override void Close() => Writer.Dispose();
+
+    }
+
+    private OutputScope _output;
+
+    public ITemplateWritingController Controller => _output.Controller;
+
+    // Writes into a scope of its own, which is opened first and closed afterward. This is the one place where
+    // a failure to open, write or close an output is handled: it is reported, and ends what is written to the scope.
+    private int WriteInScope(Func<OutputScope> open, Func<int> write) {
+        try {
+            _output = open();
+            try {
+                return write();
+            } finally {
+                // the scope of the context itself stays at the bottom, so there is a scope left under this one
+                var scope = _output;
+                _output = scope.Parent!;
+                scope.Close();
+            }
+        } catch (IOException ioe) {
+            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
+            return 0;
+        }
+    }
 
     // finds templates by their full names, ahead of the groups of the running template
     private readonly ICompiledTemplateLookup? _contextLookup;
@@ -30,10 +86,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
 
     private readonly RuntimeVariableLookupDelegate _variableLookup;
 
+    private readonly OutputResolverDelegate? _outputResolver;
+
+    private readonly HashSet<string> _writtenOutputs = [];
+
     public ITemplateErrorListener ErrorListener { get; }
 
     private ITemplateWritingController NoIndentController =>
-        new NoIndentWritingController(Controller);
+        new NoIndentWritingController(_output.Controller);
 
     public TemplateRuntimeContext(
         ITemplateWritingController controller,
@@ -43,9 +103,11 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         AttributeRendererLookupDelegate? rendererLookup = null,
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
-        string? newLine = null
+        string? newLine = null,
+        OutputResolverDelegate? outputResolver = null
     ) {
-        Controller = controller;
+        // nothing is written before a template runs, which brings a writer of its own
+        _output = new OutputScope(TextWriter.Null, controller, null);
         ErrorListener = errorListener;
         _adaptorLookup = adaptorLookup ?? DefaultAdaptorLookup;
         _contextLookup = templateLookup;
@@ -53,16 +115,41 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         _variableLookup = variableLookup ?? EmptyLookup;
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
+        _outputResolver = outputResolver;
     }
 
-    public int WriteObjectWithOptions(TextWriter writer, object? obj, string?[]? options) {
+    // Writes the object where the template is being written, or to the output that the output option names.
+    // The named output gets the text with indentation of its own, and nothing is written here.
+    // Writes text of the template itself
+    public int WriteText(string text) => _output.Controller.Write(_output.Writer, text, wrap:null);
+
+    public int WriteObjectWithOptions(object? obj, string?[]? options) {
+        var outputName = options?[(int)RenderOption.Output];
+        if (outputName == null) {
+            return WriteObjectWithAnchor(obj, options);
+        }
+        var resolver = _outputResolver;
+        if (resolver == null) {
+            ErrorListener.RuntimeError(TemplateErrorType.NoOutputResolver, null, outputName);
+            return 0;
+        }
+        WriteInScope(
+            () => new NamedOutputScope(
+                resolver(outputName, append: !_writtenOutputs.Add(outputName)),
+                new AutoIndentWritingController(NewLine, _output.Controller.LineWidth),
+                _output),
+            () => WriteObjectWithAnchor(obj, options));
+        return 0;
+    }
+
+    private int WriteObjectWithAnchor(object? obj, string?[]? options) {
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         if (needAnchor) {
-            Controller.PushAnchorPoint();
+            _output.Controller.PushAnchorPoint();
         }
-        var res = WriteObject(writer, Controller, obj, options);
+        var res = WriteObject(obj, options);
         if (needAnchor) {
-            Controller.PopAnchorPoint();
+            _output.Controller.PopAnchorPoint();
         }
         return res;
     }
@@ -70,42 +157,25 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     /** Generic method to emit text for an object. It differentiates
      *  between templates, iterable objects, and plain old C# objects (POCOs)
      */
-    private int WriteObject(
-        TextWriter writer,
-        ITemplateWritingController controller,
-        object? obj,
-        string?[]? options
-    ) {
-        try {
-            return Builtin.GetEnumeratorFromEnumerable(obj ?? options?[(int)RenderOption.Null]) switch {
-                null => 0,
-                // A bare template passed as a value, such as a dictionary value, has no group of its own;
-                // like an anonymous subtemplate, it is bound to the frame that writes it
-                CompiledTemplate template => WriteTemplate(writer, controller, _topFrame.BindSubtemplate(template)),
-                CompiledTemplateInfo templateInfo => WriteTemplate(writer, controller, templateInfo),
-                IEnumerator enumerator => WriteEnumerator(writer, controller, enumerator, options),
-                var poco => WritePlainObject(writer, controller, poco, options)
-            };
-        } catch (IOException ioe) {
-            ErrorListener.IOError(TemplateErrorType.WriteIoError, ioe);
-            return 0;
-        }
-    }
+    private int WriteObject(object? obj, string?[]? options) =>
+        Builtin.GetEnumeratorFromEnumerable(obj ?? options?[(int)RenderOption.Null]) switch {
+            null => 0,
+            // A bare template passed as a value, such as a dictionary value, has no group of its own;
+            // like an anonymous subtemplate, it is bound to the frame that writes it
+            CompiledTemplate template => WriteTemplate(_topFrame.BindSubtemplate(template)),
+            CompiledTemplateInfo templateInfo => WriteTemplate(templateInfo),
+            IEnumerator enumerator => WriteEnumerator(enumerator, options),
+            var poco => WritePlainObject(poco, options)
+        };
 
-    private int WriteTemplate(
-        TextWriter writer,
-        ITemplateWritingController controller,
-        CompiledTemplateInfo templateInfo
-    ) => ExecuteTemplate(templateInfo.Template,
-        templateInfo.DefinedIn, templateInfo.ResolveFrom,
-        writer, controller, BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
+    // A template written as a value goes to the output it is written to, laid out by the controller of that output
+    private int WriteTemplate(CompiledTemplateInfo templateInfo) =>
+        ExecuteTemplate(templateInfo.Template,
+            templateInfo.DefinedIn, templateInfo.ResolveFrom,
+            _output.Writer, _output.Controller,
+            BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
 
-    private int WriteEnumerator(
-        TextWriter writer,
-        ITemplateWritingController controller,
-        IEnumerator it,
-        string?[]? options
-    ) {
+    private int WriteEnumerator(IEnumerator it, string?[]? options) {
         var n = 0;
         var separator = options?[(int)RenderOption.Separator];
         var seenAValue = false;
@@ -116,9 +186,9 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 (iterValue != null // either we have a value
             ||  options?[(int)RenderOption.Null] != null); // or no value but null option
             if (needSeparator && separator != null) {
-                n += controller.WriteSeparator(writer, separator);
+                n += _output.Controller.WriteSeparator(_output.Writer, separator);
             }
-            var nw = WriteObject(writer, controller, iterValue, options);
+            var nw = WriteObject(iterValue, options);
             if (nw > 0) {
                 seenAValue = true;
             }
@@ -127,12 +197,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         return n;
     }
 
-    private int WritePlainObject(
-        TextWriter writer,
-        ITemplateWritingController controller,
-        object obj,
-        string?[]? options
-    ) {
+    private int WritePlainObject(object obj, string?[]? options) {
         string? formatString = null;
         if (options != null) {
             formatString = options[(int)RenderOption.Format];
@@ -148,7 +213,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 val = obj.ToString()!;
             }
         }
-        return controller.Write(writer, val, options?[(int)RenderOption.Wrap]);
+        return _output.Controller.Write(_output.Writer, val, options?[(int)RenderOption.Wrap]);
     }
 
     private AttributeRendererDelegate? GetAttributeRenderer(Type attributeType) =>
@@ -344,7 +409,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
                 return s;
         }
         var sw = new StringWriter();
-        WriteObject(sw, NoIndentController, value, options: null);
+        WriteInScope(() => new OutputScope(sw, NoIndentController, _output), () => WriteObject(value, options: null));
         return sw.ToString();
     }
 
@@ -359,7 +424,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     }
 
     private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
-        preserveIndentation ? Controller.Clone() : NoIndentController;
+        preserveIndentation ? _output.Controller.Clone() : NoIndentController;
 
     private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool allowMissingVars = false) {
         var template = templateInfo.Template;
@@ -503,13 +568,12 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             definedIn,
             resolveFrom,
             locals, _topFrame);
-        var tmpController = Controller;
         try {
-            Controller = controller;
-            return template.Execute(writer, this, iterationCount);
+            return WriteInScope(
+                () => new OutputScope(writer, controller, _output),
+                () => template.Execute(this, iterationCount));
         } finally {
             _topFrame = _topFrame.Parent!; // sentinel "root" frame is never null
-            Controller = tmpController;
         }
     }
 

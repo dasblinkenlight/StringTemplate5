@@ -32,14 +32,26 @@ internal sealed class TemplateReferenceChecker {
     // the groups in which a checked template calls a template by a computed name
     private readonly HashSet<TemplateGroup> _groupsWithIndirectCalls = [];
 
-    private TemplateReferenceChecker(IReadOnlyCollection<TemplateGroup> groups, ICompiledTemplateLookup? lookup) {
+    // true if the templates will be rendered with an output resolver, so that they can use the output option
+    private readonly bool _canWriteOutputs;
+
+    private TemplateReferenceChecker(
+        IReadOnlyCollection<TemplateGroup> groups,
+        ICompiledTemplateLookup? lookup,
+        bool canWriteOutputs
+    ) {
         _groups = groups;
         _lookup = lookup;
+        _canWriteOutputs = canWriteOutputs;
     }
 
     // Checks the given groups, which are all the groups that can import one another
-    public static void Check(IReadOnlyCollection<TemplateGroup> groups, ICompiledTemplateLookup? lookup = null) {
-        var checker = new TemplateReferenceChecker(groups, lookup);
+    public static void Check(
+        IReadOnlyCollection<TemplateGroup> groups,
+        ICompiledTemplateLookup? lookup = null,
+        bool canWriteOutputs = false
+    ) {
+        var checker = new TemplateReferenceChecker(groups, lookup, canWriteOutputs);
         foreach (var group in groups) {
             checker.CheckGroup(group);
         }
@@ -133,9 +145,12 @@ internal sealed class TemplateReferenceChecker {
                 }
             } else if (reference.Kind == TemplateReferenceKind.DictionaryOrAttribute) {
                 CheckDictionary(reference, binding);
-            } else {
+            } else if (reference.Kind == TemplateReferenceKind.IndirectTemplate) {
                 // an indirect reference has no name to check
                 _groupsWithIndirectCalls.Add(binding.ResolveFrom);
+            } else if (!_canWriteOutputs) {
+                // the output option would have nowhere to write
+                Report(TemplateErrorType.OutputOptionWithoutResolver, reference, binding);
             }
         }
     }

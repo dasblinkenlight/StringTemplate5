@@ -32,8 +32,8 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
 
     // Reads and checks everything the lookup holds, then stops reading its source.
     // Returns false if the lookup has reported errors, then or earlier; it is frozen either way.
-    internal bool Freeze() {
-        TemplateReferenceChecker.Check(LoadAllGroups(), Root);
+    internal bool Freeze(bool canWriteOutputs = false) {
+        TemplateReferenceChecker.Check(LoadAllGroups(), Root, canWriteOutputs);
         return StopReadingSource();
     }
 

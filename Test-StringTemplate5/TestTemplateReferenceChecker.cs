@@ -394,4 +394,32 @@ public class TestTemplateReferenceChecker : AbstractParserTester {
         Assert.Equal(["template c is not public and is never used"], Warnings);
     }
 
+    private const string GroupWithOutputOption = """
+        public a(x) ::= <<[<x; output="o">]>>
+        b(x) ::= <<[<x; output="o">]>>
+        """;
+
+    [Fact]
+    public void TestOutputOptionWithoutResolver() {
+        // only a, which can be reached, is reported
+        var group = ParseGroup(GroupWithOutputOption);
+        CheckReferences(group);
+        AssertSingleError("the output option is used, but no output resolver is configured");
+    }
+
+    [Fact]
+    public void TestOutputOptionWithResolver() {
+        var group = ParseGroup(GroupWithOutputOption);
+        StringTemplate5.Compiler.TemplateReferenceChecker.Check([group], canWriteOutputs: true);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public void TestFreezeChecksOutputOption() {
+        WriteFile("a.st", """a(x) ::= <<[<x; output="o">]>>""");
+        Assert.False(MakeFilesystemLookup().Freeze());
+        AssertSingleError("the output option is used, but no output resolver is configured");
+        Assert.True(MakeFilesystemLookup().Freeze(canWriteOutputs: true));
+    }
+
 }

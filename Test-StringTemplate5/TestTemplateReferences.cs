@@ -57,6 +57,14 @@ public class TestTemplateReferences : AbstractParserTester {
     }
 
     [Fact]
+    public void TestOutputOption() {
+        // the use of the option is recorded once, at the option; other options are not
+        var template = CompileTemplate("<x; separator=\",\", output=\"a\"><x; output=\"b\">", "t", "x");
+        AssertReferences(template, (TemplateReferenceKind.Output, null));
+        Assert.Equal("output", template.References[0].Token.Text);
+    }
+
+    [Fact]
     public void TestSubtemplateReferencesBelongToEnclosingTemplate() {
         var template = CompileTemplate("<xs:{x | <foo(x)><y>}>", "t", "xs");
         AssertReferences(template,

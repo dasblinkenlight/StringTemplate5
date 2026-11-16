@@ -852,6 +852,13 @@ public class TestGroups : AbstractParserTester {
     }
 
     [Fact]
+    public void TestParameterWithDefaultIsNotRequired() {
+        var group = ParseGroup("a(x, y=\"d\", z={<x>}) ::= \"foo\"\n");
+        Assert.True(group.TryGetTemplate("a", out var st));
+        Assert.Equal([true, false, false], st.Parameters.Select(p => p.IsRequired));
+    }
+
+    [Fact]
     public void TestTryGetDictionary() {
         var group = ParseGroup("a() ::= \"foo\"\nd ::= [\"k\":\"v\"]\n");
         Assert.True(group.TryGetDictionary("d", out var dict));

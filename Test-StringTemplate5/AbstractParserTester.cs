@@ -45,7 +45,8 @@ public class AbstractParserTester : IDisposable {
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null,
-        ITemplateWritingController? controller = null
+        ITemplateWritingController? controller = null,
+        OutputResolverDelegate? outputResolver = null
     ) {
         var ctrl = controller ?? (noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
@@ -58,7 +59,8 @@ public class AbstractParserTester : IDisposable {
             templateLookup: templateLookup ??
                 (templateGroupForLookup != null ? new TestTemplateLookup(templateGroupForLookup) : null),
             variableLookup: runtimeVars != null ? runtimeVars.TryGetValue : null,
-            culture: culture);
+            culture: culture,
+            outputResolver: outputResolver);
         return res;
     }
 

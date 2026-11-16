@@ -11,8 +11,8 @@ using StringTemplate5.Runtime;
 
 namespace StringTemplate5.Compiler;
 
-// Text writer, Runtime context, iteration number -> number of chars written
-using CompiledTemplateDelegate = Func<TextWriter,TemplateRuntimeContext,int,int>;
+// Runtime context, iteration number -> number of chars written
+using CompiledTemplateDelegate = Func<TemplateRuntimeContext,int,int>;
 
 internal class TemplateCompiler {
 
@@ -108,8 +108,8 @@ internal class TemplateCompiler {
         }
     }
 
-    private static readonly MethodInfo writeMethodInfo = typeof(ITemplateWritingController).
-        GetMethod(nameof(ITemplateWritingController.Write), [typeof(TextWriter), typeof(string), typeof(string)])!;
+    private static readonly MethodInfo writeTextMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteText))!;
     private static readonly MethodInfo pushIndentMethodInfo = typeof(ITemplateWritingController).
         GetMethod(nameof(ITemplateWritingController.PushIndentation), [typeof(string)])!;
     private static readonly MethodInfo popIndentMethodInfo = typeof(ITemplateWritingController).
@@ -171,13 +171,12 @@ internal class TemplateCompiler {
 
     private static readonly ConstantExpression trueExpression = Expression.Constant(true);
     private static readonly ConstantExpression falseExpression = Expression.Constant(false);
-    private static readonly ParameterExpression writerParam = Expression.Parameter(typeof(TextWriter), "writer");
     private static readonly ParameterExpression contextParam = Expression.Parameter(typeof(TemplateRuntimeContext), "context");
     private static readonly ParameterExpression iterationCountParam = Expression.Parameter(typeof(int), "iterationCount");
     private static readonly Expression iterationCountExpr = Expression.Convert(iterationCountParam, typeof(object));
     private static readonly Expression iterationCountPlusOneExpr = Expression.Convert(
         Expression.Add(iterationCountParam, Expression.Constant(1)), typeof(object));
-    private static readonly ParameterExpression[] lambdaParams = [writerParam, contextParam, iterationCountParam];
+    private static readonly ParameterExpression[] lambdaParams = [contextParam, iterationCountParam];
     private static readonly ConstantExpression nullStrExpr = Expression.Constant(null, typeof(string));
     private static readonly ConstantExpression nullObjExpr = Expression.Constant(null, typeof(object));
     private static readonly ConstantExpression nullStrArrayExpr = Expression.Constant(null, typeof(string[]));
@@ -199,12 +198,13 @@ internal class TemplateCompiler {
         { "anchor", RenderOption.Anchor },
         { "format", RenderOption.Format },
         { "null", RenderOption.Null },
+        { "output", RenderOption.Output },
         { "separator", RenderOption.Separator },
         { "wrap", RenderOption.Wrap }
     };
 
     private static readonly BlockExpression writeNewlineExpr = Expression.Block(
-        Expression.Call(controllerExpr, writeMethodInfo, writerParam, newLineExpr, nullStrExpr),
+        Expression.Call(contextParam, writeTextMethodInfo, newLineExpr),
         Expression.Assign(charsCurrentLineVar, Expression.Negate(newLineLengthExpr)),
         newLineLengthExpr
     );
@@ -223,12 +223,8 @@ internal class TemplateCompiler {
         Expression.AddAssign(charsCurrentLineVar, tmpVar),
         tmpVar);
 
-    private static MethodCallExpression ExpressionWriteString(string text) => Expression.Call(
-        controllerExpr,
-        writeMethodInfo,
-        writerParam,
-        Expression.Constant(text),
-        nullStrExpr);
+    private static MethodCallExpression ExpressionWriteString(string text) =>
+        Expression.Call(contextParam, writeTextMethodInfo, Expression.Constant(text));
 
     private static BlockExpression ExpressionIndent(string text) => Expression.Block(
         Expression.Call(
@@ -269,7 +265,7 @@ internal class TemplateCompiler {
         expression.Type == typeof(bool) ? expression : Expression.Call(null, checkTrueMethodInfo, expression);
 
     private static MethodCallExpression ExpressionWriteObject(Expression objExpr, Expression options) =>
-        Expression.Call(contextParam, writeObjectMethodInfo, writerParam, objExpr, options);
+        Expression.Call(contextParam, writeObjectMethodInfo, objExpr, options);
 
     private MethodCallExpression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
         Expression.Call(
@@ -485,6 +481,9 @@ internal class TemplateCompiler {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption,
                 optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
             return null;
+        }
+        if (opt == RenderOption.Output) {
+            AddReference(TemplateReferenceKind.Output, null, optCtx.ID().Symbol);
         }
         var oldIndirect = _isIndirect;
         try {

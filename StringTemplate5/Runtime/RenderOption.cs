@@ -6,6 +6,7 @@ internal enum RenderOption {
     Anchor,
     Format,
     Null,
+    Output,
     Separator,
     Wrap
 }

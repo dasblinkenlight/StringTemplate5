@@ -1,4 +1,5 @@
 using StringTemplate5;
+using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
 
