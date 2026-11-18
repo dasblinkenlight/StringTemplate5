@@ -1,0 +1,298 @@
+# Rendering abstractions: refactoring plan
+
+## Goal
+
+Users of the library configure it, find templates and render them through the types in
+`StringTemplate5.Abstractions`, without naming the concrete classes of the main project and without
+mixing data into templates (as ST4 does). The only concrete type of the main project that users
+name is the entry point that creates the builders.
+
+## Design: one abstraction per lifetime
+
+Objects with different lifetimes are obtained and configured through separate calls, and are not
+mixed in the abstractions a user sees.
+
+| Object | Lifetime | What a user does with it | Configured with |
+| --- | --- | --- | --- |
+| Template library | Long-lived, shared | Configures where templates are read from; obtains templates | Sources, freeze |
+| Renderer | Long-lived, shared, immutable | Configures how values of different types are rendered | Model adaptors, attribute renderers, culture, newline, line width; no listener |
+| Data | One render, or reused across renders | Combines data objects with the variables passed to templates | Built on its own; refers to neither templates nor a renderer |
+| Render call | Transient | Renders a template | A template, data, where the output goes, and optionally an error listener |
+
+Nothing forces an order: the library, the renderer and the data are built independently, and meet only
+in the render call.
+
+```csharp
+var templates = StringTemplate.CreateLibraryBuilder()
+    .AddFileSystem("Templates")
+    .AddEmbeddedResources<Program>("MyApp.Mail", mountAs: "mail")
+    .Build();
+
+var renderer = StringTemplate.CreateRendererBuilder()
+    .AddModelAdaptor<Money>(MoneyAdaptor)
+    .Build();
+
+var data = new RuntimeVariables().Add("user", user);
+
+renderer.Render(templates.GetRequiredTemplate("mail/welcome"), data, writer);
+```
+
+Consequences of the split:
+
+- **The renderer holds no templates.** A template that calls another by its full name needs its library
+  at render time, so a template carries a reference to the library it came from. One renderer can
+  render templates of several libraries.
+- **Each call takes its own error listener.** There is one listener interface, as in ST4, but no
+  object holds a listener: `Build` and `Render` take one as an optional argument. A call given no
+  listener collects its errors and throws a `TemplateException` carrying them, so a user who keeps all
+  defaults cannot miss an error. Passing a listener means the caller handles errors itself, and nothing
+  is thrown.
+- **Compile errors follow the calls that reach them.** Without a freeze, compiling is mixed with
+  rendering. The errors met while reading a source item (a group file, a template file, a dictionary
+  file, a folder group) are recorded with its cache entry and replayed to every call that reaches the
+  entry, once per call. Every render that touches a broken file hears about it, not only the first
+  one. After a freeze nothing is replayed: `Build` has reported everything.
+- **The check of the `output` option moves.** The freeze belongs to the library, which cannot know
+  whether a render will have somewhere to write named outputs. The freeze records which templates may
+  redirect output; rendering such a template of a frozen library without an output resolver fails before
+  anything is written.
+- **The simplest use takes three objects.** Conveniences are extensions over the separate interfaces;
+  the interfaces are not merged to shorten it.
+
+## Where things stand
+
+Done before this plan:
+
+- The runtime keeps per-render state on two stacks: template frames, and output scopes (writer and
+  writing controller, with an owning subtype for named outputs). I/O failures are handled in one place.
+- Lookups and groups are typed internally (`ICompiledTemplateLookup`); the runtime does not cast
+  public interfaces to internal types.
+- `public` marks the templates and dictionaries a group offers to the outside; `Freeze()` loads and
+  checks every group, then stops reading the sources. Using a name that is not public is a warning
+  before the freeze and an error after it.
+- The `output` option redirects an expression to an output found by name through an
+  `OutputResolverDelegate`.
+- `IFormalParameter` has `Name` and `IsRequired`; `BuiltinModelAdaptors` and `RuntimeVariables`
+  moved into the main project.
+- The variables bind only the templates the user hands over; templates called from templates get
+  explicit arguments or defaults (see stage 0).
+
+What a user cannot do yet: render anything. `TemplateRuntimeContext`, `CompiledTemplateInfo`,
+`AutoIndentWritingController`, the compiler and `Freeze()` are internal, so only the tests render.
+
+## Conventions
+
+- A single-question extension point is a delegate, not a one-method interface
+  (`ModelAdaptorDelegate`, `AttributeRendererDelegate`, `OutputResolverDelegate`).
+- The interface keeps the primitive; conveniences are extension methods over it.
+- Each stage leaves coverage at 100%, and ends with a commit.
+- Tests keep using internal types through `InternalsVisibleTo` where that is simpler, and move
+  to the public path as it appears.
+
+## Stages
+
+### Warm-up commits
+
+Small cleanups that depend on nothing else, one commit each:
+
+- Remove `ITemplateRuntimeContext` (empty, never used).
+- Remove `ITemplateLookup.NullLookup` (not used by the library).
+- `TemplateNoSuchPropertyException`: pass a message to the base class; drop the unused `obj` argument.
+
+### A. Listener types and the collector
+
+Isolated, with no change in behaviour; it gives the tests their final form before the stages that
+change how errors travel.
+
+- Move `ITemplateErrorListener`, `TemplateMessage` and `TemplateErrorType` to Abstractions.
+- `CollectingErrorListener`, in Abstractions: `Errors` (compile-time, runtime and I/O errors),
+  `Warnings`, and `HasErrors`. A caller who wants the errors and warnings without an exception passes
+  one and reads it afterward, so no `Try…` variants are needed.
+- `TemplateException`, in Abstractions, with a `Messages` property and a message that names the call
+  and the count ("rendering resulted in 2 errors").
+- The tests that assert errors and warnings switch to `CollectingErrorListener`, replacing
+  `BufferedErrorListener` (19 files; its own commit). The collector keeps `TemplateMessage` objects,
+  so the assertions compare their `Message` text.
+
+### B. Per-call listeners and recorded errors
+
+Internal; the existing tests drive it. Afterward no object holds a listener, so every public call
+added later reports to the listener it was given.
+
+- Reading a source item (a group file, a template file, a dictionary file, a folder group) records its
+  errors (parse errors, I/O errors, `CantImport`, `MismatchedTemplateName`) with its cache entry.
+- The internal `ICompiledTemplateLookup` methods and `TemplateGroup.FindTemplateInfo` take the
+  caller's listener and replay the entry's errors to it. The render context remembers which entries
+  it has replayed, so a call hears each one once.
+- The listener that each `TemplateGroup` and each lookup holds today goes away. The reference checker
+  and the freeze take the listener as an argument; the freeze drops the recorded errors after
+  reporting them, and a frozen lookup replays nothing.
+- After a freeze, a render reports errors that come from compiling templates only when it resolves a
+  template name dynamically (an indirect call, a name with a path). A dynamic name that leads to a
+  template whose file failed to compile reports `NoSuchTemplate`, as the frozen library has no such
+  template; the freeze has reported the cause.
+- One internal helper runs a call with the caller's listener, or with a new `CollectingErrorListener`
+  that it checks when the call is done, throwing a `TemplateException` if it has errors. Warnings
+  alone never throw. The throw comes after the call has finished, never from inside the listener, so
+  no lock is held and no cache entry is half-filled when it happens.
+
+### 0. The smallest public path
+
+One library, one renderer and one render call, with defaults for everything and the final shape of
+`Render`, so that each later stage adds to a path that works and tests can start using it.
+
+- `StringTemplate.CreateLibraryBuilder()` and `StringTemplate.CreateRendererBuilder()` in the main
+  project: the only concrete type users name.
+- A library builder with one kind of source, building a library that finds templates:
+  `Build(ITemplateErrorListener? errorListener = null)`. The freeze argument comes in stage 1.
+- Extract `IRuntimeVariables` from `RuntimeVariables`, in Abstractions: the lookup of a value by name
+  (`TryGetValue`) and the methods that build the data (`Add`, `Remove`, `AddMany`), which return the
+  interface. The class stays in the main project as its implementation, and the interface replaces
+  `RuntimeVariableLookupDelegate` at the render call. `Add` keeps turning a repeated name into a list,
+  and `AddMany` stays, for now (see "After the plan").
+- A renderer builder with no settings yet, building an `ITemplateRenderer`:
+
+  ```csharp
+  public interface ITemplateRenderer {
+      void Render(ITemplate template, IRuntimeVariables data, TextWriter output,
+                  ITemplateErrorListener? errorListener = null,
+                  OutputResolverDelegate? outputResolver = null);
+  }
+  ```
+
+  `Render` returns nothing: the character count the runtime uses internally is of no use to callers.
+  The listener comes before the resolver: more calls pass a listener than a resolver.
+- Extension: `Render(template, data, errorListener = null, outputResolver = null) : string`.
+- The renderer is immutable and shared; each call creates its own `TemplateRuntimeContext`. Until
+  stage 2 a render uses today's defaults: `Environment.NewLine`, the current culture, no line width.
+- A template carries the library it came from, which the render uses for full names. A template that
+  the library did not create is rejected, so the runtime never receives an `ITemplate` it does not know.
+- The data refers to neither templates nor a renderer, so one data object can be rendered with
+  several templates, and one template with several data objects.
+- Named outputs: the resolver is an argument of the call, next to the writer; the renderer holds
+  none. Built-in folder and in-memory resolvers. Each render tracks the names it has written, so a
+  repeated name appends. Without a resolver, the redirect reports `NoOutputResolver`, as today.
+- Errors of a render go to the listener passed to `Render`, or are thrown at the end. They are the
+  render's runtime errors and, for a library that is not frozen, the recorded errors of every source
+  item the render reaches. A render to a writer that throws has already written its output, complete
+  but with the flaws the errors describe. A render to a string that throws loses its output; a caller
+  who wants the output despite errors passes a listener.
+- The variables bind the templates the user hands over: the rendered template, and templates passed
+  in the variables and written as values. Their parameters take values from the variables ahead of
+  their defaults. A template called from a template gets only the arguments of the call or its
+  defaults, and a missing argument is an error. This is already in place.
+
+### 1. Template library
+
+Where templates are read from, how they are obtained, and the freeze.
+
+- Extract `ITemplateSource` from the abstract members of `HierarchicalLookup`
+  (`LookUpStream`, `GetItemsInGroup`, `GetSubgroupNames`, `GetFullPath`). One internal lookup wraps
+  any source.
+- The source keys are `/`-separated paths relative to the source's root, on every platform. The
+  filesystem lookup builds keys with `Path.Combine` today.
+- Built-in sources: filesystem, embedded resources, and a new in-memory one (name → text), which also
+  gives tests a public path.
+- Library builder: `AddFileSystem(root, mountAs)`, `AddEmbeddedResources<TMarker>(root, mountAs)`
+  (or with an assembly; no `GetCallingAssembly()`), `AddStrings(dictionary, mountAs)`,
+  `AddSource(source, mountAs)`.
+- `Build` assembles the aggregate, so the rule that a lookup must join an aggregate before use
+  disappears from the public surface.
+- Obtaining templates: the library is what `ITemplateLookup` is today (templates, groups and
+  dictionaries by name). The `Find…` methods report nothing. They return null for a name that is
+  missing or broken. A name that is not public is returned, with no warning, before a freeze, and
+  refused (null) after it. Extension: `GetRequiredTemplate(path)`, which throws a `TemplateException`
+  carrying the errors recorded for the template, or saying that it is missing, or not public in a
+  frozen library.
+- Freezing is asked for when the library is built:
+  `Build(ITemplateErrorListener? errorListener = null, bool freeze = false)`. With a freeze, `Build`
+  reports everything the freeze finds; given no listener, it throws if the freeze found errors.
+  Without a freeze, `Build` reads nothing, so it reports nothing.
+- The freeze records which templates may use the `output` option, in place of today's
+  `canWriteOutputs` argument. A render of such a template with no resolver is an error, reported
+  before anything is written.
+
+### 2. Renderer
+
+How values of different types are rendered, and how the output is laid out.
+
+- Renderer builder: `AddModelAdaptor(type, adaptor)` and `AddAttributeRenderer(type, renderer)`, with
+  generic overloads, starting from the default model adaptors (`BuiltinModelAdaptors.DefaultAdaptors`).
+- The date, number and string attribute renderers are not applied by default; a user adds them
+  explicitly.
+- `Build()` freezes both registries: `TypeRegistry` writes to its cache without locking, which is not
+  safe once the renderer is shared between threads.
+- An options class: culture, newline, line width. `Configure(options => ...)` on the renderer builder.
+- The writing controller is created per render from the options. `ITemplateWritingController` becomes
+  internal: the options are the only way to configure the layout.
+- The renderer has no error listener and no data of its own (no globals): it only says how values are
+  written.
+
+### 3. Public surface cleanup
+
+Once stages 0 to 2 are in, make internal or remove what the builders replace:
+
+- Internal: `TemplateLookupFilesystem`, `TemplateLookupResource`, `HierarchicalLookup`,
+  `DirectTemplateLookup`, `TemplateLookupAggregate`, `DefaultTemplateErrorListener`, `Renderer`,
+  `ITemplateWritingController` and its implementations, and probably `BuiltinModelAdaptors` and
+  `TypeRegistry`.
+- Remove: `RuntimeVariableLookupDelegate`, which stage 0 replaced at the render call.
+- `ITemplateGroup`: drop the duplicate pair (`TryGet…` / `Find…`), stop inheriting `ITemplateLookup`
+  (group names are relative, lookup names are paths), and add a way to list template names
+  (the tests cast to `TemplateGroup` for it).
+- Namespaces: public types move out of `StringTemplate5.Runtime`, which keeps the internals.
+
+### 4. Dependency injection
+
+- A separate project (`StringTemplate5.Extensions.DependencyInjection`), so the core has no
+  `Microsoft.Extensions.*` dependency.
+- The library and the renderer register as two independent singletons, each through a thin wrapper
+  over its builder: `services.AddTemplateLibrary(builder => ...)` and
+  `services.AddTemplateRenderer(builder => ...)`.
+- An `ITemplateErrorListener` that writes to `ILogger`, registered with `TryAdd` so it can be replaced.
+  `AddTemplateLibrary` passes it to the library's `Build`; render calls pass it themselves.
+- Renderer options through `IOptions<>`.
+
+## Decisions
+
+Record each decision in the last column when it is made, and update the stage it affects.
+
+| Stage | Question | Decision |
+| --- | --- | --- |
+| All | How the abstractions are divided. | By lifetime: a template library, a renderer, data, and the render call, each obtained and configured through separate calls (2026-11-16). |
+| 0 | What the abstraction for passing data is. | An interface extracted from `RuntimeVariables` (2026-11-16). |
+| 0 | What the class with the `Create…Builder` methods is called. | `StringTemplate`: it is a factory of builders, but "StringTemplateFactory" would read as a factory of string templates, and "StringTemplateBuilderFactory" is too long (2026-11-17). |
+| 1 | What the library builder's `Build()` returns. | `ITemplateLookup`: it finds templates, groups and dictionaries, which is all a render needs. No interface for the whole library is added, because the freeze is asked for at build time (2026-11-17). |
+| B, 0 | Who receives errors. | Each call: `Build(listener, freeze)` and `Render(…, listener)`, with no listener on the library or the renderer. The public `Find…` methods report nothing and return null; `GetRequiredTemplate` puts the recorded errors in its exception. Errors met while reading a source item are recorded with its cache entry and replayed to each call that reaches it, once per call (2026-11-17). This replaces "the library owns the listener, and a render call can bring its own" (2026-11-16). |
+| B | What a render of a frozen library reports about the library. | Recorded errors are not replayed: `Build` has reported them. After a freeze, a render reports errors that come from compiling templates only when resolving a template name dynamically (2026-11-17). |
+| B | What a dynamic name that leads to a template whose file failed to compile reports, after a freeze. | `NoSuchTemplate`; the recorded errors of the file are not replayed (2026-11-17). |
+| B | Whether these errors become compile-time errors. | No: `NoSuchTemplate`, `InvalidTemplateNameSpecifier` and `TemplateNotPublic` stay runtime errors. A dynamic name comes from data or from the application, and the same templates succeed with other names; the freeze already reports static names as compile-time errors, with positions (2026-11-17). |
+| A, B | What happens when a call is given no listener. | It collects the errors in a `CollectingErrorListener` and throws a `TemplateException` with them when the call is done; warnings alone never throw. `CollectingErrorListener` is public, keeps errors and warnings in separate lists, and is what the tests use (2026-11-17). |
+| 1 | What the public `Find…` methods do with a name that is not public, before a freeze. Today they warn and return it; with no listener on a lookup the warning has nowhere to go. Returning null is stricter, but a library then behaves differently as soon as names are marked `public`, frozen or not; returning it silently keeps today's behaviour without the warning. | Return it, with no warning; after a freeze it is refused (2026-11-17). |
+| 1 | How the freeze is asked for. | An argument of the build: `Build(bool freeze)`. A built library has no freeze method. If a frozen library ever needs a type of its own, add `BuildFrozen()`; a builder method that switches the freeze on was the other close choice (2026-11-17). |
+| 1 | How the caller of `Build(freeze: true)` learns that the freeze found errors. | Given no listener, `Build` throws a `TemplateException`; given one, the caller reads it, for example a `CollectingErrorListener`. No `TryBuild` (2026-11-17). |
+| 2 | Whether the date, number and string renderers apply by default or are added with `AddDefaultRenderers()`. | Added explicitly; none applies by default (2026-11-17). |
+| 2 | Whether `ITemplateWritingController` stays public as an extension point or becomes internal. | It becomes internal (2026-11-17). |
+| 0 | Which members of `RuntimeVariables` the interface has. Rendering needs only the lookup of a value by name, which alone would be a one-method interface, against the convention; `Add`, `Remove` and `AddMany` build the data. | The extracted `IRuntimeVariables` has the lookup and the methods that build the data (2026-11-17). |
+| 0 | Whether `Add` keeps turning a repeated name into a list (ST4 behaviour), and whether `AddMany` stays: records and anonymous types now cover aggregates. | Both stay for now. After the plan, a sample written with `AddMany` and with a record or an anonymous type is compared, and the decision is made then (2026-11-17). |
+| 0 | Whether the variables bind only the top-level template's parameters. Today they also fill unassigned parameters of nested templates, ahead of their defaults. | Only the templates handed over by the user (the rendered template, and templates passed in the variables and written as values) take parameters from the variables, ahead of their defaults; templates called from templates get only explicit arguments or defaults (2026-11-18). This replaces "the variables keep filling unassigned parameters of nested templates" (2026-11-17), which let a variable override a called template's default unnoticed. |
+| 2 | Whether a renderer offers values of its own (globals) besides the data of a call. | No: a renderer carries no data of its own (2026-11-17). |
+| 0 | Whether the output resolver is given to each render call, set on the renderer, or set on the renderer with a per-call override. | An optional `OutputResolverDelegate` on each render call. No resolver for a template of a frozen library that is known to need one is an error (2026-11-17). This replaces "one resolver per renderer". |
+| 0 | In which order `Render` takes its optional arguments. | The error listener before the output resolver: more calls pass a listener than a resolver, so they can pass it without naming it (2026-11-18). |
+| All | In which order the stages run. | Warm-up commits first, then the listener groundwork (A, B), so that the public path starts with per-call listeners. `Render` gets its final signature in stage 0, which absorbs the data and render-call stages; the output check moves to the freeze in stage 1 (2026-11-18). |
+| 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
+
+## After the plan
+
+- Write a sample with `AddMany` and the same sample with a record or an anonymous type, compare them,
+  and decide whether `AddMany` and the list behaviour of a repeated `Add` stay.
+
+## Known rough edges, outside this plan
+
+- A folder next to a group file of the same name (`p/` and `p.stg`): the folder's files cannot be
+  reached, and a dictionary file in it is attributed to the group file's group.
+- Before a freeze, a template file found by its path is compiled twice, so its compile errors are
+  recorded with two cache entries, and one call can hear them twice.
+- A frozen lookup still takes its lock on reads.
+- The dead-code warning has no position: compiled templates do not record where they were defined.
+- `NoIndentWritingController` copies settings only from an `AutoIndentWritingController` parent.

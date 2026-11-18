@@ -1,4 +1,7 @@
 ﻿<Solution>
+  <Folder Name="/Documentation/">
+    <File Path="_Docs_/rendering-abstractions.md" />
+  </Folder>
   <Folder Name="/Solution Items/">
     <File Path="README.md" />
     <File Path=".gitignore" />
