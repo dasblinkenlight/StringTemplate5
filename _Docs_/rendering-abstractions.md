@@ -131,10 +131,6 @@ added later reports to the listener it was given.
   template name dynamically (an indirect call, a name with a path). A dynamic name that leads to a
   template whose file failed to compile reports `NoSuchTemplate`, as the frozen library has no such
   template; the freeze has reported the cause.
-- One internal helper runs a call with the caller's listener, or with a new `CollectingErrorListener`
-  that it checks when the call is done, throwing a `TemplateException` if it has errors. Warnings
-  alone never throw. The throw comes after the call has finished, never from inside the listener, so
-  no lock is held and no cache entry is half-filled when it happens.
 
 ### 0. The smallest public path
 
@@ -172,6 +168,11 @@ One library, one renderer and one render call, with defaults for everything and 
 - Named outputs: the resolver is an argument of the call, next to the writer; the renderer holds
   none. Built-in folder and in-memory resolvers. Each render tracks the names it has written, so a
   repeated name appends. Without a resolver, the redirect reports `NoOutputResolver`, as today.
+- One internal helper runs each public call with the caller's listener, or with a new
+  `CollectingErrorListener` that it checks when the call is done, throwing a `TemplateException` if
+  it has errors. Warnings alone never throw. The throw comes after the call has finished, never from
+  inside the listener, so no lock is held and no cache entry is half-filled when it happens. It comes
+  with the first public calls that use it, so that it is covered from the start.
 - Errors of a render go to the listener passed to `Render`, or are thrown at the end. They are the
   render's runtime errors and, for a library that is not frozen, the recorded errors of every source
   item the render reaches. A render to a writer that throws has already written its output, complete
@@ -267,7 +268,7 @@ Record each decision in the last column when it is made, and update the stage it
 | B | What a render of a frozen library reports about the library. | Recorded errors are not replayed: `Build` has reported them. After a freeze, a render reports errors that come from compiling templates only when resolving a template name dynamically (2026-11-17). |
 | B | What a dynamic name that leads to a template whose file failed to compile reports, after a freeze. | `NoSuchTemplate`; the recorded errors of the file are not replayed (2026-11-17). |
 | B | Whether these errors become compile-time errors. | No: `NoSuchTemplate`, `InvalidTemplateNameSpecifier` and `TemplateNotPublic` stay runtime errors. A dynamic name comes from data or from the application, and the same templates succeed with other names; the freeze already reports static names as compile-time errors, with positions (2026-11-17). |
-| A, B | What happens when a call is given no listener. | It collects the errors in a `CollectingErrorListener` and throws a `TemplateException` with them when the call is done; warnings alone never throw. `CollectingErrorListener` is public, keeps errors and warnings in separate lists, and is what the tests use (2026-11-17). |
+| A, 0 | What happens when a call is given no listener. | It collects the errors in a `CollectingErrorListener` and throws a `TemplateException` with them when the call is done; warnings alone never throw. `CollectingErrorListener` is public, keeps errors and warnings in separate lists, and is what the tests use (2026-11-17). |
 | 1 | What the public `Find…` methods do with a name that is not public, before a freeze. Today they warn and return it; with no listener on a lookup the warning has nowhere to go. Returning null is stricter, but a library then behaves differently as soon as names are marked `public`, frozen or not; returning it silently keeps today's behaviour without the warning. | Return it, with no warning; after a freeze it is refused (2026-11-17). |
 | 1 | How the freeze is asked for. | An argument of the build: `Build(bool freeze)`. A built library has no freeze method. If a frozen library ever needs a type of its own, add `BuildFrozen()`; a builder method that switches the freeze on was the other close choice (2026-11-17). |
 | 1 | How the caller of `Build(freeze: true)` learns that the freeze found errors. | Given no listener, `Build` throws a `TemplateException`; given one, the caller reads it, for example a `CollectingErrorListener`. No `TryBuild` (2026-11-17). |

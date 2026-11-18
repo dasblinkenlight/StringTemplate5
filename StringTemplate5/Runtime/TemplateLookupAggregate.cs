@@ -36,12 +36,15 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
     internal IReadOnlyCollection<TemplateGroup> LoadAllGroups() =>
         _lookups.SelectMany(lookup => lookup.LoadAllGroups()).ToList();
 
-    // Reads and checks everything the member lookups hold, then stops reading their sources.
-    // Returns false if a member has reported errors; every member is frozen either way.
-    internal bool Freeze(bool canWriteOutputs = false) {
+    // Reads and checks everything the member lookups hold, reporting what the check finds to the given listener,
+    // then stops reading their sources. Returns false if the check found errors, or if a member has reported
+    // errors while reading; every member is frozen either way.
+    internal bool Freeze(ITemplateErrorListener errorListener, bool canWriteOutputs = false) {
+        var checkListener = new ErrorCountingListener(errorListener);
         // the groups of all members are checked together: a group of one member can import a group of another
-        TemplateReferenceChecker.Check(LoadAllGroups(), this, canWriteOutputs);
-        return _lookups.Select(lookup => lookup.StopReadingSource()).ToList().All(withoutErrors => withoutErrors);
+        TemplateReferenceChecker.Check(LoadAllGroups(), checkListener, this, canWriteOutputs);
+        var membersWithoutErrors = _lookups.Select(lookup => lookup.StopReadingSource()).ToList();
+        return membersWithoutErrors.All(withoutErrors => withoutErrors) && checkListener.ErrorCount == 0;
     }
 
     CompiledTemplateInfo? ICompiledTemplateLookup.FindTemplateInfo(string name) => FindTemplateInfo(name);

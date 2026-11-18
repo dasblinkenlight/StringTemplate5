@@ -410,16 +410,16 @@ public class TestTemplateReferenceChecker : AbstractParserTester {
     [Fact]
     public void TestOutputOptionWithResolver() {
         var group = ParseGroup(GroupWithOutputOption);
-        StringTemplate5.Compiler.TemplateReferenceChecker.Check([group], canWriteOutputs: true);
+        StringTemplate5.Compiler.TemplateReferenceChecker.Check([group], ErrorListener, canWriteOutputs: true);
         Assert.Empty(Errors);
     }
 
     [Fact]
     public void TestFreezeChecksOutputOption() {
         WriteFile("a.st", """a(x) ::= <<[<x; output="o">]>>""");
-        Assert.False(MakeFilesystemLookup().Freeze());
+        Assert.False(MakeFilesystemLookup().Freeze(ErrorListener));
         AssertSingleError("the output option is used, but no output resolver is configured");
-        Assert.True(MakeFilesystemLookup().Freeze(canWriteOutputs: true));
+        Assert.True(MakeFilesystemLookup().Freeze(ErrorListener, canWriteOutputs: true));
     }
 
 }

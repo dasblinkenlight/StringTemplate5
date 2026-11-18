@@ -245,7 +245,7 @@ public class TestAggregateLookup : AbstractParserTester {
         var lookup = MakeFilesystemLookup();
         // a folder that is not there is remembered as such
         Assert.Null(lookup.FindGroup("missing"));
-        Assert.True(lookup.Freeze());
+        Assert.True(lookup.Freeze(ErrorListener));
         Assert.Empty(Errors);
         // what is added or removed afterward makes no difference
         WriteFile("late.st", "late() ::= \"late\"");
@@ -268,7 +268,7 @@ public class TestAggregateLookup : AbstractParserTester {
     public void TestFreezeReportsUnresolvedCall() {
         WriteFile("a.st", "a() ::= \"<missing()>\"");
         var lookup = MakeFilesystemLookup();
-        Assert.False(lookup.Freeze());
+        Assert.False(lookup.Freeze(ErrorListener));
         var error = Assert.Single(Errors);
         Assert.EndsWith("no such template: missing", error);
     }
@@ -278,7 +278,7 @@ public class TestAggregateLookup : AbstractParserTester {
         WriteFile("a.st", "a() ::= \"a\"");
         WriteFile("b.st", "b( ::= \"b\"");
         var lookup = MakeFilesystemLookup();
-        Assert.False(lookup.Freeze());
+        Assert.False(lookup.Freeze(ErrorListener));
         Assert.NotEmpty(Errors);
         Assert.NotNull(lookup.FindTemplate("a"));
         Assert.Null(lookup.FindTemplate("b"));
@@ -290,7 +290,7 @@ public class TestAggregateLookup : AbstractParserTester {
         WriteFile(Path.Combine("a", "x.st"), "x() ::= \"x\"");
         WriteFile(Path.Combine("b", "y.st"), "y() ::= \"<fs1/x()><missing()>\"");
         var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
-        Assert.False(lookup.Freeze());
+        Assert.False(lookup.Freeze(ErrorListener));
         var error = Assert.Single(Errors);
         Assert.EndsWith("no such template: missing", error);
         // both members are frozen
@@ -299,6 +299,16 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Null(lookup.FindTemplate("fs1/late"));
         Assert.Null(lookup.FindTemplate("fs2/late"));
         Assert.NotNull(lookup.FindTemplate("fs1/x"));
+    }
+
+    [Fact]
+    public void TestFreezeAggregateWithFileThatDoesNotCompile() {
+        WriteFile(Path.Combine("a", "x.st"), "x( ::= \"x\"");
+        WriteFile(Path.Combine("b", "y.st"), "y() ::= \"y\"");
+        var lookup = new TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"), MakeFilesystemLookup("fs2", "b"));
+        Assert.False(lookup.Freeze(ErrorListener));
+        Assert.NotEmpty(Errors);
+        Assert.NotNull(lookup.FindTemplate("fs2/y"));
     }
 
     [Fact]

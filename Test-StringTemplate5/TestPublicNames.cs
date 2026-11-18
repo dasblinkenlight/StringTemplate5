@@ -42,7 +42,7 @@ public class TestPublicNames : AbstractParserTester {
     public void TestNamesThatAreNotPublicAreNotFoundOnceFrozen() {
         WriteGroupWithPublicNames();
         var lookup = MakeFilesystemLookup();
-        Assert.True(lookup.Freeze());
+        Assert.True(lookup.Freeze(ErrorListener));
         // by full name
         Assert.NotNull(lookup.FindTemplate("d1/a"));
         Assert.NotNull(lookup.FindDictionary("d1/d"));
@@ -100,7 +100,7 @@ public class TestPublicNames : AbstractParserTester {
         WriteFile(Path.Combine("a", "h.st"), "h() ::= \"h\"");
         WriteFile(Path.Combine("a", "e.std"), "e ::= [\"k\":\"v\"]");
         var lookup = new StringTemplate5.Runtime.TemplateLookupAggregate(MakeFilesystemLookup("fs1", "a"));
-        Assert.True(lookup.Freeze());
+        Assert.True(lookup.Freeze(ErrorListener));
         Assert.NotNull(lookup.FindTemplate("fs1/p"));
         Assert.Null(lookup.FindTemplate("fs1/h"));
         Assert.Null(lookup.FindDictionary("fs1/e"));
@@ -142,7 +142,7 @@ public class TestPublicNames : AbstractParserTester {
         Assert.Equal("h", RenderWithName(lookup, "d1/a", "d2/h"));
         Assert.Equal(["template d2/h is not public"], Warnings);
         Assert.Empty(Errors);
-        Assert.True(lookup.Freeze());
+        Assert.True(lookup.Freeze(ErrorListener));
         Assert.Equal("", RenderWithName(lookup, "d1/a", "d2/h"));
         Assert.Equal(["template d2/h is not public"], Errors);
     }
