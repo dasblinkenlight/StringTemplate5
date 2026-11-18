@@ -14,7 +14,7 @@ public class TestPublicNames : AbstractParserTester {
     }
 
     [Fact]
-    public void TestNamesThatAreNotPublicGiveWarnings() {
+    public void TestNamesThatAreNotPublicAreFoundBeforeFreeze() {
         var group = ParseGroup("""
             public a() ::= "a"
             h() ::= "h"
@@ -23,18 +23,12 @@ public class TestPublicNames : AbstractParserTester {
             """);
         Assert.True(group.TryGetTemplate("a", out _));
         Assert.True(group.TryGetDictionary("d", out _));
-        Assert.Empty(Warnings);
-        // the group is not frozen, so the other names are found, with a warning each time
+        // the group is not frozen, so the other names are found too, and nothing is reported
         Assert.True(group.TryGetTemplate("h", out _));
         Assert.NotNull(group.FindTemplate("h"));
         Assert.True(group.TryGetDictionary("e", out _));
         Assert.NotNull(group.FindDictionary("e"));
-        Assert.Equal(
-            [
-                "template h is not public", "template h is not public",
-                "dictionary e is not public", "dictionary e is not public"
-            ],
-            Warnings);
+        Assert.Empty(Warnings);
         Assert.Empty(Errors);
     }
 
@@ -57,13 +51,8 @@ public class TestPublicNames : AbstractParserTester {
         Assert.Null(group.FindTemplate("h"));
         Assert.False(group.TryGetDictionary("e", out _));
         Assert.Null(group.FindDictionary("e"));
-        Assert.Equal(
-            [
-                "template d1/h is not public", "dictionary d1/e is not public",
-                "template h is not public", "template h is not public",
-                "dictionary e is not public", "dictionary e is not public"
-            ],
-            Errors);
+        // the names that are refused are not reported
+        Assert.Empty(Errors);
         // freezing has found that nothing can use h
         Assert.Equal(["template h is not public and is never used"], Warnings);
     }
@@ -72,10 +61,9 @@ public class TestPublicNames : AbstractParserTester {
     public void TestFullNamesBeforeFreeze() {
         WriteGroupWithPublicNames();
         var lookup = MakeFilesystemLookup();
-        // a template comes with its group, so the warning is given; the group of a dictionary is not read for it
         Assert.NotNull(lookup.FindTemplate("d1/h"));
         Assert.NotNull(lookup.FindDictionary("d1/e"));
-        Assert.Equal(["template d1/h is not public"], Warnings);
+        Assert.Empty(Warnings);
         Assert.Empty(Errors);
     }
 
@@ -89,9 +77,12 @@ public class TestPublicNames : AbstractParserTester {
         var group = lookup.FindGroup("d1");
         Assert.NotNull(group);
         Assert.True(group.TryGetTemplate("sub/b", out _));
-        Assert.Empty(Warnings);
         Assert.True(group.TryGetTemplate("sub/h", out _));
-        Assert.Equal(["template sub/h is not public"], Warnings);
+        Assert.Empty(Warnings);
+        // once frozen, the group of the subfolder refuses h
+        Assert.True(lookup.Freeze(ErrorListener));
+        Assert.True(group.TryGetTemplate("sub/b", out _));
+        Assert.False(group.TryGetTemplate("sub/h", out _));
     }
 
     [Fact]
@@ -104,7 +95,7 @@ public class TestPublicNames : AbstractParserTester {
         Assert.NotNull(lookup.FindTemplate("fs1/p"));
         Assert.Null(lookup.FindTemplate("fs1/h"));
         Assert.Null(lookup.FindDictionary("fs1/e"));
-        Assert.Equal(["template fs1/h is not public", "dictionary fs1/e is not public"], Errors);
+        Assert.Empty(Errors);
     }
 
     // Templates that call a template by a name they are given, in three kinds of groups:

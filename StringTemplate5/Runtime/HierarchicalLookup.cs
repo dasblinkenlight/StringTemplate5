@@ -337,7 +337,6 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         var templates = new Dictionary<string,CompiledTemplate>();
         AddTemplateWithRegions(templates, templateInfo.Name, templateInfo.Template);
         return new TemplateGroup(templates, new Dictionary<string,TemplateDictionary>()) {
-            ErrorListener = _errorListener,
             RootLookup = Root,
             MyLocation = separatorIndex >= 0 ? templateName[..separatorIndex] : string.Empty
         };
@@ -431,7 +430,6 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
         return new TemplateGroup(templates, dictionaries) {
             PublicTemplates = publicTemplates,
             PublicDictionaries = publicDictionaries,
-            ErrorListener = _errorListener,
             RootLookup = Root,
             // groups pass names built from their location to the root lookup, which expects logical names
             MyLocation = $"{_logicalName}{location}".TrimEnd('/')

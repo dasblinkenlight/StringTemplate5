@@ -42,10 +42,8 @@ internal partial class TemplateGroup : ITemplateGroup {
     // a group that marks nothing public keeps all its names public
     internal bool HasPublicNames => PublicTemplates.Count != 0 || PublicDictionaries.Count != 0;
 
-    private static readonly ITemplateErrorListener NoErrorListener = new DefaultTemplateErrorListener();
-
-    // receives the reports about names that are used from outside the templates without being public
-    internal ITemplateErrorListener ErrorListener { get; init; } = NoErrorListener;
+    // code outside the templates is told nothing about the names it uses: it learns only whether it can use them
+    private static readonly ITemplateErrorListener SilentListener = new DefaultTemplateErrorListener();
 
     // Reports the use of a name that is not public, and tells whether the name can be used anyway
     private delegate bool NotPublicNameHandler(ITemplateErrorListener listener, TemplateErrorType errorType, string path);
@@ -66,11 +64,12 @@ internal partial class TemplateGroup : ITemplateGroup {
     internal void Freeze() => _notPublicNameHandler = ReportErrorAndRefuse;
 
     // Code outside the templates, such as the application that renders them, can use every name of a group
-    // that marks nothing public, and the public names of any other group.
+    // that marks nothing public, and the public names of any other group; the other names too, until the lookup
+    // that holds the group is frozen. Nothing is reported either way.
     private bool AllowsPublicUse(IReadOnlySet<string> publicNames, string path, TemplateErrorType errorType) =>
         !HasPublicNames ||
         publicNames.Contains(path[(path.LastIndexOf('/') + 1)..]) ||
-        _notPublicNameHandler(ErrorListener, errorType, path);
+        _notPublicNameHandler(SilentListener, errorType, path);
 
     // A template running in another group can use a template of this group that it has found by a path
     // if the template is public, or if that group imports this one; the group itself can use all its templates.
