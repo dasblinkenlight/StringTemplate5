@@ -1,13 +1,14 @@
 using Antlr4.Runtime;
+using StringTemplate5;
 using StringTemplate5.Compiler.Parser;
 
 namespace Test_StringTemplate5;
 
 public class AbstractLexerTester {
 
-    protected readonly BufferedErrorListener _errorListener = new ();
+    protected readonly CollectingErrorListener _errorListener = new ();
 
-    protected IList<string> Errors => _errorListener.Errors;
+    protected IReadOnlyList<string> Errors => _errorListener.Errors.Select(m => m.Message).ToList();
 
     protected List<IToken> Tokenize(
         string template,

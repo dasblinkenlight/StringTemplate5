@@ -247,7 +247,7 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Null(lookup.FindGroup("missing"));
         Assert.True(lookup.Freeze());
         Assert.Empty(Errors);
-        // what is added or removed afterwards makes no difference
+        // what is added or removed afterward makes no difference
         WriteFile("late.st", "late() ::= \"late\"");
         WriteFile(Path.Combine("late", "c.st"), "c() ::= \"c\"");
         File.Delete(Path.Combine(Root.FullName, "a.st"));
@@ -303,7 +303,7 @@ public class TestAggregateLookup : AbstractParserTester {
 
     [Fact]
     public void TestErrorCountingListener() {
-        var listener = new ErrorCountingListener(new BufferedErrorListener());
+        var listener = new ErrorCountingListener(new CollectingErrorListener());
         var msg = new GenericTemplateMessage(TemplateErrorType.WriteIoError, null, []);
         listener.CompileTimeError(msg);
         listener.RuntimeError(msg);
@@ -409,7 +409,7 @@ public class TestAggregateLookup : AbstractParserTester {
     // Holds each thread at a barrier when it opens the given item, so that every thread
     // misses the cache before any of them writes to it
     private sealed class BarrierLookup(string root, string itemKey, Barrier barrier)
-        : TemplateLookupFilesystem(root, new BufferedErrorListener(), "") {
+        : TemplateLookupFilesystem(root, new CollectingErrorListener(), "") {
         protected override Stream? LookUpStream(string templateName) {
             if (templateName == itemKey) {
                 barrier.SignalAndWait(TimeSpan.FromSeconds(10));
@@ -515,7 +515,7 @@ public class TestAggregateLookup : AbstractParserTester {
 
     // Behaves as if the given files were deleted after their folder had been listed
     private sealed class VanishingLookup(string root, params string[] vanishedKeys)
-        : TemplateLookupFilesystem(root, new BufferedErrorListener(), "") {
+        : TemplateLookupFilesystem(root, new CollectingErrorListener(), "") {
         protected override Stream? LookUpStream(string templateName) =>
             vanishedKeys.Contains(templateName.TrimStart('/')) ? null : base.LookUpStream(templateName);
     }

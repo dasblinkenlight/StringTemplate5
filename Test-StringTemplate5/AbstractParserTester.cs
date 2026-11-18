@@ -9,11 +9,11 @@ public class AbstractParserTester : IDisposable {
 
     private readonly ITestOutputHelper _output;
 
-    private readonly BufferedErrorListener _errorListener = new ();
+    private readonly CollectingErrorListener _errorListener = new ();
 
-    protected IList<string> Errors => _errorListener.Errors;
+    protected IReadOnlyList<string> Errors => _errorListener.Errors.Select(m => m.Message).ToList();
 
-    protected IList<string> Warnings => _errorListener.Warnings;
+    protected IReadOnlyList<string> Warnings => _errorListener.Warnings.Select(m => m.Message).ToList();
 
     private DirectoryInfo? _root;
 
