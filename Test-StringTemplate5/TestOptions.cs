@@ -121,7 +121,7 @@ public class TestOptions : AbstractParserTester {
 
     [Fact]
     public void TestOptionDoesntApplyToNestedTemplate() {
-        const string template = "<foo(); null=\"n/a\">";
+        const string template = "<foo(zippo); null=\"n/a\">";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("zippo", null)));
         UseAdditionalTemplates("""
             foo(zippo) ::= "<zippo>"

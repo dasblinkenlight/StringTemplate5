@@ -273,6 +273,25 @@ public class TestGroups : AbstractParserTester {
     }
 
     [Fact]
+    public void TestVariablesDoNotReachParametersOfCalledTemplates() {
+        const string templates = """
+            page(title, homeUrl) ::= <<
+            <title>
+            <link(homeUrl)>
+            >>
+            link(url, title="Home") ::= "<title>: <url>"
+            """;
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("page", out var page));
+        var ctx = MakeRuntimeContext(
+            newLine: "\n",
+            runtimeVars: MakeRuntimeVariables(("title", "Products"), ("homeUrl", "/")));
+        const string expected = "Products\nHome: /";
+        var result = Render(page, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestBooleanDefaultArguments() {
         const string templates ="""
             method(name) ::= <<
