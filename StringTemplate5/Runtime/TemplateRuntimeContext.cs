@@ -10,7 +10,7 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
+internal sealed class TemplateRuntimeContext {
 
     // The output that is being written: the writer that receives it, and the controller that lays it out.
     // The scopes form a stack: running a template, turning a value into text, and writing to a named output
