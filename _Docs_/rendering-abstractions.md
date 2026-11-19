@@ -32,7 +32,7 @@ var renderer = StringTemplate.CreateRendererBuilder()
     .AddModelAdaptor<Money>(MoneyAdaptor)
     .Build();
 
-var data = new RuntimeVariables().Add("user", user);
+var data = StringTemplate.RuntimeVariables().Add("user", user);
 
 renderer.Render(templates.GetRequiredTemplate("mail/welcome"), data, writer);
 ```
@@ -142,8 +142,9 @@ One library, one renderer and one render call, with defaults for everything and 
   skips the freeze comes in stage 1.
 - Extract `IRuntimeVariables` from `RuntimeVariables`, in Abstractions: the lookup of a value by name
   (`TryGetValue`) and the methods that build the data (`Add`, `Remove`, `AddMany`), which return the
-  interface. The class stays in the main project as its implementation, and the interface replaces
-  `RuntimeVariableLookupDelegate` at the render call. `Add` keeps turning a repeated name into a list,
+  interface. The class stays in the main project as its implementation; users get one from
+  `StringTemplate.RuntimeVariables()`. The interface replaces `RuntimeVariableLookupDelegate` at the
+  render call. `Add` keeps turning a repeated name into a list,
   and `AddMany` stays, for now (see "After the plan").
 - A renderer builder with no settings yet, building an `ITemplateRenderer`:
 
@@ -165,8 +166,10 @@ One library, one renderer and one render call, with defaults for everything and 
 - The data refers to neither templates nor a renderer, so one data object can be rendered with
   several templates, and one template with several data objects.
 - Named outputs: the resolver is an argument of the call, next to the writer; the renderer holds
-  none. Built-in folder and in-memory resolvers. Each render tracks the names it has written, so a
-  repeated name appends. Without a resolver, the redirect reports `NoOutputResolver`, as today.
+  none. Built-in resolvers come from `StringTemplate`: `FileOutputResolver(path)` writes files under a
+  folder, and throws if the folder does not exist or cannot be written to;
+  `InMemoryOutputResolver(dictionary)` writes the text of each output into a dictionary the user
+  provides. Each render tracks the names it has written, so a repeated name appends. Without a resolver, the redirect reports `NoOutputResolver`, as today.
 - One internal helper runs each public call with the caller's listener, or with a new
   `CollectingErrorListener` that it checks when the call is done, throwing a `TemplateException` if
   it has errors. Warnings alone never throw. The throw comes after the call has finished, never from
@@ -279,6 +282,8 @@ Record each decision in the last column when it is made, and update the stage it
 | 0 | Whether `Add` keeps turning a repeated name into a list (ST4 behaviour), and whether `AddMany` stays: records and anonymous types now cover aggregates. | Both stay for now. After the plan, a sample written with `AddMany` and with a record or an anonymous type is compared, and the decision is made then (2026-11-17). |
 | 0 | Whether the variables bind only the top-level template's parameters. Today they also fill unassigned parameters of nested templates, ahead of their defaults. | Only the templates handed over by the user (the rendered template, and templates passed in the variables and written as values) take parameters from the variables, ahead of their defaults; templates called from templates get only explicit arguments or defaults (2026-11-18). This replaces "the variables keep filling unassigned parameters of nested templates" (2026-11-17), which let a variable override a called template's default unnoticed. |
 | 2 | Whether a renderer offers values of its own (globals) besides the data of a call. | No: a renderer carries no data of its own (2026-11-17). |
+| 0 | How users get an `IRuntimeVariables`. | `StringTemplate.RuntimeVariables()`, so that users name no concrete type of the main project (2026-11-19). |
+| 0 | How users get the built-in output resolvers. | `StringTemplate.FileOutputResolver(path)`, which throws if the folder does not exist or cannot be written to, and `StringTemplate.InMemoryOutputResolver(dictionary)`, which writes into a dictionary the user provides (2026-11-19). |
 | 0 | Whether the output resolver is given to each render call, set on the renderer, or set on the renderer with a per-call override. | An optional `OutputResolverDelegate` on each render call. No resolver for a template of a frozen library that is known to need one is an error (2026-11-17). This replaces "one resolver per renderer". |
 | 0 | In which order `Render` takes its optional arguments. | The error listener before the output resolver: more calls pass a listener than a resolver, so they can pass it without naming it (2026-11-18). |
 | All | In which order the stages run. | Warm-up commits first, then the listener groundwork (A, B), so that the public path starts with per-call listeners. `Render` gets its final signature in stage 0, which absorbs the data and render-call stages; the output check moves to the freeze in stage 1 (2026-11-18). |

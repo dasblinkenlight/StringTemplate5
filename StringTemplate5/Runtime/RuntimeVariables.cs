@@ -5,14 +5,14 @@ using System.Linq;
 
 namespace StringTemplate5.Runtime;
 
-public class RuntimeVariables {
+public class RuntimeVariables : IRuntimeVariables {
 
     private readonly Dictionary<string,object?> _ctxVars = new ();
 
     public bool TryGetValue(string key, out object? value) =>
         _ctxVars.TryGetValue(key, out value);
 
-    public RuntimeVariables Add(string name, object? value) {
+    public IRuntimeVariables Add(string name, object? value) {
         ArgumentNullException.ThrowIfNull(name);
         if (!_ctxVars.TryGetValue(name, out var current)) {
             _ctxVars[name] = value;
@@ -33,7 +33,7 @@ public class RuntimeVariables {
         return this;
     }
 
-    public RuntimeVariables Remove(string name) {
+    public IRuntimeVariables Remove(string name) {
         _ctxVars.Remove(name);
         return this;
     }
@@ -41,7 +41,7 @@ public class RuntimeVariables {
     /** Split "aggregateName.{propName1,propName2}" into list [propName1,propName2]
      *  and the aggregateName. Spaces are allowed around ','.
      */
-    public RuntimeVariables AddMany(string aggregateSpec, params object[] values) {
+    public IRuntimeVariables AddMany(string aggregateSpec, params object[] values) {
         ArgumentNullException.ThrowIfNull(aggregateSpec);
         ArgumentNullException.ThrowIfNull(values);
         if (values.Length == 0) {
