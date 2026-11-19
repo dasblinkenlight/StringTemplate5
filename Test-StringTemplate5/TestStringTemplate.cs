@@ -1,4 +1,5 @@
 using StringTemplate5;
+using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
 
@@ -55,6 +56,89 @@ public class TestStringTemplate : AbstractParserTester {
         WriteFile("h.st", "h() ::= \"h\"");
         var library = StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName).Build();
         Assert.NotNull(library.FindTemplate("a"));
+    }
+
+    private ITemplateLookup BuildLibrary(ITemplateErrorListener? errorListener = null) =>
+        StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName).Build(errorListener);
+
+    private static readonly ITemplateRenderer Renderer = StringTemplate.CreateRendererBuilder().Build();
+
+    [Fact]
+    public void TestRenderToString() {
+        WriteFile("hello.st", "hello(name) ::= \"Hello, <name>!\"");
+        var template = BuildLibrary().FindTemplate("hello");
+        Assert.NotNull(template);
+        Assert.Equal("Hello, Ter!", Renderer.Render(template, StringTemplate.RuntimeVariables().Add("name", "Ter")));
+    }
+
+    [Fact]
+    public void TestRenderToWriter() {
+        WriteFile("hello.st", "hello(name) ::= \"Hello, <name>!\"");
+        var template = BuildLibrary().FindTemplate("hello");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        Renderer.Render(template, StringTemplate.RuntimeVariables().Add("name", "Ter"), output);
+        Assert.Equal("Hello, Ter!", output.ToString());
+    }
+
+    [Fact]
+    public void TestRenderCallsByFullNameThroughTheTemplatesLibrary() {
+        WriteFile(Path.Combine("a", "x.st"), "x() ::= \"[<lib/y()>]\"");
+        WriteFile(Path.Combine("b", "y.st"), "y() ::= \"y\"");
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddFileSystem(Path.Combine(Root.FullName, "a"))
+            .AddFileSystem(Path.Combine(Root.FullName, "b"), mountAs: "lib")
+            .Build();
+        var template = library.FindTemplate("x");
+        Assert.NotNull(template);
+        Assert.Equal("[y]", Renderer.Render(template, StringTemplate.RuntimeVariables()));
+    }
+
+    [Fact]
+    public void TestRenderWithoutListenerThrowsOnErrors() {
+        WriteFile("a.st", "a() ::= \"[<notThere>]\"");
+        var template = BuildLibrary().FindTemplate("a");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var e = Assert.Throws<TemplateException>(() => Renderer.Render(template, StringTemplate.RuntimeVariables(), output));
+        Assert.Equal("rendering resulted in 1 error", e.Message);
+        Assert.Equal("attribute notThere isn't defined", Assert.Single(e.Messages).Message);
+        // the output has been written by then
+        Assert.Equal("[]", output.ToString());
+    }
+
+    [Fact]
+    public void TestRenderWithListenerReportsErrors() {
+        WriteFile("a.st", "a() ::= \"[<notThere>]\"");
+        var template = BuildLibrary().FindTemplate("a");
+        Assert.NotNull(template);
+        var listener = new CollectingErrorListener();
+        Assert.Equal("[]", Renderer.Render(template, StringTemplate.RuntimeVariables(), listener));
+        Assert.Equal("attribute notThere isn't defined", Assert.Single(listener.Errors).Message);
+    }
+
+    [Fact]
+    public void TestRenderWithOutputResolver() {
+        WriteFile("a.st", "a(x) ::= <<[<x; output=\"o\">]>>");
+        // until the freeze knows which templates can write outputs, it reports the output option as an error
+        var template = BuildLibrary(new CollectingErrorListener()).FindTemplate("a");
+        Assert.NotNull(template);
+        var resolver = new InMemoryOutputResolver();
+        var data = StringTemplate.RuntimeVariables().Add("x", "text");
+        Assert.Equal("[]", Renderer.Render(template, data, outputResolver: resolver.Open));
+        Assert.Equal("text", resolver.Outputs["o"]);
+    }
+
+    private sealed class ForeignTemplate : ITemplate {
+        public string Name => "foreign";
+        public string Description => "";
+        public IReadOnlyList<IFormalParameter> Parameters => [];
+    }
+
+    [Fact]
+    public void TestRenderRefusesTemplateThatNoLibraryCreated() {
+        Assert.Throws<ArgumentException>(() =>
+            Renderer.Render(new ForeignTemplate(), StringTemplate.RuntimeVariables(), TextWriter.Null));
     }
 
     [Fact]

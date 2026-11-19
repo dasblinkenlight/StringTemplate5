@@ -8,6 +8,8 @@ public static class StringTemplate {
 
     public static ITemplateLibraryBuilder CreateLibraryBuilder() => new TemplateLibraryBuilder();
 
+    public static ITemplateRendererBuilder CreateRendererBuilder() => new TemplateRendererBuilder();
+
     public static IRuntimeVariables RuntimeVariables() => new Runtime.RuntimeVariables();
 
 }
