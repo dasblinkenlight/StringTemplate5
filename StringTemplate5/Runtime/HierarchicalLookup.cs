@@ -30,6 +30,8 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
 
     private volatile Func<string,string,IEnumerable<string>?> _listItems;
 
+    private volatile bool _cacheNegativeLookups = true;
+
     // logical name used by string templates referencing this root
     private readonly string _logicalName;
 
@@ -149,6 +151,9 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
                 res = cachedGroup.FindTemplateInfo(groupTemplateName!);
             }
         }
+        if (res == null && !_cacheNegativeLookups) {
+            return res;
+        }
         // When another thread cached the same template first, return the cached instance
         _cacheLock.EnterWriteLock();
         try {
@@ -186,6 +191,7 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             }
             _openStream = _ => null;
             _listItems = (_, _) => null;
+            _cacheNegativeLookups = false;
         } finally {
             _cacheLock.ExitWriteLock();
         }
@@ -260,6 +266,9 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             res = new TemplateDictionaryInfo(
                 read.Dictionary, new Lazy<TemplateGroup>(() => FindGroupOfDictionaryFile(lookupDictKey)));
         }
+        if (res == null && !_cacheNegativeLookups) {
+            return res;
+        }
         _cacheLock.EnterWriteLock();
         try {
             // when another thread cached the same dictionary first, return the cached instance
@@ -298,9 +307,12 @@ public abstract class HierarchicalLookup : DirectTemplateLookup {
             _cacheLock.ExitReadLock();
         }
         using var groupStream = _openStream(lookupGroupKey);
-        return groupStream != null ?
-            AddOrGetCached(_cacheGroupFile, lookupGroupKey, ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey))) :
-            AddOrGetCached(_cacheFolder, lookupFolderKey, ReadGroupFromLocation(name[_logicalName.Length..]));
+        if (groupStream != null) {
+            return AddOrGetCached(
+                _cacheGroupFile, lookupGroupKey, ReadGroupFromStream(groupStream, GetFullPath(lookupGroupKey)));
+        }
+        var folder = ReadGroupFromLocation(name[_logicalName.Length..]);
+        return folder != null || _cacheNegativeLookups ? AddOrGetCached(_cacheFolder, lookupFolderKey, folder) : folder;
     }
 
     // Caches a value read by this thread; when another thread cached one first, returns that one instead

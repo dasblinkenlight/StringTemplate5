@@ -42,16 +42,18 @@ Consequences of the split:
 - **The renderer holds no templates.** A template that calls another by its full name needs its library
   at render time, so a template carries a reference to the library it came from. One renderer can
   render templates of several libraries.
-- **Each call takes its own error listener.** There is one listener interface, as in ST4, but no
-  object holds a listener: `Build` and `Render` take one as an optional argument. A call given no
-  listener collects its errors and throws a `TemplateException` carrying them, so a user who keeps all
-  defaults cannot miss an error. Passing a listener means the caller handles errors itself, and nothing
-  is thrown.
-- **Compile errors follow the calls that reach them.** Without a freeze, compiling is mixed with
-  rendering. The errors met while reading a source item (a group file, a template file, a dictionary
-  file, a folder group) are recorded with its cache entry and replayed to every call that reaches the
-  entry, once per call. Every render that touches a broken file hears about it, not only the first
-  one. After a freeze nothing is replayed: `Build` has reported everything.
+- **Calls take their error listeners.** There is one listener interface, as in ST4. `Build` and
+  `Render` take one as an optional argument. A call given no listener collects its errors and throws a
+  `TemplateException` carrying them, so a user who keeps all defaults cannot miss an error. Passing a
+  listener means the caller handles errors itself, and nothing is thrown.
+- **What compiling finds goes to the library's listener.** A frozen library compiles everything in
+  `Build`, so `Build`'s listener hears every compile error, and a render reports only runtime errors.
+  A library that is not frozen keeps the listener passed to `Build`, and reports to it what compiling
+  finds later, whichever call makes it compile; the render that cannot find a template that failed to
+  compile reports `NoSuchTemplate` to its own listener. A library is frozen unless the user asks
+  otherwise. In development, an application that wants to see edited templates without restarting
+  builds a library that is not frozen for each request, or again when a file changes: building one
+  reads nothing, so it costs next to nothing.
 - **The check of the `output` option moves.** The freeze belongs to the library, which cannot know
   whether a render will have somewhere to write named outputs. The freeze records which templates may
   redirect output; rendering such a template of a frozen library without an output resolver fails before
@@ -114,19 +116,15 @@ change how errors travel.
   `BufferedErrorListener` (19 files; its own commit). The collector keeps `TemplateMessage` objects,
   so the assertions compare their `Message` text.
 
-### B. Per-call listeners and recorded errors
+### B. Listeners of the check and the freeze
 
-Internal; the existing tests drive it. Afterward no object holds a listener, so every public call
-added later reports to the listener it was given.
+Internal; the existing tests drive it. Done.
 
-- Reading a source item (a group file, a template file, a dictionary file, a folder group) records its
-  errors (parse errors, I/O errors, `CantImport`, `MismatchedTemplateName`) with its cache entry.
-- The internal `ICompiledTemplateLookup` methods and `TemplateGroup.FindTemplateInfo` take the
-  caller's listener and replay the entry's errors to it. The render context remembers which entries
-  it has replayed, so a call hears each one once.
-- The listener that each `TemplateGroup` and each lookup holds today goes away. The reference checker
-  and the freeze take the listener as an argument; the freeze drops the recorded errors after
-  reporting them, and a frozen lookup replays nothing.
+- The reference checker and the freeze take the listener as an argument, and report to it.
+- Groups hold no listener. The public `Find…` methods of lookups and groups report nothing: before a
+  freeze they return a name that is not public, and after it they refuse it.
+- A lookup keeps the listener it was created with, for what compiling finds; the library's `Build`
+  will pass its own (stage 0).
 - After a freeze, a render reports errors that come from compiling templates only when it resolves a
   template name dynamically (an indirect call, a name with a path). A dynamic name that leads to a
   template whose file failed to compile reports `NoSuchTemplate`, as the frozen library has no such
@@ -140,7 +138,8 @@ One library, one renderer and one render call, with defaults for everything and 
 - `StringTemplate.CreateLibraryBuilder()` and `StringTemplate.CreateRendererBuilder()` in the main
   project: the only concrete type users name.
 - A library builder with one kind of source, building a library that finds templates:
-  `Build(ITemplateErrorListener? errorListener = null)`. The freeze argument comes in stage 1.
+  `Build(ITemplateErrorListener? errorListener = null)`, which freezes the library. The argument that
+  skips the freeze comes in stage 1.
 - Extract `IRuntimeVariables` from `RuntimeVariables`, in Abstractions: the lookup of a value by name
   (`TryGetValue`) and the methods that build the data (`Add`, `Remove`, `AddMany`), which return the
   interface. The class stays in the main project as its implementation, and the interface replaces
@@ -174,8 +173,8 @@ One library, one renderer and one render call, with defaults for everything and 
   inside the listener, so no lock is held and no cache entry is half-filled when it happens. It comes
   with the first public calls that use it, so that it is covered from the start.
 - Errors of a render go to the listener passed to `Render`, or are thrown at the end. They are the
-  render's runtime errors and, for a library that is not frozen, the recorded errors of every source
-  item the render reaches. A render to a writer that throws has already written its output, complete
+  render's runtime errors; for a library that is not frozen, why a template failed to compile goes to
+  the library's listener, and the render reports the template it cannot find. A render to a writer that throws has already written its output, complete
   but with the flaws the errors describe. A render to a string that throws loses its output; a caller
   who wants the output despite errors passes a listener.
 - The variables bind the templates the user hands over: the rendered template, and templates passed
@@ -203,12 +202,13 @@ Where templates are read from, how they are obtained, and the freeze.
   dictionaries by name). The `Find…` methods report nothing. They return null for a name that is
   missing or broken. A name that is not public is returned, with no warning, before a freeze, and
   refused (null) after it. Extension: `GetRequiredTemplate(path)`, which throws a `TemplateException`
-  carrying the errors recorded for the template, or saying that it is missing, or not public in a
-  frozen library.
-- Freezing is asked for when the library is built:
-  `Build(ITemplateErrorListener? errorListener = null, bool freeze = false)`. With a freeze, `Build`
+  saying that the template is missing, or not public in a frozen library; why a template file failed
+  to compile goes to the library's listener.
+- The library is frozen when it is built, unless the user asks otherwise:
+  `Build(ITemplateErrorListener? errorListener = null, bool freeze = true)`. With a freeze, `Build`
   reports everything the freeze finds; given no listener, it throws if the freeze found errors.
-  Without a freeze, `Build` reads nothing, so it reports nothing.
+  Without a freeze, `Build` reads nothing; the library keeps the listener for what compiling finds
+  later, and a library built with no listener reports it to no one.
 - The freeze records which templates may use the `output` option, in place of today's
   `canWriteOutputs` argument. A render of such a template with no resolver is an error, reported
   before anything is written.
@@ -264,9 +264,10 @@ Record each decision in the last column when it is made, and update the stage it
 | 0 | What the abstraction for passing data is. | An interface extracted from `RuntimeVariables` (2026-11-16). |
 | 0 | What the class with the `Create…Builder` methods is called. | `StringTemplate`: it is a factory of builders, but "StringTemplateFactory" would read as a factory of string templates, and "StringTemplateBuilderFactory" is too long (2026-11-17). |
 | 1 | What the library builder's `Build()` returns. | `ITemplateLookup`: it finds templates, groups and dictionaries, which is all a render needs. No interface for the whole library is added, because the freeze is asked for at build time (2026-11-17). |
-| B, 0 | Who receives errors. | Each call: `Build(listener, freeze)` and `Render(…, listener)`, with no listener on the library or the renderer. The public `Find…` methods report nothing and return null; `GetRequiredTemplate` puts the recorded errors in its exception. Errors met while reading a source item are recorded with its cache entry and replayed to each call that reaches it, once per call (2026-11-17). This replaces "the library owns the listener, and a render call can bring its own" (2026-11-16). |
-| B | What a render of a frozen library reports about the library. | Recorded errors are not replayed: `Build` has reported them. After a freeze, a render reports errors that come from compiling templates only when resolving a template name dynamically (2026-11-17). |
-| B | What a dynamic name that leads to a template whose file failed to compile reports, after a freeze. | `NoSuchTemplate`; the recorded errors of the file are not replayed (2026-11-17). |
+| B, 0 | Who receives errors. | `Build(listener, freeze)` and `Render(…, listener)` take listeners. What compiling finds goes to `Build`'s listener, which a library that is not frozen keeps for the compiles that happen later; a render's listener gets its runtime errors; the renderer has none; the public `Find…` methods report nothing (2026-11-18). This replaces recording the errors met while reading each source item and replaying them to every call that reaches it (2026-11-17): passing the caller's listener through every lookup cost more than it bought, as it served only libraries that are not frozen. |
+| 0, 1 | Whether a library is frozen by default. | Yes: `Build(errorListener, freeze = true)`, so the default path reports everything at `Build` and throws. A library that is not frozen is a choice made for development or for lazy loading, together with a listener; built with none, it reports what compiling finds later to no one (2026-11-19). |
+| B | What a render of a frozen library reports about the library. | Nothing about compiling: `Build` has reported it. After a freeze, a render reports errors that come from compiling templates only when resolving a template name dynamically (2026-11-17). |
+| B | What a dynamic name that leads to a template whose file failed to compile reports, after a freeze. | `NoSuchTemplate`; `Build` has reported the cause (2026-11-17). |
 | B | Whether these errors become compile-time errors. | No: `NoSuchTemplate`, `InvalidTemplateNameSpecifier` and `TemplateNotPublic` stay runtime errors. A dynamic name comes from data or from the application, and the same templates succeed with other names; the freeze already reports static names as compile-time errors, with positions (2026-11-17). |
 | A, 0 | What happens when a call is given no listener. | It collects the errors in a `CollectingErrorListener` and throws a `TemplateException` with them when the call is done; warnings alone never throw. `CollectingErrorListener` is public, keeps errors and warnings in separate lists, and is what the tests use (2026-11-17). |
 | 1 | What the public `Find…` methods do with a name that is not public, before a freeze. Today they warn and return it; with no listener on a lookup the warning has nowhere to go. Returning null is stricter, but a library then behaves differently as soon as names are marked `public`, frozen or not; returning it silently keeps today's behaviour without the warning. | Return it, with no warning; after a freeze it is refused (2026-11-17). |
@@ -293,7 +294,7 @@ Record each decision in the last column when it is made, and update the stage it
 - A folder next to a group file of the same name (`p/` and `p.stg`): the folder's files cannot be
   reached, and a dictionary file in it is attributed to the group file's group.
 - Before a freeze, a template file found by its path is compiled twice, so its compile errors are
-  recorded with two cache entries, and one call can hear them twice.
+  reported twice.
 - A frozen lookup still takes its lock on reads.
 - The dead-code warning has no position: compiled templates do not record where they were defined.
 - `NoIndentWritingController` copies settings only from an `AutoIndentWritingController` parent.
