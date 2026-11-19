@@ -169,7 +169,8 @@ One library, one renderer and one render call, with defaults for everything and 
   none. Built-in resolvers come from `StringTemplate`: `FileOutputResolver(path)` writes files under a
   folder, and throws if the folder does not exist or cannot be written to;
   `InMemoryOutputResolver(dictionary)` writes the text of each output into a dictionary the user
-  provides. Each render tracks the names it has written, so a repeated name appends. Without a resolver, the redirect reports `NoOutputResolver`, as today.
+  provides, when the writing of the output ends; the first writing of a name in a render replaces what
+  the dictionary held, as the file resolver replaces a file. Each render tracks the names it has written, so a repeated name appends. Without a resolver, the redirect reports `NoOutputResolver`, as today.
 - One internal helper runs each public call with the caller's listener, or with a new
   `CollectingErrorListener` that it checks when the call is done, throwing a `TemplateException` if
   it has errors. Warnings alone never throw. The throw comes after the call has finished, never from

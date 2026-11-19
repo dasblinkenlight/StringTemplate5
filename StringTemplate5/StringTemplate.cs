@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using StringTemplate5.Runtime;
 
 namespace StringTemplate5;
@@ -11,5 +12,12 @@ public static class StringTemplate {
     public static ITemplateRendererBuilder CreateRendererBuilder() => new TemplateRendererBuilder();
 
     public static IRuntimeVariables RuntimeVariables() => new Runtime.RuntimeVariables();
+
+    // Writes the outputs that the output option names into files under the folder, which must exist and be writable
+    public static OutputResolverDelegate FileOutputResolver(string path) => new Runtime.FileOutputResolver(path).Open;
+
+    // Writes the text of each output that the output option names into the dictionary, under its name
+    public static OutputResolverDelegate InMemoryOutputResolver(IDictionary<string,string> outputs) =>
+        new Runtime.InMemoryOutputResolver(outputs).Open;
 
 }

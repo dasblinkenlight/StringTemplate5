@@ -1,5 +1,4 @@
 using StringTemplate5;
-using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
 
@@ -123,10 +122,21 @@ public class TestStringTemplate : AbstractParserTester {
         // until the freeze knows which templates can write outputs, it reports the output option as an error
         var template = BuildLibrary(new CollectingErrorListener()).FindTemplate("a");
         Assert.NotNull(template);
-        var resolver = new InMemoryOutputResolver();
+        var outputs = new Dictionary<string,string>();
         var data = StringTemplate.RuntimeVariables().Add("x", "text");
-        Assert.Equal("[]", Renderer.Render(template, data, outputResolver: resolver.Open));
-        Assert.Equal("text", resolver.Outputs["o"]);
+        Assert.Equal("[]", Renderer.Render(template, data, outputResolver: StringTemplate.InMemoryOutputResolver(outputs)));
+        Assert.Equal("text", outputs["o"]);
+    }
+
+    [Fact]
+    public void TestRenderWithFileOutputResolver() {
+        WriteFile("a.st", "a(x) ::= <<[<x; output=\"o.txt\">]>>");
+        var template = BuildLibrary(new CollectingErrorListener()).FindTemplate("a");
+        Assert.NotNull(template);
+        var folder = Directory.CreateDirectory(Path.Combine(Root.FullName, "out")).FullName;
+        var data = StringTemplate.RuntimeVariables().Add("x", "text");
+        Assert.Equal("[]", Renderer.Render(template, data, outputResolver: StringTemplate.FileOutputResolver(folder)));
+        Assert.Equal("text", File.ReadAllText(Path.Combine(folder, "o.txt")));
     }
 
     private sealed class ForeignTemplate : ITemplate {
@@ -145,7 +155,7 @@ public class TestStringTemplate : AbstractParserTester {
     public void TestRuntimeVariables() {
         var variables = StringTemplate.RuntimeVariables().Add("x", 1).Add("x", 2);
         Assert.True(variables.TryGetValue("x", out var value));
-        Assert.Equal(new object[] { 1, 2 }, Assert.IsAssignableFrom<IEnumerable<object>>(value));
+        Assert.Equal([1, 2], Assert.IsAssignableFrom<IEnumerable<object>>(value));
     }
 
 }
