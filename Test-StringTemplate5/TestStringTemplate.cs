@@ -79,8 +79,7 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.NotNull(library.FindTemplate("a"));
     }
 
-    private ITemplateLookup BuildLibrary(ITemplateErrorListener? errorListener = null) =>
-        StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName).Build(errorListener);
+    private ITemplateLookup BuildLibrary() => StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName).Build();
 
     private static readonly ITemplateRenderer Renderer = StringTemplate.CreateRendererBuilder().Build();
 
@@ -141,8 +140,7 @@ public class TestStringTemplate : AbstractParserTester {
     [Fact]
     public void TestRenderWithOutputResolver() {
         WriteFile("a.st", "a(x) ::= <<[<x; output=\"o\">]>>");
-        // until the freeze knows which templates can write outputs, it reports the output option as an error
-        var template = BuildLibrary(new CollectingErrorListener()).FindTemplate("a");
+        var template = BuildLibrary().FindTemplate("a");
         Assert.NotNull(template);
         var outputs = new Dictionary<string,string>();
         var data = StringTemplate.RuntimeVariables().Add("x", "text");
@@ -153,7 +151,7 @@ public class TestStringTemplate : AbstractParserTester {
     [Fact]
     public void TestRenderWithFileOutputResolver() {
         WriteFile("a.st", "a(x) ::= <<[<x; output=\"o.txt\">]>>");
-        var template = BuildLibrary(new CollectingErrorListener()).FindTemplate("a");
+        var template = BuildLibrary().FindTemplate("a");
         Assert.NotNull(template);
         var folder = Directory.CreateDirectory(Path.Combine(Root.FullName, "out")).FullName;
         var data = StringTemplate.RuntimeVariables().Add("x", "text");

@@ -54,10 +54,10 @@ Consequences of the split:
   otherwise. In development, an application that wants to see edited templates without restarting
   builds a library that is not frozen for each request, or again when a file changes: building one
   reads nothing, so it costs next to nothing.
-- **The check of the `output` option moves.** The freeze belongs to the library, which cannot know
-  whether a render will have somewhere to write named outputs. The freeze records which templates may
-  redirect output; rendering such a template of a frozen library without an output resolver fails before
-  anything is written.
+- **The `output` option is checked when it is used.** The freeze belongs to the library, which cannot
+  know whether a render will have somewhere to write named outputs, and a template can reach the option
+  through a call by a computed name, which no check ahead of time can follow. A render without a
+  resolver reports `NoOutputResolver` at each redirect.
 - **The simplest use takes three objects.** Conveniences are extensions over the separate interfaces;
   the interfaces are not merged to shorten it.
 
@@ -213,9 +213,6 @@ Where templates are read from, how they are obtained, and the freeze.
   reports everything the freeze finds; given no listener, it throws if the freeze found errors.
   Without a freeze, `Build` reads nothing; the library keeps the listener for what compiling finds
   later, and a library built with no listener reports it to no one.
-- The freeze records which templates may use the `output` option, in place of today's
-  `canWriteOutputs` argument. A render of such a template with no resolver is an error, reported
-  before anything is written.
 
 ### 2. Renderer
 
@@ -285,9 +282,10 @@ Record each decision in the last column when it is made, and update the stage it
 | 2 | Whether a renderer offers values of its own (globals) besides the data of a call. | No: a renderer carries no data of its own (2026-11-17). |
 | 0 | How users get an `IRuntimeVariables`. | `StringTemplate.RuntimeVariables()`, so that users name no concrete type of the main project (2026-11-19). |
 | 0 | How users get the built-in output resolvers. | `StringTemplate.FileOutputResolver(path)`, which throws if the folder does not exist or cannot be written to, and `StringTemplate.InMemoryOutputResolver(dictionary)`, which writes into a dictionary the user provides (2026-11-19). |
-| 0 | Whether the output resolver is given to each render call, set on the renderer, or set on the renderer with a per-call override. | An optional `OutputResolverDelegate` on each render call. No resolver for a template of a frozen library that is known to need one is an error (2026-11-17). This replaces "one resolver per renderer". |
+| 0 | Whether the output resolver is given to each render call, set on the renderer, or set on the renderer with a per-call override. | An optional `OutputResolverDelegate` on each render call (2026-11-17). This replaces "one resolver per renderer". |
+| 1 | Whether the freeze checks that templates using the `output` option will have a resolver. | No: the check is dropped, with `canWriteOutputs` and `OutputOptionWithoutResolver`. A template can reach the option through a call by a computed name, so a check ahead of time cannot shield a render from the error; a render without a resolver reports `NoOutputResolver` at each redirect (2026-11-19). This replaces "no resolver for a template of a frozen library that is known to need one is an error" (2026-11-17). |
 | 0 | In which order `Render` takes its optional arguments. | The error listener before the output resolver: more calls pass a listener than a resolver, so they can pass it without naming it (2026-11-18). |
-| All | In which order the stages run. | Warm-up commits first, then the listener groundwork (A, B), so that the public path starts with per-call listeners. `Render` gets its final signature in stage 0, which absorbs the data and render-call stages; the output check moves to the freeze in stage 1 (2026-11-18). |
+| All | In which order the stages run. | Warm-up commits first, then the listener groundwork (A, B), so that the public path starts with per-call listeners. `Render` gets its final signature in stage 0, which absorbs the data and render-call stages (2026-11-18). |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
 
 ## After the plan

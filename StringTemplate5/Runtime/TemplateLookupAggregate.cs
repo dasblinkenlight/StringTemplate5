@@ -39,10 +39,10 @@ public class TemplateLookupAggregate : ITemplateLookup, ICompiledTemplateLookup 
     // Reads and checks everything the member lookups hold, reporting what the check finds to the given listener,
     // then stops reading their sources. Returns false if the check found errors, or if a member has reported
     // errors while reading; every member is frozen either way.
-    internal bool Freeze(ITemplateErrorListener errorListener, bool canWriteOutputs = false) {
+    internal bool Freeze(ITemplateErrorListener errorListener) {
         var checkListener = new ErrorCountingListener(errorListener);
         // the groups of all members are checked together: a group of one member can import a group of another
-        TemplateReferenceChecker.Check(LoadAllGroups(), checkListener, this, canWriteOutputs);
+        TemplateReferenceChecker.Check(LoadAllGroups(), checkListener, this);
         var membersWithoutErrors = _lookups.Select(lookup => lookup.StopReadingSource()).ToList();
         return membersWithoutErrors.All(withoutErrors => withoutErrors) && checkListener.ErrorCount == 0;
     }

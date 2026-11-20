@@ -34,29 +34,23 @@ internal sealed class TemplateReferenceChecker {
     // the groups in which a checked template calls a template by a computed name
     private readonly HashSet<TemplateGroup> _groupsWithIndirectCalls = [];
 
-    // true if the templates will be rendered with an output resolver, so that they can use the output option
-    private readonly bool _canWriteOutputs;
-
     private TemplateReferenceChecker(
         IReadOnlyCollection<TemplateGroup> groups,
         ITemplateErrorListener errorListener,
-        ICompiledTemplateLookup? lookup,
-        bool canWriteOutputs
+        ICompiledTemplateLookup? lookup
     ) {
         _groups = groups;
         _errorListener = errorListener;
         _lookup = lookup;
-        _canWriteOutputs = canWriteOutputs;
     }
 
     // Checks the given groups, which are all the groups that can import one another
     public static void Check(
         IReadOnlyCollection<TemplateGroup> groups,
         ITemplateErrorListener errorListener,
-        ICompiledTemplateLookup? lookup = null,
-        bool canWriteOutputs = false
+        ICompiledTemplateLookup? lookup = null
     ) {
-        var checker = new TemplateReferenceChecker(groups, errorListener, lookup, canWriteOutputs);
+        var checker = new TemplateReferenceChecker(groups, errorListener, lookup);
         foreach (var group in groups) {
             checker.CheckGroup(group);
         }
@@ -150,12 +144,9 @@ internal sealed class TemplateReferenceChecker {
                 }
             } else if (reference.Kind == TemplateReferenceKind.DictionaryOrAttribute) {
                 CheckDictionary(reference, binding);
-            } else if (reference.Kind == TemplateReferenceKind.IndirectTemplate) {
+            } else {
                 // an indirect reference has no name to check
                 _groupsWithIndirectCalls.Add(binding.ResolveFrom);
-            } else if (!_canWriteOutputs) {
-                // the output option would have nowhere to write
-                Report(TemplateErrorType.OutputOptionWithoutResolver, reference);
             }
         }
     }

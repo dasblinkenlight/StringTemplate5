@@ -33,9 +33,9 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
     // Reads and checks everything the lookup holds, reporting what the check finds to the given listener,
     // then stops reading its source. Returns false if the check found errors, or if the lookup has reported
     // errors while reading; it is frozen either way.
-    internal bool Freeze(ITemplateErrorListener errorListener, bool canWriteOutputs = false) {
+    internal bool Freeze(ITemplateErrorListener errorListener) {
         var checkListener = new ErrorCountingListener(errorListener);
-        TemplateReferenceChecker.Check(LoadAllGroups(), checkListener, Root, canWriteOutputs);
+        TemplateReferenceChecker.Check(LoadAllGroups(), checkListener, Root);
         return StopReadingSource() && checkListener.ErrorCount == 0;
     }
 
