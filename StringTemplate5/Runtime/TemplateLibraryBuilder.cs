@@ -13,20 +13,22 @@ internal sealed class TemplateLibraryBuilder : ITemplateLibraryBuilder {
         return this;
     }
 
-    public ITemplateLookup Build(ITemplateErrorListener? errorListener = null) {
+    public ITemplateLookup Build(ITemplateErrorListener? errorListener = null, bool freeze = true) {
         CollectingErrorListener? collector = null;
-        var res = BuildFrozenLibrary(errorListener ?? (collector = new CollectingErrorListener()));
+        var res = BuildLibrary(errorListener ?? (collector = new CollectingErrorListener()), freeze);
         return collector is not { HasErrors: true } ?
             res : throw new TemplateException("building the template library", collector.Errors);
     }
 
-    // The lookups keep the listener for what compiling finds after the build; the frozen library compiles nothing
-    // after it, so the listener of a build that was given none is not used again
-    private TemplateLookupAggregate BuildFrozenLibrary(ITemplateErrorListener errorListener) {
+    // The lookups keep the listener for what compiling finds after the build. A frozen library compiles nothing
+    // after it; one that is not frozen and was built with no listener reports to a collector no one reads.
+    private TemplateLookupAggregate BuildLibrary(ITemplateErrorListener errorListener, bool freeze) {
         var lookups = _fileSystems.Select(fileSystem =>
             new TemplateLookupFilesystem(fileSystem.Root, errorListener, fileSystem.MountAs));
         var library = new TemplateLookupAggregate(lookups);
-        library.Freeze(errorListener);
+        if (freeze) {
+            library.Freeze(errorListener);
+        }
         return library;
     }
 

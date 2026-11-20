@@ -31,6 +31,28 @@ public class TestStringTemplate : AbstractParserTester {
     }
 
     [Fact]
+    public void TestLibraryThatIsNotFrozenReadsTemplatesAsTheyAreAskedFor() {
+        var listener = new CollectingErrorListener();
+        var library = StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName).Build(listener, freeze: false);
+        WriteFile("late.st", "late() ::= \"late\"");
+        // finding a template reads the group of its folder too, which compiles all the files in it
+        Assert.NotNull(library.FindTemplate("late"));
+        Assert.False(listener.HasErrors);
+        // what compiling finds goes to the listener of the build
+        WriteFile("broken.st", "broken( ::= \"broken\"");
+        Assert.Null(library.FindTemplate("broken"));
+        Assert.True(listener.HasErrors);
+    }
+
+    [Fact]
+    public void TestLibraryThatIsNotFrozenWithoutListener() {
+        WriteFile("broken.st", "broken( ::= \"broken\"");
+        // nothing is read while building, and what compiling finds later is reported to no one
+        var library = StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName).Build(freeze: false);
+        Assert.Null(library.FindTemplate("broken"));
+    }
+
+    [Fact]
     public void TestBuildWithoutListenerThrowsOnErrors() {
         WriteFile("x.st", "x() ::= \"<missing()>\"");
         var builder = StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName);
