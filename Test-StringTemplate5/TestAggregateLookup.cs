@@ -168,18 +168,18 @@ public class TestAggregateLookup : AbstractParserTester {
         WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
         WriteFile(Path.Combine("d1", "sub", "b.st"), "b() ::= \"b\"");
         WriteFile(Path.Combine("d2", "c.st"), "c() ::= \"c\"");
-        var lookup = MakeFilesystemLookup();
-        Assert.Equal(["d1", "d2"], lookup.GetSubgroupNames("").Order());
-        Assert.Equal(["d1/sub"], lookup.GetSubgroupNames("d1"));
-        Assert.Empty(lookup.GetSubgroupNames("d2"));
+        var source = new FileSystemTemplateSource(Root.FullName);
+        Assert.Equal(["d1", "d2"], source.ListFolders("").Order());
+        Assert.Equal(["d1/sub"], source.ListFolders("d1"));
+        Assert.Empty(source.ListFolders("d2"));
     }
 
     [Fact]
     public void TestResourceLookupSubgroupNames() {
-        var lookup = MakeResourceLookup();
-        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], lookup.GetSubgroupNames("").Order());
-        Assert.Equal(["nested/sub"], lookup.GetSubgroupNames("nested"));
-        Assert.Empty(lookup.GetSubgroupNames("nested/sub"));
+        var source = new EmbeddedResourceTemplateSource(GetType().Assembly, $"{GetType().Namespace}.TestResources");
+        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], source.ListFolders("").Order());
+        Assert.Equal(["nested/sub"], source.ListFolders("nested"));
+        Assert.Empty(source.ListFolders("nested/sub"));
     }
 
     [Fact]
@@ -416,23 +416,34 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.Equal("[other b]", Render(st, MakeRuntimeContext()));
     }
 
+    // The files under a folder, through a source that other sources can change
+    private class FileSystemSourceWrapper(string root) : ITemplateSource {
+        private readonly FileSystemTemplateSource _source = new(root);
+        public virtual TextReader? OpenItem(string path) => _source.OpenItem(path);
+        public IEnumerable<string>? ListItems(string folder) => _source.ListItems(folder);
+        public IEnumerable<string> ListFolders(string folder) => _source.ListFolders(folder);
+        public string DescribeItem(string path) => _source.DescribeItem(path);
+    }
+
     // Holds each thread at a barrier when it opens the given item, so that every thread
     // misses the cache before any of them writes to it
-    private sealed class BarrierLookup(string root, string itemKey, Barrier barrier)
-        : TemplateLookupFilesystem(root, new CollectingErrorListener(), "") {
-        protected override Stream? LookUpStream(string templateName) {
-            if (templateName == itemKey) {
+    private sealed class BarrierSource(string root, string itemPath, Barrier barrier) : FileSystemSourceWrapper(root) {
+        public override TextReader? OpenItem(string path) {
+            if (path == itemPath) {
                 barrier.SignalAndWait(TimeSpan.FromSeconds(10));
             }
-            return base.LookUpStream(templateName);
+            return base.OpenItem(path);
         }
     }
+
+    private static HierarchicalLookup BarrierLookup(string root, string itemPath, Barrier barrier) =>
+        new(new BarrierSource(root, itemPath, barrier), "", new CollectingErrorListener());
 
     [Fact]
     public async Task TestConcurrentFirstFindGroupReturnsCachedInstance() {
         WriteFile("g.stg", "a() ::= \"a\"\n");
         using var barrier = new Barrier(2);
-        var lookup = new BarrierLookup(Root.FullName, "g.stg", barrier);
+        var lookup = BarrierLookup(Root.FullName, "g.stg", barrier);
         var results = await Task.WhenAll(
             Task.Run(() => lookup.FindGroup("g")),
             Task.Run(() => lookup.FindGroup("g")));
@@ -444,7 +455,7 @@ public class TestAggregateLookup : AbstractParserTester {
     public async Task TestConcurrentFirstFindTemplateReturnsCachedInstance() {
         WriteFile("g.stg", "a() ::= \"a\"\n");
         using var barrier = new Barrier(2);
-        var lookup = new BarrierLookup(Root.FullName, "g.stg", barrier);
+        var lookup = BarrierLookup(Root.FullName, "g.stg", barrier);
         var results = await Task.WhenAll(
             Task.Run(() => lookup.FindTemplate("g/a")),
             Task.Run(() => lookup.FindTemplate("g/a")));
@@ -509,7 +520,7 @@ public class TestAggregateLookup : AbstractParserTester {
     public async Task TestConcurrentFirstFindDictionaryReturnsCachedInstance() {
         WriteFile("d.std", "d ::= [\"k\":\"v\"]");
         using var barrier = new Barrier(2);
-        var lookup = new BarrierLookup(Root.FullName, "d.std", barrier);
+        var lookup = BarrierLookup(Root.FullName, "d.std", barrier);
         var results = await Task.WhenAll(
             Task.Run(() => lookup.FindDictionary("d")),
             Task.Run(() => lookup.FindDictionary("d")));
@@ -524,10 +535,9 @@ public class TestAggregateLookup : AbstractParserTester {
     }
 
     // Behaves as if the given files were deleted after their folder had been listed
-    private sealed class VanishingLookup(string root, params string[] vanishedKeys)
-        : TemplateLookupFilesystem(root, new CollectingErrorListener(), "") {
-        protected override Stream? LookUpStream(string templateName) =>
-            vanishedKeys.Contains(templateName.TrimStart('/')) ? null : base.LookUpStream(templateName);
+    private sealed class VanishingSource(string root, params string[] vanishedPaths) : FileSystemSourceWrapper(root) {
+        public override TextReader? OpenItem(string path) =>
+            vanishedPaths.Contains(path) ? null : base.OpenItem(path);
     }
 
     [Fact]
@@ -536,7 +546,8 @@ public class TestAggregateLookup : AbstractParserTester {
         WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
         WriteFile(Path.Combine("d1", "b.st"), "b() ::= \"b\"");
         WriteFile(Path.Combine("d1", "d.std"), "d ::= [\"k\":\"v\"]");
-        var lookup = new VanishingLookup(Root.FullName, "d1/b.st", "d1/d.std");
+        var lookup = new HierarchicalLookup(
+            new VanishingSource(Root.FullName, "d1/b.st", "d1/d.std"), "", new CollectingErrorListener());
         var group = lookup.FindGroup("d1");
         Assert.NotNull(group);
         Assert.True(group.TryGetTemplate("a", out _));

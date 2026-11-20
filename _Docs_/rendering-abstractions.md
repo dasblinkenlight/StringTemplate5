@@ -190,11 +190,14 @@ One library, one renderer and one render call, with defaults for everything and 
 
 Where templates are read from, how they are obtained, and the freeze.
 
-- Extract `ITemplateSource` from the abstract members of `HierarchicalLookup`
-  (`LookUpStream`, `GetItemsInGroup`, `GetSubgroupNames`, `GetFullPath`). One internal lookup wraps
-  any source.
-- The source keys are `/`-separated paths relative to the source's root, on every platform. The
-  filesystem lookup builds keys with `Path.Combine` today.
+- `ITemplateSource`, in Abstractions, extracted from the abstract members of `HierarchicalLookup`:
+  `OpenItem(path)` returns a `TextReader`, so the source decides the encoding; `ListItems(folder)`
+  lists all the items of a folder, and the lookup picks the kinds it reads; `ListFolders(folder)`;
+  `DescribeItem(path)` names an item in messages. `HierarchicalLookup` wraps any source.
+- The paths of a source are `/`-separated and relative to its root, with no leading `/`, on every
+  platform; the lookup normalizes its own keys before passing them on.
+- Every source can list its items. A source that cannot (a database read by name, say) could be
+  supported later by making the listing optional, and refusing to freeze such a source.
 - Built-in sources: filesystem, embedded resources, and a new in-memory one (name → text), which also
   gives tests a public path.
 - Library builder: `AddFileSystem(root, mountAs)`, `AddEmbeddedResources<TMarker>(root, mountAs)`
