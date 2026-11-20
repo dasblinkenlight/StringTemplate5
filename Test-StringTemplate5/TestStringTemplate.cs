@@ -1,3 +1,4 @@
+using System.Globalization;
 using StringTemplate5;
 
 namespace Test_StringTemplate5;
@@ -277,6 +278,51 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.Equal("[7:x]", renderer.Render(library.GetRequiredTemplate("t"), data));
         // what is added after a renderer is built changes nothing for it
         Assert.Equal("[7]", plain.Render(library.GetRequiredTemplate("t"), data));
+    }
+
+    [Fact]
+    public void TestRendererOptions() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> {
+                ["t.st"] = "t(xs, n) ::= <<\n<xs; wrap, separator=\",\">\n<n; format=\"f\">\n>>"
+            })
+            .Build();
+        var builder = StringTemplate.CreateRendererBuilder()
+            .AddAttributeRenderer<int>((obj, _, culture) => $"{obj}@{culture.Name}")
+            .Configure(options => options.NewLine = "|")
+            .Configure(options => {
+                options.LineWidth = 5;
+                options.Culture = CultureInfo.GetCultureInfo("fr-FR");
+            });
+        var renderer = builder.Build();
+        // configuring the builder afterward changes nothing for the renderer
+        builder.Configure(options => options.NewLine = "\n");
+        var data = StringTemplate.RuntimeVariables().Add("xs", new[] { "aa", "bb", "cc" }).Add("n", 1);
+        Assert.Equal("aa,bb,|cc|1@fr-FR", renderer.Render(library.GetRequiredTemplate("t"), data));
+    }
+
+    [Fact]
+    public void TestBuiltInRenderers() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> {
+                ["t.st"] = "t(d, n, s) ::= <<[<d; format=\"yyyy-MM-dd\"> <n; format=\"{0:F2}\"> <s; format=\"upper\">]>>"
+            })
+            .Build();
+        var data = StringTemplate.RuntimeVariables()
+            .Add("d", new DateTime(2026, 11, 20)).Add("n", 1.5).Add("s", "abc");
+        var template = library.GetRequiredTemplate("t");
+        var renderer = StringTemplate.CreateRendererBuilder()
+            .AddDateRenderer()
+            .AddNumberRenderer()
+            .AddStringRenderer()
+            .Configure(options => options.Culture = CultureInfo.InvariantCulture)
+            .Build();
+        Assert.Equal("[2026-11-20 1.50 ABC]", renderer.Render(template, data));
+        // none of them applies unless it is added
+        var plain = StringTemplate.CreateRendererBuilder()
+            .Configure(options => options.Culture = CultureInfo.InvariantCulture)
+            .Build();
+        Assert.Equal($"[{new DateTime(2026, 11, 20)} 1.5 abc]", plain.Render(template, data));
     }
 
     [Fact]

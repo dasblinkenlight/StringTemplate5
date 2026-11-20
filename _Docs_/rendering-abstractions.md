@@ -225,13 +225,17 @@ Where templates are read from, how they are obtained, and the freeze.
 
 How values of different types are rendered, and how the output is laid out.
 
-- Renderer builder: `AddModelAdaptor(type, adaptor)` and `AddAttributeRenderer(type, renderer)`, with
-  generic overloads, starting from the default model adaptors (`BuiltinModelAdaptors.DefaultAdaptors`).
-- The date, number and string attribute renderers are not applied by default; a user adds them
-  explicitly.
-- `Build()` freezes both registries: `TypeRegistry` writes to its cache without locking, which is not
-  safe once the renderer is shared between threads.
-- An options class: culture, newline, line width. `Configure(options => ...)` on the renderer builder.
+- Renderer builder: `AddModelAdaptor(type, adaptor)` and `AddAttributeRenderer(type, renderer)`, which
+  replace what was added for the type before, with generic extensions, starting from the default model
+  adaptors (`BuiltinModelAdaptors.DefaultAdaptors`).
+- The date, number and string attribute renderers are not applied by default; a user adds each one
+  explicitly: `AddDateRenderer()` (`DateTime`, `DateTimeOffset`), `AddNumberRenderer()` (the numeric
+  types of .NET), `AddStringRenderer()`.
+- `Build()` gives the renderer copies of both registries, which nothing adds to afterward. A lookup
+  still fills a registry's cache, which is a `ConcurrentDictionary`, so a renderer can be shared between
+  threads.
+- An options class, `TemplateRendererOptions`: culture (null for the thread's), newline, line width.
+  `Configure(options => ...)` on the renderer builder; `Build()` copies the options.
 - The writing controller is created per render from the options. `ITemplateWritingController` becomes
   internal: the options are the only way to configure the layout.
 - The renderer has no error listener and no data of its own (no globals): it only says how values are
@@ -282,6 +286,7 @@ Record each decision in the last column when it is made, and update the stage it
 | 1 | How the freeze is asked for. | An argument of the build: `Build(bool freeze)`. A built library has no freeze method. If a frozen library ever needs a type of its own, add `BuildFrozen()`; a builder method that switches the freeze on was the other close choice (2026-11-17). |
 | 1 | How the caller of `Build(freeze: true)` learns that the freeze found errors. | Given no listener, `Build` throws a `TemplateException`; given one, the caller reads it, for example a `CollectingErrorListener`. No `TryBuild` (2026-11-17). |
 | 2 | Whether the date, number and string renderers apply by default or are added with `AddDefaultRenderers()`. | Added explicitly; none applies by default (2026-11-17). |
+| 2 | How users add the built-in date, number and string renderers. | One builder method each: `AddDateRenderer()`, `AddNumberRenderer()`, `AddStringRenderer()`, each registering its renderer for the types it handles (2026-11-20). |
 | 2 | Whether `ITemplateWritingController` stays public as an extension point or becomes internal. | It becomes internal (2026-11-17). |
 | 0 | Which members of `RuntimeVariables` the interface has. Rendering needs only the lookup of a value by name, which alone would be a one-method interface, against the convention; `Add`, `Remove` and `AddMany` build the data. | The extracted `IRuntimeVariables` has the lookup and the methods that build the data (2026-11-17). |
 | 0 | Whether `Add` keeps turning a repeated name into a list (ST4 behaviour), and whether `AddMany` stays: records and anonymous types now cover aggregates. | Both stay for now. After the plan, a sample written with `AddMany` and with a record or an anonymous type is compared, and the decision is made then (2026-11-17). |

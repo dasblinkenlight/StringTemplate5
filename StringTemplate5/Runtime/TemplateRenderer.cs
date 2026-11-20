@@ -11,9 +11,16 @@ internal sealed class TemplateRenderer : ITemplateRenderer {
 
     private readonly TypeRegistry<AttributeRendererDelegate> _renderers;
 
-    public TemplateRenderer(TypeRegistry<ModelAdaptorDelegate> adaptors, TypeRegistry<AttributeRendererDelegate> renderers) {
+    private readonly TemplateRendererOptions _options;
+
+    public TemplateRenderer(
+        TypeRegistry<ModelAdaptorDelegate> adaptors,
+        TypeRegistry<AttributeRendererDelegate> renderers,
+        TemplateRendererOptions options
+    ) {
         _adaptors = adaptors;
         _renderers = renderers;
+        _options = options;
     }
 
     public void Render(
@@ -30,12 +37,14 @@ internal sealed class TemplateRenderer : ITemplateRenderer {
         CollectingErrorListener? collector = null;
         // a template calls others by their full names through the library it comes from
         var context = new TemplateRuntimeContext(
-            new AutoIndentWritingController(Environment.NewLine),
+            new AutoIndentWritingController(_options.NewLine, _options.LineWidth),
             errorListener ?? (collector = new CollectingErrorListener()),
             adaptorLookup: _adaptors.TryGetValue,
             rendererLookup: _renderers.TryGetValue,
             templateLookup: templateInfo.ResolveFrom.RootLookup,
             variableLookup: data.TryGetValue,
+            culture: _options.Culture,
+            newLine: _options.NewLine,
             outputResolver: outputResolver);
         output.Write(context.RunTopLevelTemplate(templateInfo));
         if (collector is { HasErrors: true }) {
