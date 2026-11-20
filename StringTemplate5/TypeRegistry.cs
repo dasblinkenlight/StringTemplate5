@@ -1,12 +1,15 @@
+using System;
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
 namespace StringTemplate5;
 
-public sealed class TypeRegistry<T> : IDictionary<Type,T> {
+internal sealed class TypeRegistry<T> : IDictionary<Type,T> {
 
     private readonly Dictionary<Type,T> _backingStore = new ();
     // Lookups fill the cache, so a registry that nothing adds to can be looked up from several threads at once
