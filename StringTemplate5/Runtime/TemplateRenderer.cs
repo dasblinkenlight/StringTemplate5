@@ -3,8 +3,18 @@ using System.IO;
 
 namespace StringTemplate5.Runtime;
 
-// Each render runs in a context of its own, so the renderer itself holds nothing that a render changes
+// Each render runs in a context of its own. The registries of adaptors and renderers are the renderer's own,
+// and nothing adds to them; a render only fills their caches, which can be filled by several renders at once.
 internal sealed class TemplateRenderer : ITemplateRenderer {
+
+    private readonly TypeRegistry<ModelAdaptorDelegate> _adaptors;
+
+    private readonly TypeRegistry<AttributeRendererDelegate> _renderers;
+
+    public TemplateRenderer(TypeRegistry<ModelAdaptorDelegate> adaptors, TypeRegistry<AttributeRendererDelegate> renderers) {
+        _adaptors = adaptors;
+        _renderers = renderers;
+    }
 
     public void Render(
         ITemplate template,
@@ -22,6 +32,8 @@ internal sealed class TemplateRenderer : ITemplateRenderer {
         var context = new TemplateRuntimeContext(
             new AutoIndentWritingController(Environment.NewLine),
             errorListener ?? (collector = new CollectingErrorListener()),
+            adaptorLookup: _adaptors.TryGetValue,
+            rendererLookup: _renderers.TryGetValue,
             templateLookup: templateInfo.ResolveFrom.RootLookup,
             variableLookup: data.TryGetValue,
             outputResolver: outputResolver);

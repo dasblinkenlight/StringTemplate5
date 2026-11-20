@@ -250,6 +250,35 @@ public class TestStringTemplate : AbstractParserTester {
             Renderer.Render(new ForeignTemplate(), StringTemplate.RuntimeVariables(), TextWriter.Null));
     }
 
+    private sealed record Point(int X, int Y);
+
+    private static readonly ModelAdaptorDelegate PointAdaptor = (obj, _, propertyName) =>
+        propertyName == "sum" ? ((Point)obj).X + ((Point)obj).Y : throw new TemplateNoSuchPropertyException(propertyName);
+
+    [Fact]
+    public void TestRendererWithModelAdaptor() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> { ["t.st"] = "t(p) ::= \"<p.sum>\"" })
+            .Build();
+        var renderer = StringTemplate.CreateRendererBuilder().AddModelAdaptor<Point>(PointAdaptor).Build();
+        var data = StringTemplate.RuntimeVariables().Add("p", new Point(1, 2));
+        Assert.Equal("3", renderer.Render(library.GetRequiredTemplate("t"), data));
+    }
+
+    [Fact]
+    public void TestRendererWithAttributeRenderer() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> { ["t.st"] = "t(n) ::= <<[<n; format=\"x\">]>>" })
+            .Build();
+        var builder = StringTemplate.CreateRendererBuilder();
+        var plain = builder.Build();
+        var renderer = builder.AddAttributeRenderer<int>((obj, format, _) => $"{obj}:{format}").Build();
+        var data = StringTemplate.RuntimeVariables().Add("n", 7);
+        Assert.Equal("[7:x]", renderer.Render(library.GetRequiredTemplate("t"), data));
+        // what is added after a renderer is built changes nothing for it
+        Assert.Equal("[7]", plain.Render(library.GetRequiredTemplate("t"), data));
+    }
+
     [Fact]
     public void TestRuntimeVariables() {
         var variables = StringTemplate.RuntimeVariables().Add("x", 1).Add("x", 2);
