@@ -205,8 +205,9 @@ Where templates are read from, how they are obtained, and the freeze.
 - Obtaining templates: the library is what `ITemplateLookup` is today (templates, groups and
   dictionaries by name). The `Find…` methods report nothing. They return null for a name that is
   missing or broken. A name that is not public is returned, with no warning, before a freeze, and
-  refused (null) after it. Extension: `GetRequiredTemplate(path)`, which throws a `TemplateException`
-  saying that the template is missing, or not public in a frozen library; why a template file failed
+  refused (null) after it. Extension, in Abstractions: `GetRequiredTemplate(path)`, which throws a
+  `TemplateException` saying that there is no such template, also for one that a frozen library
+  refuses as not public: through `ITemplateLookup`, the two look the same; why a template file failed
   to compile goes to the library's listener.
 - The library is frozen when it is built, unless the user asks otherwise:
   `Build(ITemplateErrorListener? errorListener = null, bool freeze = true)`. With a freeze, `Build`

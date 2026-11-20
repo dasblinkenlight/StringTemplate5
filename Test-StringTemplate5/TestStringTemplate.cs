@@ -159,6 +159,32 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.Equal("text", File.ReadAllText(Path.Combine(folder, "o.txt")));
     }
 
+    [Fact]
+    public void TestGetRequiredTemplate() {
+        WriteFile("a.st", "public a() ::= \"<h()>\"");
+        WriteFile("h.st", "h() ::= \"h\"");
+        var library = BuildLibrary();
+        Assert.Equal("a", library.GetRequiredTemplate("a").Name);
+        var missing = Assert.Throws<TemplateException>(() => library.GetRequiredTemplate("missing"));
+        Assert.Equal("no such template: missing", missing.Message);
+        Assert.Single(missing.Messages);
+        // the frozen library has h, but code outside the templates cannot use it
+        var notPublic = Assert.Throws<TemplateException>(() => library.GetRequiredTemplate("h"));
+        Assert.Equal("no such template: h", notPublic.Message);
+    }
+
+    private sealed class ForeignLookup : ITemplateLookup {
+        public ITemplate? FindTemplate(string name) => null;
+        public ITemplateGroup? FindGroup(string name) => null;
+        public ITemplateDictionary? FindDictionary(string name) => null;
+    }
+
+    [Fact]
+    public void TestGetRequiredTemplateFromLookupOfUser() {
+        var e = Assert.Throws<TemplateException>(() => new ForeignLookup().GetRequiredTemplate("a"));
+        Assert.Equal("no such template: a", e.Message);
+    }
+
     private sealed class ForeignTemplate : ITemplate {
         public string Name => "foreign";
         public string Description => "";
