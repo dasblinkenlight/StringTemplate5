@@ -252,9 +252,10 @@ Once stages 0 to 2 are in, make internal or remove what the builders replace:
 - Move from Abstractions into the main project, as internal: `TypeRegistry`, and the delegates that
   only the runtime uses, `ModelAdaptorLookupDelegate`, `AttributeRendererLookupDelegate` and
   `RuntimeVariableLookupDelegate`.
-- `ITemplateGroup`: drop the duplicate pair (`TryGet…` / `Find…`), stop inheriting `ITemplateLookup`
-  (group names are relative, lookup names are paths), and add a way to list template names
-  (the tests cast to `TemplateGroup` for it).
+- `ITemplateGroup`: keep `FindTemplate` and `FindDictionary`, as `ITemplateLookup` does, and drop
+  `TryGetTemplate` and `TryGetDictionary`, which the tests keep as extension methods over `Find…`; stop
+  inheriting `ITemplateLookup`, so a group has no `FindGroup` (group names are relative, lookup names are
+  paths). No listing of names: nothing asks for one.
 - Namespaces: public types move out of `StringTemplate5.Runtime`, which keeps the internals. With every
   public type of the main project internal but `StringTemplate`, which is in `StringTemplate5`, this
   needs nothing more.
@@ -302,6 +303,7 @@ Record each decision in the last column when it is made, and update the stage it
 | 1 | Whether the freeze checks that templates using the `output` option will have a resolver. | No: the check is dropped, with `canWriteOutputs` and `OutputOptionWithoutResolver`. A template can reach the option through a call by a computed name, so a check ahead of time cannot shield a render from the error; a render without a resolver reports `NoOutputResolver` at each redirect (2026-11-19). This replaces "no resolver for a template of a frozen library that is known to need one is an error" (2026-11-17). |
 | 0 | In which order `Render` takes its optional arguments. | The error listener before the output resolver: more calls pass a listener than a resolver, so they can pass it without naming it (2026-11-18). |
 | All | In which order the stages run. | Warm-up commits first, then the listener groundwork (A, B), so that the public path starts with per-call listeners. `Render` gets its final signature in stage 0, which absorbs the data and render-call stages (2026-11-18). |
+| 3 | Which of the duplicate pairs `ITemplateGroup` keeps. | `FindTemplate` and `FindDictionary`, as `ITemplateLookup` does; no listing of template names (2026-11-20). |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
 
 ## After the plan

@@ -161,26 +161,6 @@ internal partial class TemplateGroup : ITemplateGroup {
         _templates = templates;
     }
 
-    // Returns a template instance that resolves names from this group,
-    // even when the template itself was defined in an imported group.
-    public bool TryGetTemplate(string name, [MaybeNullWhen(returnValue: false)] out ITemplate template) {
-        if (FindPublicTemplate(name) is not { } res) {
-            template = null;
-            return false;
-        }
-        template = res;
-        return true;
-    }
-
-    public bool TryGetDictionary(string name, [MaybeNullWhen(returnValue: false)] out ITemplateDictionary dictionary) {
-        if (FindPublicDictionary(name) is not { } res) {
-            dictionary = null;
-            return false;
-        }
-        dictionary = res;
-        return true;
-    }
-
     internal virtual void ImportTemplatesInGroup(TemplateGroup group) =>
         _imported.Add(group);
 
@@ -220,8 +200,6 @@ internal partial class TemplateGroup : ITemplateGroup {
     // The group that holds a template this group reaches through the root lookup, by a path from its location
     internal TemplateGroup? FindGroupOfLookedUpTemplate(string name) =>
         _templates.ContainsKey(name) ? null : RootLookup?.FindTemplateInfo($"{MyLocation}/{name}")?.ResolveFrom;
-
-    public ITemplateGroup? FindGroup(string name) => RootLookup?.FindTemplateGroup(name);
 
     internal bool TryLookUpImportedTemplate(
         string name,
