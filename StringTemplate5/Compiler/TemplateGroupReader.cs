@@ -121,7 +121,6 @@ internal class TemplateGroupReader {
         return new TemplateGroup(
             _templates.ToDictionary(t => t.Key, t => t.Value.Template),
             _dictionaries.ToDictionary(d => d.Key, d => d.Value.Dictionary)) {
-            ErrorListener = _errorListener,
             PublicTemplates = _templates.Where(t => t.Value.IsPublic).Select(t => t.Key)
                 .Concat(_publicDeclarations).ToHashSet(),
             PublicDictionaries = _dictionaries.Where(d => d.Value.IsPublic).Select(d => d.Key).ToHashSet()

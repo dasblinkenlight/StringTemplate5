@@ -12,7 +12,7 @@ public class TestModelAdaptors : AbstractParserTester {
         return propertyName switch {
             "id" => ((User?)o)?.id ?? -1,
             "name" => $"<{((User?)o)?.Name}>",
-            _ => throw new TemplateNoSuchPropertyException(null, $"User.{propertyName}")
+            _ => throw new TemplateNoSuchPropertyException($"User.{propertyName}")
         };
     }
 
@@ -20,7 +20,7 @@ public class TestModelAdaptors : AbstractParserTester {
         return propertyName switch {
             "id" => "const id value",
             "name" => "const name value",
-            _ => throw new TemplateNoSuchPropertyException(null, $"User.{propertyName}")
+            _ => throw new TemplateNoSuchPropertyException($"User.{propertyName}")
         };
     }
 

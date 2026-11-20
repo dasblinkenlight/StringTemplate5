@@ -7,7 +7,7 @@ using System.Web;
 
 namespace StringTemplate5.Runtime;
 
-public static class Renderer {
+internal static class Renderer {
 
     private static readonly IDictionary<string,string> _dateFormatLookup =
         new Dictionary<string,string> {

@@ -1,3 +1,4 @@
+using StringTemplate5;
 using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
@@ -96,7 +97,7 @@ public class TestGroupFromResource : AbstractParserTester {
 
     [Fact]
     public void TestResourceLookupWithoutLogicalName() {
-        var lookup = new TemplateLookupResource($"{GetType().Namespace}.TestResources", new BufferedErrorListener());
+        var lookup = new TemplateLookupResource($"{GetType().Namespace}.TestResources", new CollectingErrorListener());
         Assert.NotNull(lookup.FindTemplate("dict/var"));
     }
 

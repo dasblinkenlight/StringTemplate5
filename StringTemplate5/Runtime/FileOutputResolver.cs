@@ -8,8 +8,15 @@ internal sealed class FileOutputResolver {
 
     private readonly string _root;
 
+    // The folder must exist and be writable
     public FileOutputResolver(string root) {
+        if (!Directory.Exists(root)) {
+            throw new ArgumentException($"Directory {root} must exist", nameof(root));
+        }
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        // creating a file shows that the folder is writable; the file is deleted as it is closed
+        using (File.Create(Path.Combine(_root, Path.GetRandomFileName()), 1, FileOptions.DeleteOnClose)) {
+        }
     }
 
     public TextWriter Open(string name, bool append) {

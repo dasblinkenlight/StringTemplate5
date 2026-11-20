@@ -10,7 +10,7 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
+internal sealed class TemplateRuntimeContext {
 
     // The output that is being written: the writer that receives it, and the controller that lays it out.
     // The scopes form a stack: running a template, turning a value into text, and writing to a named output
@@ -169,11 +169,14 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         };
 
     // A template written as a value goes to the output it is written to, laid out by the controller of that output
-    private int WriteTemplate(CompiledTemplateInfo templateInfo) =>
-        ExecuteTemplate(templateInfo.Template,
+    private int WriteTemplate(CompiledTemplateInfo templateInfo) {
+        // this template was passed as data, so it needs to pull its parameters from variables:
+        var locals = BuildFrameForTemplate(templateInfo, TemplateArguments.Empty, takesVariables: true);
+        return ExecuteTemplate(templateInfo.Template,
             templateInfo.DefinedIn, templateInfo.ResolveFrom,
             _output.Writer, _output.Controller,
-            BuildFrameForTemplate(templateInfo, TemplateArguments.Empty), 0);
+            locals, iterationCount: 0);
+    }
 
     private int WriteEnumerator(IEnumerator it, string?[]? options) {
         var n = 0;
@@ -276,7 +279,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             var template = templateInfo.Template;
             var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
             using var writer = new StringWriter();
-            var argsObj = BuildFrameForTemplate(templateInfo, amendedArgs);
+            var argsObj = BuildFrameForTemplate(templateInfo, amendedArgs, takesVariables: false);
             ExecuteTemplate(template,
                 templateInfo.DefinedIn,
                 templateInfo.ResolveFrom,
@@ -354,13 +357,13 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         _topFrame.BindSubtemplate(subtemplate);
 
     public string RunTopLevelTemplate(CompiledTemplateInfo templateInfo) => RunTemplate(
-        templateInfo, TemplateArguments.Empty, preserveIndentation: true, allowMissingVars: true);
+        templateInfo, TemplateArguments.Empty, preserveIndentation: true, isTopLevel: true);
 
     public string RunTemplate(
         CompiledTemplateInfo? templateInfo,
         TemplateArguments args,
         bool preserveIndentation,
-        bool allowMissingVars,
+        bool isTopLevel,
         int iterationNumber = 0
     ) {
         if (templateInfo == null) {
@@ -368,7 +371,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
         }
         var template = templateInfo.Template;
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
-        var locals = BuildFrameForTemplate(templateInfo, args, allowMissingVars);
+        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: isTopLevel);
         return ExecuteTemplateToString(template, templateInfo, preserveIndentation, locals, iterationNumber);
     }
 
@@ -426,7 +429,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
     private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
         preserveIndentation ? _output.Controller.Clone() : NoIndentController;
 
-    private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool allowMissingVars = false) {
+    private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool takesVariables) {
         var template = templateInfo.Template;
         if (args.Arguments.Length > template.Parameters.Count) {
             ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
@@ -511,7 +514,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             if (locals[index] != null || (args.ArgNames == null && index < args.Arguments.Length)) {
                 continue;
             }
-            if (_variableLookup(param.Name, out locals[index])) {
+            if (takesVariables && _variableLookup(param.Name, out locals[index])) {
                 if (!assigned[index]) {
                     assigned[index] = true;
                     unassignedCount--;
@@ -548,7 +551,7 @@ internal sealed class TemplateRuntimeContext : ITemplateRuntimeContext {
             foreach (var missingPassThroughName in missingPassThroughNames) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttributePassThrough, null, missingPassThroughName);
             }
-        } else if (unassignedCount != 0 && !allowMissingVars) {
+        } else if (unassignedCount != 0 && !takesVariables) {
             ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
                 template.Parameters.Count - unassignedCount, template.Name, template.Parameters.Count);
         }

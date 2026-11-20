@@ -7,7 +7,7 @@ using System.Reflection;
 
 namespace StringTemplate5.Runtime;
 
-public static class BuiltinModelAdaptors {
+internal static class BuiltinModelAdaptors {
 
     private const string DictionaryDefault = "default";
 
@@ -28,11 +28,11 @@ public static class BuiltinModelAdaptors {
         ArgumentNullException.ThrowIfNull(obj);
         var c = obj.GetType();
         if (property == null) {
-            throw new TemplateNoSuchPropertyException(obj, $"{c.FullName}.{propertyName}");
+            throw new TemplateNoSuchPropertyException($"{c.FullName}.{propertyName}");
         }
         var accessor = FindMember(c, propertyName);
         if (accessor == null) {
-            throw new TemplateNoSuchPropertyException(obj, $"{c.FullName}.{propertyName}");
+            throw new TemplateNoSuchPropertyException($"{c.FullName}.{propertyName}");
         }
         return accessor.Invoke(obj);
     }

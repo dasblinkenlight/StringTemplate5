@@ -1,4 +1,3 @@
-using StringTemplate5;
 using StringTemplate5.Runtime;
 
 namespace Test_StringTemplate5;
@@ -6,7 +5,7 @@ namespace Test_StringTemplate5;
 // The output option, which writes what an expression produces to an output found by name
 public class TestOutputRedirect : AbstractParserTester {
 
-    private readonly InMemoryOutputResolver _resolver = new();
+    private readonly Dictionary<string,string> _outputs = [];
 
     public TestOutputRedirect(ITestOutputHelper output) : base(output) {
     }
@@ -14,7 +13,7 @@ public class TestOutputRedirect : AbstractParserTester {
     private string RenderWithOutputs(string templates, string templateName, params (string Attr, object? Val)[] attr) {
         var group = ParseGroup(templates);
         Assert.True(group.TryGetTemplate(templateName, out var st));
-        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(attr), outputResolver: _resolver.Open);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(attr), outputResolver: new InMemoryOutputResolver(_outputs).Open);
         return Render(st, ctx);
     }
 
@@ -28,7 +27,7 @@ public class TestOutputRedirect : AbstractParserTester {
             """;
         var result = RenderWithOutputs(templates, "all", ("types", new[] { "X", "Y" }));
         Assert.Equal("", result);
-        var outputs = _resolver.Outputs;
+        var outputs = _outputs;
         Assert.Equal(4, outputs.Count);
         Assert.Equal("class X;", outputs["X.h"]);
         Assert.Equal("// X", outputs["X.cpp"]);
@@ -41,7 +40,7 @@ public class TestOutputRedirect : AbstractParserTester {
         const string templates = """t(a, b) ::= <<[<a; output="log"><b; output="log">]>>""";
         var result = RenderWithOutputs(templates, "t", ("a", "1"), ("b", "2"));
         Assert.Equal("[]", result);
-        Assert.Equal("12", _resolver.Outputs["log"]);
+        Assert.Equal("12", _outputs["log"]);
     }
 
     [Fact]
@@ -49,7 +48,7 @@ public class TestOutputRedirect : AbstractParserTester {
         const string templates = """t(a) ::= <<[<a; output="log">]>>""";
         RenderWithOutputs(templates, "t", ("a", "1"));
         RenderWithOutputs(templates, "t", ("a", "2"));
-        Assert.Equal("2", _resolver.Outputs["log"]);
+        Assert.Equal("2", _outputs["log"]);
     }
 
     [Fact]
@@ -67,7 +66,7 @@ public class TestOutputRedirect : AbstractParserTester {
             """;
         var result = RenderWithOutputs(templates, "t");
         Assert.Equal("  []" + Environment.NewLine + "  end", result);
-        Assert.Equal("a" + Environment.NewLine + "b", _resolver.Outputs["o"]);
+        Assert.Equal("a" + Environment.NewLine + "b", _outputs["o"]);
     }
 
     [Fact]
@@ -78,8 +77,21 @@ public class TestOutputRedirect : AbstractParserTester {
             """;
         var result = RenderWithOutputs(templates, "t", ("x", "v"));
         Assert.Equal("()", result);
-        Assert.Equal("[]", _resolver.Outputs["out"]);
-        Assert.Equal("v", _resolver.Outputs["in"]);
+        Assert.Equal("[]", _outputs["out"]);
+        Assert.Equal("v", _outputs["in"]);
+    }
+
+    [Fact]
+    public void TestOutputInsideItself() {
+        // outer(x) runs before its text is written to o, so the inner writing of o comes first,
+        // and the outer one adds to it, as it would to a file
+        const string templates = """
+            t(x) ::= <<(<outer(x); output="o">)>>
+            outer(x) ::= <<[<x; output="o">]>>
+            """;
+        var result = RenderWithOutputs(templates, "t", ("x", "v"));
+        Assert.Equal("()", result);
+        Assert.Equal("v[]", _outputs["o"]);
     }
 
     [Fact]
@@ -101,7 +113,8 @@ public class TestOutputRedirect : AbstractParserTester {
         Assert.Single(Errors);
     }
 
-    private string OutputFolder => Path.Combine(Root.FullName, "out");
+    // the folder that outputs are written to, created for the test
+    private string OutputFolder => Directory.CreateDirectory(Path.Combine(Root.FullName, "out")).FullName;
 
     private string RenderToFiles(string templates, string templateName, params (string Attr, object? Val)[] attr) {
         var group = ParseGroup(templates);
@@ -113,7 +126,7 @@ public class TestOutputRedirect : AbstractParserTester {
 
     [Fact]
     public void TestOutputToFiles() {
-        // the folder for outputs and the subfolder that the names lead into are created
+        // the subfolder that the names lead into is created
         const string templates = """
             all(types) ::= "<types:{t | <header(t); output={include/<t>.h}><source(t); output={<t>.cpp}>}>"
             header(t) ::= "class <t>;"
@@ -153,6 +166,11 @@ public class TestOutputRedirect : AbstractParserTester {
         var resolver = new FileOutputResolver(OutputFolder);
         using var writer = resolver.Open("f", append: false);
         Assert.Throws<IOException>(() => resolver.Open("f", append: true));
+    }
+
+    [Fact]
+    public void TestFileOutputResolverNeedsExistingFolder() {
+        Assert.Throws<ArgumentException>(() => new FileOutputResolver(Path.Combine(Root.FullName, "missing")));
     }
 
 }

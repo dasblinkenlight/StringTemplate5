@@ -274,7 +274,7 @@ internal class TemplateCompiler {
             Expression.Call(contextParam, getTemplateMethodInfo, nameExpr),
             ConstructTemplateArgs(argsResult),
             BoolExpression(!_isIndirect), // preserveIndentation
-            falseExpression, // allowMissingVars
+            falseExpression, // isTopLevel
             iterationCountParam);
 
     private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult, bool isRegion) {
@@ -288,7 +288,7 @@ internal class TemplateCompiler {
                 Expression.Constant(effectiveName)),
             ConstructTemplateArgs(argsResult),
             falseExpression, // preserveIndentation
-            falseExpression, // allowMissingVars
+            falseExpression, // isTopLevel
             iterationCountParam);
     }
 
@@ -481,9 +481,6 @@ internal class TemplateCompiler {
             _errorListener.CompileTimeError(TemplateErrorType.NoSuchOption,
                 optCtx.Start.TokenSource.SourceName, optCtx.ID().Symbol, null, optName);
             return null;
-        }
-        if (opt == RenderOption.Output) {
-            AddReference(TemplateReferenceKind.Output, null, optCtx.ID().Symbol);
         }
         var oldIndirect = _isIndirect;
         try {

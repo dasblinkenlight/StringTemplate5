@@ -9,11 +9,13 @@ public class AbstractParserTester : IDisposable {
 
     private readonly ITestOutputHelper _output;
 
-    private readonly BufferedErrorListener _errorListener = new ();
+    private readonly CollectingErrorListener _errorListener = new ();
 
-    protected IList<string> Errors => _errorListener.Errors;
+    protected IReadOnlyList<string> Errors => _errorListener.Errors.Select(m => m.Message).ToList();
 
-    protected IList<string> Warnings => _errorListener.Warnings;
+    protected IReadOnlyList<string> Warnings => _errorListener.Warnings.Select(m => m.Message).ToList();
+
+    protected ITemplateErrorListener ErrorListener => _errorListener;
 
     private DirectoryInfo? _root;
 
@@ -78,15 +80,15 @@ public class AbstractParserTester : IDisposable {
         TemplateGroupReader.ReadGroup(content, errorListener ?? _errorListener).Group;
 
     internal void CheckReferences(params TemplateGroup[] groups) =>
-        TemplateReferenceChecker.Check(groups);
+        TemplateReferenceChecker.Check(groups, _errorListener);
 
     internal void CheckReferences(ICompiledTemplateLookup lookup, params TemplateGroup[] groups) =>
-        TemplateReferenceChecker.Check(groups, lookup);
+        TemplateReferenceChecker.Check(groups, _errorListener, lookup);
 
-    protected TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
+    internal TemplateLookupFilesystem MakeFilesystemLookup(string logicalName = "", string prefix = "") =>
         new (Path.Combine(Root.FullName, prefix), _errorListener, logicalName);
 
-    protected TemplateLookupResource MakeResourceLookup(string logicalName = "", string prefix = "") {
+    internal TemplateLookupResource MakeResourceLookup(string logicalName = "", string prefix = "") {
         var resourcePrefix = prefix.Length > 0 ?
             $"{GetType().Namespace}.TestResources.{prefix}":
             $"{GetType().Namespace}.TestResources";

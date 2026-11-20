@@ -1,6 +1,6 @@
 namespace StringTemplate5;
 
-public class DefaultTemplateErrorListener : ITemplateErrorListener {
+internal class DefaultTemplateErrorListener : ITemplateErrorListener {
     public void CompileTimeError(TemplateMessage msg) {
     }
     public void RuntimeError(TemplateMessage msg) {

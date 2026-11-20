@@ -4,7 +4,7 @@ public sealed class TemplateNoSuchPropertyException : Exception {
 
     public string PropertyName { get; }
 
-    public TemplateNoSuchPropertyException(object? obj, string propertyName) {
+    public TemplateNoSuchPropertyException(string propertyName) : base($"no such property: {propertyName}") {
         PropertyName = propertyName;
     }
 

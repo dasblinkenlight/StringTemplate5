@@ -51,7 +51,6 @@ public enum TemplateErrorType {
     DictionaryNotPublic,
     UnreachableTemplate,
     NoOutputResolver,
-    OutputOptionWithoutResolver,
     // Run-time errors
     WriteIoError
 }
@@ -107,7 +106,6 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.DictionaryNotPublic] = "dictionary {0} is not public",
         [TemplateErrorType.UnreachableTemplate] = "template {0} is not public and is never used",
         [TemplateErrorType.NoOutputResolver] = "no output resolver is configured to write {0}",
-        [TemplateErrorType.OutputOptionWithoutResolver] = "the output option is used, but no output resolver is configured",
         [TemplateErrorType.WriteIoError] = "error writing output caused by"
     };
 

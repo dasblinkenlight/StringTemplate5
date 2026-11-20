@@ -42,10 +42,8 @@ internal partial class TemplateGroup : ITemplateGroup {
     // a group that marks nothing public keeps all its names public
     internal bool HasPublicNames => PublicTemplates.Count != 0 || PublicDictionaries.Count != 0;
 
-    private static readonly ITemplateErrorListener NoErrorListener = new DefaultTemplateErrorListener();
-
-    // receives the reports about names that are used from outside the templates without being public
-    internal ITemplateErrorListener ErrorListener { get; init; } = NoErrorListener;
+    // code outside the templates is told nothing about the names it uses: it learns only whether it can use them
+    private static readonly ITemplateErrorListener SilentListener = new DefaultTemplateErrorListener();
 
     // Reports the use of a name that is not public, and tells whether the name can be used anyway
     private delegate bool NotPublicNameHandler(ITemplateErrorListener listener, TemplateErrorType errorType, string path);
@@ -66,11 +64,12 @@ internal partial class TemplateGroup : ITemplateGroup {
     internal void Freeze() => _notPublicNameHandler = ReportErrorAndRefuse;
 
     // Code outside the templates, such as the application that renders them, can use every name of a group
-    // that marks nothing public, and the public names of any other group.
+    // that marks nothing public, and the public names of any other group; the other names too, until the lookup
+    // that holds the group is frozen. Nothing is reported either way.
     private bool AllowsPublicUse(IReadOnlySet<string> publicNames, string path, TemplateErrorType errorType) =>
         !HasPublicNames ||
         publicNames.Contains(path[(path.LastIndexOf('/') + 1)..]) ||
-        _notPublicNameHandler(ErrorListener, errorType, path);
+        _notPublicNameHandler(SilentListener, errorType, path);
 
     // A template running in another group can use a template of this group that it has found by a path
     // if the template is public, or if that group imports this one; the group itself can use all its templates.
@@ -162,26 +161,6 @@ internal partial class TemplateGroup : ITemplateGroup {
         _templates = templates;
     }
 
-    // Returns a template instance that resolves names from this group,
-    // even when the template itself was defined in an imported group.
-    public bool TryGetTemplate(string name, [MaybeNullWhen(returnValue: false)] out ITemplate template) {
-        if (FindPublicTemplate(name) is not { } res) {
-            template = null;
-            return false;
-        }
-        template = res;
-        return true;
-    }
-
-    public bool TryGetDictionary(string name, [MaybeNullWhen(returnValue: false)] out ITemplateDictionary dictionary) {
-        if (FindPublicDictionary(name) is not { } res) {
-            dictionary = null;
-            return false;
-        }
-        dictionary = res;
-        return true;
-    }
-
     internal virtual void ImportTemplatesInGroup(TemplateGroup group) =>
         _imported.Add(group);
 
@@ -221,8 +200,6 @@ internal partial class TemplateGroup : ITemplateGroup {
     // The group that holds a template this group reaches through the root lookup, by a path from its location
     internal TemplateGroup? FindGroupOfLookedUpTemplate(string name) =>
         _templates.ContainsKey(name) ? null : RootLookup?.FindTemplateInfo($"{MyLocation}/{name}")?.ResolveFrom;
-
-    public ITemplateGroup? FindGroup(string name) => RootLookup?.FindTemplateGroup(name);
 
     internal bool TryLookUpImportedTemplate(
         string name,

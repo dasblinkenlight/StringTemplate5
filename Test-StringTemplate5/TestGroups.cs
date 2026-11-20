@@ -273,6 +273,25 @@ public class TestGroups : AbstractParserTester {
     }
 
     [Fact]
+    public void TestVariablesDoNotReachParametersOfCalledTemplates() {
+        const string templates = """
+            page(title, homeUrl) ::= <<
+            <title>
+            <link(homeUrl)>
+            >>
+            link(url, title="Home") ::= "<title>: <url>"
+            """;
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("page", out var page));
+        var ctx = MakeRuntimeContext(
+            newLine: "\n",
+            runtimeVars: MakeRuntimeVariables(("title", "Products"), ("homeUrl", "/")));
+        const string expected = "Products\nHome: /";
+        var result = Render(page, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestBooleanDefaultArguments() {
         const string templates ="""
             method(name) ::= <<
@@ -831,7 +850,7 @@ public class TestGroups : AbstractParserTester {
 
     [Fact]
     public void TestEmptyGroup() {
-        Assert.Null(TemplateGroup.InvariantGroup.FindGroup("not-there"));
+        Assert.Null(TemplateGroup.InvariantGroup.FindTemplate("not-there"));
         Assert.Null(TemplateGroup.InvariantGroup.FindDictionary("not-there"));
     }
 
@@ -907,31 +926,6 @@ public class TestGroups : AbstractParserTester {
         var group = ParseGroup(templates);
         Assert.True(group.TryGetTemplate("a", out var st));
         Assert.Equal("[group b]", Render(st, MakeRuntimeContext()));
-    }
-
-    [Fact]
-    public void TestNullLookupFindsNothing() {
-        Assert.Null(ITemplateLookup.NullLookup.FindTemplate("a"));
-        Assert.Null(ITemplateLookup.NullLookup.FindGroup("a"));
-        Assert.Null(ITemplateLookup.NullLookup.FindDictionary("a"));
-    }
-
-    [Fact]
-    public void TestFindGroupInGroupWithoutRootLookup() {
-        // a group parsed from text is not attached to a lookup, so it finds no other groups
-        var group = ParseGroup("a() ::= \"a\"\n");
-        Assert.Null(group.FindGroup("b"));
-    }
-
-    [Fact]
-    public void TestFindGroupThroughGroupFromLookup() {
-        // a group from a lookup finds other groups through that lookup
-        WriteFile(Path.Combine("d1", "a.st"), "a() ::= \"a\"");
-        WriteFile(Path.Combine("d2", "b.st"), "b() ::= \"b\"");
-        var lookup = MakeFilesystemLookup();
-        var group1 = lookup.FindGroup("d1");
-        Assert.NotNull(group1);
-        Assert.Same(lookup.FindGroup("d2"), group1.FindGroup("d2"));
     }
 
 }

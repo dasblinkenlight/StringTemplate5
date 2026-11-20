@@ -4,7 +4,7 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateLookup {
+internal abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateLookup {
 
     // the aggregate this lookup belongs to, if any
     private ICompiledTemplateLookup? _owner;
@@ -30,11 +30,13 @@ public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateL
     // Reads every group the lookup holds
     internal abstract IReadOnlyCollection<TemplateGroup> LoadAllGroups();
 
-    // Reads and checks everything the lookup holds, then stops reading its source.
-    // Returns false if the lookup has reported errors, then or earlier; it is frozen either way.
-    internal bool Freeze(bool canWriteOutputs = false) {
-        TemplateReferenceChecker.Check(LoadAllGroups(), Root, canWriteOutputs);
-        return StopReadingSource();
+    // Reads and checks everything the lookup holds, reporting what the check finds to the given listener,
+    // then stops reading its source. Returns false if the check found errors, or if the lookup has reported
+    // errors while reading; it is frozen either way.
+    internal bool Freeze(ITemplateErrorListener errorListener) {
+        var checkListener = new ErrorCountingListener(errorListener);
+        TemplateReferenceChecker.Check(LoadAllGroups(), checkListener, Root);
+        return StopReadingSource() && checkListener.ErrorCount == 0;
     }
 
     // Stops reading the source, once everything in it has been read and checked.
