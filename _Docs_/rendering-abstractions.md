@@ -236,7 +236,7 @@ How values of different types are rendered, and how the output is laid out.
   threads.
 - An options class, `TemplateRendererOptions`: culture (null for the thread's), newline, line width.
   `Configure(options => ...)` on the renderer builder; `Build()` copies the options.
-- The writing controller is created per render from the options. `ITemplateWritingController` becomes
+- The writing controller is created per render from the options. `ITemplateWritingController` is
   internal: the options are the only way to configure the layout.
 - The renderer has no error listener and no data of its own (no globals): it only says how values are
   written.
@@ -247,8 +247,7 @@ Once stages 0 to 2 are in, make internal or remove what the builders replace:
 
 - Internal: `TemplateLookupFilesystem`, `TemplateLookupResource`, `HierarchicalLookup`,
   `DirectTemplateLookup`, `TemplateLookupAggregate`, `DefaultTemplateErrorListener`, `Renderer`,
-  `ITemplateWritingController` and its implementations, and probably `BuiltinModelAdaptors` and
-  `TypeRegistry`.
+  and probably `BuiltinModelAdaptors` and `TypeRegistry`.
 - Remove: `RuntimeVariableLookupDelegate`, which stage 0 replaced at the render call.
 - `ITemplateGroup`: drop the duplicate pair (`TryGet…` / `Find…`), stop inheriting `ITemplateLookup`
   (group names are relative, lookup names are paths), and add a way to list template names

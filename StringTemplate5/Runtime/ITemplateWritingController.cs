@@ -2,7 +2,7 @@ using System.IO;
 
 namespace StringTemplate5.Runtime;
 
-public interface ITemplateWritingController {
+internal interface ITemplateWritingController {
 
     /** Value that puts no limit on the length of the line
      *  written by the template.
