@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace StringTemplate5.Runtime;
 
-public class RuntimeVariables : IRuntimeVariables {
+internal class RuntimeVariables : IRuntimeVariables {
 
     private readonly Dictionary<string,object?> _ctxVars = new ();
 

@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace StringTemplate5.Runtime;
 
-public class TemplateLookupResource : HierarchicalLookup {
+internal class TemplateLookupResource : HierarchicalLookup {
 
     // With no assembly given, the resources are those of the assembly that creates the lookup
     public TemplateLookupResource(

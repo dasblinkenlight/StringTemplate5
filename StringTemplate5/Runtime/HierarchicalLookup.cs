@@ -8,7 +8,7 @@ using StringTemplate5.Compiler;
 namespace StringTemplate5.Runtime;
 
 // Finds the templates, groups and dictionaries of a template source, which keeps them in folders
-public class HierarchicalLookup : DirectTemplateLookup {
+internal class HierarchicalLookup : DirectTemplateLookup {
 
     private const string DictionaryExtension = "std";
 

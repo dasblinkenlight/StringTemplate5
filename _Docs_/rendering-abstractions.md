@@ -247,12 +247,17 @@ Once stages 0 to 2 are in, make internal or remove what the builders replace:
 
 - Internal: `TemplateLookupFilesystem`, `TemplateLookupResource`, `HierarchicalLookup`,
   `DirectTemplateLookup`, `TemplateLookupAggregate`, `DefaultTemplateErrorListener`, `Renderer`,
-  and probably `BuiltinModelAdaptors` and `TypeRegistry`.
-- Remove: `RuntimeVariableLookupDelegate`, which stage 0 replaced at the render call.
+  `BuiltinModelAdaptors` and `RuntimeVariables`. Afterward the only public type of the main project is
+  `StringTemplate`.
+- Move from Abstractions into the main project, as internal: `TypeRegistry`, and the delegates that
+  only the runtime uses, `ModelAdaptorLookupDelegate`, `AttributeRendererLookupDelegate` and
+  `RuntimeVariableLookupDelegate`.
 - `ITemplateGroup`: drop the duplicate pair (`TryGet…` / `Find…`), stop inheriting `ITemplateLookup`
   (group names are relative, lookup names are paths), and add a way to list template names
   (the tests cast to `TemplateGroup` for it).
-- Namespaces: public types move out of `StringTemplate5.Runtime`, which keeps the internals.
+- Namespaces: public types move out of `StringTemplate5.Runtime`, which keeps the internals. With every
+  public type of the main project internal but `StringTemplate`, which is in `StringTemplate5`, this
+  needs nothing more.
 
 ### 4. Dependency injection
 

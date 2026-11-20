@@ -4,7 +4,7 @@ using StringTemplate5.Compiler;
 
 namespace StringTemplate5.Runtime;
 
-public abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateLookup {
+internal abstract class DirectTemplateLookup : ITemplateLookup, ICompiledTemplateLookup {
 
     // the aggregate this lookup belongs to, if any
     private ICompiledTemplateLookup? _owner;

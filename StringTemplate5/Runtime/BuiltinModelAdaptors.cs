@@ -7,7 +7,7 @@ using System.Reflection;
 
 namespace StringTemplate5.Runtime;
 
-public static class BuiltinModelAdaptors {
+internal static class BuiltinModelAdaptors {
 
     private const string DictionaryDefault = "default";
 
