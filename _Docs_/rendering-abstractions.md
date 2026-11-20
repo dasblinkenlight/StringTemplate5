@@ -198,11 +198,14 @@ Where templates are read from, how they are obtained, and the freeze.
   platform; the lookup normalizes its own keys before passing them on.
 - Every source can list its items. A source that cannot (a database read by name, say) could be
   supported later by making the listing optional, and refusing to freeze such a source.
-- Built-in sources: filesystem, embedded resources, and a new in-memory one (name → text), which also
-  gives tests a public path.
-- Library builder: `AddFileSystem(root, mountAs)`, `AddEmbeddedResources<TMarker>(root, mountAs)`
-  (or with an assembly; no `GetCallingAssembly()`), `AddStrings(dictionary, mountAs)`,
-  `AddSource(source, mountAs)`.
+- Built-in sources: filesystem, embedded resources, and a new in-memory one (path → text), which also
+  gives tests a public path. The in-memory source copies the dictionary, and its root folder always
+  exists, so an empty dictionary builds an empty library.
+- Library builder: `AddFileSystem(root, mountAs)`, which checks that the folder exists when it is added;
+  `AddEmbeddedResources(assembly, root, mountAs)`, with the extension `AddEmbeddedResources<TMarker>`
+  that takes the assembly of a type (no `GetCallingAssembly()`); `AddStrings(dictionary, mountAs)`;
+  `AddSource(source, mountAs)`, which the others call. Each build makes lookups of its own for the
+  sources.
 - `Build` assembles the aggregate, so the rule that a lookup must join an aggregate before use
   disappears from the public surface.
 - Obtaining templates: the library is what `ITemplateLookup` is today (templates, groups and

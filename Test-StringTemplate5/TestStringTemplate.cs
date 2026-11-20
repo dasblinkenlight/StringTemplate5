@@ -53,6 +53,59 @@ public class TestStringTemplate : AbstractParserTester {
     }
 
     [Fact]
+    public void TestLibraryOfStrings() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> {
+                ["hello.st"] = "hello(name) ::= \"Hello, <mail/welcome(name)>!\"",
+                ["mail/welcome.st"] = "welcome(name) ::= \"<name>, <g/x()>\"",
+                ["mail/g.stg"] = "x() ::= \"x\"",
+                ["mail/deep/d.std"] = "d ::= [\"k\":\"v\"]"
+            })
+            .Build();
+        var hello = library.GetRequiredTemplate("hello");
+        Assert.Equal("Hello, Ter, x!", Renderer.Render(hello, StringTemplate.RuntimeVariables().Add("name", "Ter")));
+        Assert.NotNull(library.FindGroup("mail/deep"));
+        Assert.NotNull(library.FindDictionary("mail/deep/d"));
+        Assert.Null(library.FindGroup("missing"));
+    }
+
+    [Fact]
+    public void TestLibraryOfStringsIsCopied() {
+        var items = new Dictionary<string,string> { ["a.st"] = "a() ::= \"a\"" };
+        var builder = StringTemplate.CreateLibraryBuilder().AddStrings(items);
+        items["late.st"] = "late() ::= \"late\"";
+        var library = builder.Build();
+        Assert.NotNull(library.FindTemplate("a"));
+        Assert.Null(library.FindTemplate("late"));
+    }
+
+    [Fact]
+    public void TestLibraryOfStringsThatIsNotFrozen() {
+        // a folder that holds no item is not there; a frozen library would not look for it in the source
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> { ["d1/a.st"] = "a() ::= \"a\"" })
+            .Build(freeze: false);
+        Assert.NotNull(library.FindGroup("d1"));
+        Assert.Null(library.FindGroup("missing"));
+    }
+
+    [Fact]
+    public void TestLibraryOfNoStrings() {
+        var library = StringTemplate.CreateLibraryBuilder().AddStrings(new Dictionary<string,string>()).Build();
+        Assert.Null(library.FindTemplate("a"));
+    }
+
+    [Fact]
+    public void TestLibraryOfEmbeddedResources() {
+        // some of the resources are broken on purpose
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddEmbeddedResources<TestStringTemplate>($"{GetType().Namespace}.TestResources", mountAs: "res")
+            .Build(new CollectingErrorListener());
+        var template = library.GetRequiredTemplate("res/dir1/r");
+        Assert.Equal("RRR", Renderer.Render(template, StringTemplate.RuntimeVariables()));
+    }
+
+    [Fact]
     public void TestBuildWithoutListenerThrowsOnErrors() {
         WriteFile("x.st", "x() ::= \"<missing()>\"");
         var builder = StringTemplate.CreateLibraryBuilder().AddFileSystem(Root.FullName);
