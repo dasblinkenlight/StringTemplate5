@@ -1,7 +1,7 @@
 using System;
 using Antlr4.Runtime;
 
-namespace StringTemplate5.Compiler.ErrorReporting;
+namespace StringTemplate5.Compiler;
 
 internal class CompileTimeTemplateMessage : TemplateMessage {
 
