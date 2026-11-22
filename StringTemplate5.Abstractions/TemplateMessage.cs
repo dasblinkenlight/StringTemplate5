@@ -1,5 +1,3 @@
-using System;
-
 namespace StringTemplate5;
 
 public abstract class TemplateMessage {

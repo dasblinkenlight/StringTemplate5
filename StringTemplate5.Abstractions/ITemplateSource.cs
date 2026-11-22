@@ -1,8 +1,8 @@
 namespace StringTemplate5;
 
-// Where the files of a template library are kept. Items and folders are named by paths relative
-// to the source's root, separated by '/' on every platform, with no leading '/': "mail/welcome.st".
-// Empty path references the root folder.
+// An interface for exploring and accessing template sources.
+// Sources and folders are named by paths relative to the source's root, separated by '/'
+// with no leading '/', for example "mail/welcome.st". Empty path refers to the root folder.
 public interface ITemplateSource {
 
     // Opens an item for reading, or returns null if there is no such item
