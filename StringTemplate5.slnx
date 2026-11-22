@@ -8,5 +8,6 @@
   </Folder>
   <Project Path="StringTemplate5.Abstractions\StringTemplate5.Abstractions.csproj" Type="Classic C#" />
   <Project Path="StringTemplate5\StringTemplate5.csproj" Type="Classic C#" />
+  <Project Path="StringTemplate5.Extensions.DependencyInjection\StringTemplate5.Extensions.DependencyInjection.csproj" Type="Classic C#" />
   <Project Path="Test-StringTemplate5\Test-StringTemplate5.csproj" Type="Classic C#" />
 </Solution>
