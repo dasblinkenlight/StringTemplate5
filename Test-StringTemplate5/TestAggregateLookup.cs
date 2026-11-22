@@ -169,17 +169,17 @@ public class TestAggregateLookup : AbstractParserTester {
         WriteFile(Path.Combine("d1", "sub", "b.st"), "b() ::= \"b\"");
         WriteFile(Path.Combine("d2", "c.st"), "c() ::= \"c\"");
         var source = new FileSystemTemplateSource(Root.FullName);
-        Assert.Equal(["d1", "d2"], source.ListFolders("").Order());
-        Assert.Equal(["d1/sub"], source.ListFolders("d1"));
-        Assert.Empty(source.ListFolders("d2"));
+        Assert.Equal(["d1", "d2"], source.ListFolder("")!.Folders.Order());
+        Assert.Equal(["d1/sub"], source.ListFolder("d1")!.Folders);
+        Assert.Empty(source.ListFolder("d2")!.Folders);
     }
 
     [Fact]
     public void TestResourceLookupSubgroupNames() {
         var source = new EmbeddedResourceTemplateSource(GetType().Assembly, $"{GetType().Namespace}.TestResources");
-        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], source.ListFolders("").Order());
-        Assert.Equal(["nested/sub"], source.ListFolders("nested"));
-        Assert.Empty(source.ListFolders("nested/sub"));
+        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], source.ListFolder("")!.Folders.Order());
+        Assert.Equal(["nested/sub"], source.ListFolder("nested")!.Folders);
+        Assert.Empty(source.ListFolder("nested/sub")!.Folders);
     }
 
     [Fact]
@@ -420,8 +420,7 @@ public class TestAggregateLookup : AbstractParserTester {
     private class FileSystemSourceWrapper(string root) : ITemplateSource {
         private readonly FileSystemTemplateSource _source = new(root);
         public virtual TextReader? OpenItem(string path) => _source.OpenItem(path);
-        public IEnumerable<string>? ListItems(string folder) => _source.ListItems(folder);
-        public IEnumerable<string> ListFolders(string folder) => _source.ListFolders(folder);
+        public TemplateSourceFolder? ListFolder(string folder) => _source.ListFolder(folder);
         public string DescribeItem(string path) => _source.DescribeItem(path);
     }
 

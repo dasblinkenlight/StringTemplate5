@@ -27,22 +27,21 @@ internal sealed class EmbeddedResourceTemplateSource : ITemplateSource {
     public TextReader? OpenItem(string path) =>
         _assembly.GetManifestResourceStream(DescribeItem(path)) is { } stream ? new StreamReader(stream) : null;
 
-    public IEnumerable<string>? ListItems(string folder) {
+    public TemplateSourceFolder? ListFolder(string folder) {
         var names = NamesUnder(folder).ToList();
         if (names.Count == 0) {
             return null;
         }
-        return names
-            .Where(name => name.IndexOf('.') == name.LastIndexOf('.'))
-            .Select(name => SourcePath.Join(folder, name));
+        return new TemplateSourceFolder(
+            names
+                .Where(name => name.IndexOf('.') == name.LastIndexOf('.'))
+                .Select(name => SourcePath.Join(folder, name)),
+            names
+                .Select(name => name.Split('.'))
+                .Where(parts => parts.Length > 2)
+                .Select(parts => SourcePath.Join(folder, parts[0]))
+                .Distinct());
     }
-
-    public IEnumerable<string> ListFolders(string folder) =>
-        NamesUnder(folder)
-            .Select(name => name.Split('.'))
-            .Where(parts => parts.Length > 2)
-            .Select(parts => SourcePath.Join(folder, parts[0]))
-            .Distinct();
 
     public string DescribeItem(string path) => Regex.Replace($"{_prefix}{path}", "[/.]+", ".");
 
