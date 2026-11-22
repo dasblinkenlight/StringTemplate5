@@ -397,7 +397,7 @@ public class TestLexer : AbstractLexerTester {
 
     [Fact]
     public void TestIgnoreSpaceAfterEscape() {
-        const string template = "hello<\\\\>   \r\n   world";
+        const string template = "hello<\\\\> \t \r\n   world";
         const string expected =
             "[[@0,0:4='hello',<TEXT>,1:0], [@1,17:21='world',<TEXT>,2:3]]";
         CheckTokens(template, expected);
