@@ -1,5 +1,5 @@
 using StringTemplate5;
-using StringTemplate5.Compiler.ErrorReporting;
+using StringTemplate5.Compiler;
 using StringTemplate5.Runtime;
 // ReSharper disable UnusedMember.Local
 
@@ -99,7 +99,7 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestMapAcrossDictionaryUsesKeys() {
         const string template = "<foo:{f | <i0>=<f>:<foo.(f)>@<i>;}>"; // checks field and method getter
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
-            ("foo", new SortedDictionary<string,string> { { "a", "b" }, { "c", "d" } })));
+            ("foo", new SortedDictionary<string,string>(StringComparer.Ordinal) { { "a", "b" }, { "c", "d" } })));
         const string expected = "0=a:b@1;1=c:d@2;";
         var result = Render(template, ["foo"], ctx);
         Assert.Equal(expected, result);

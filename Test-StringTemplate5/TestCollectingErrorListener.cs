@@ -1,5 +1,5 @@
 using StringTemplate5;
-using StringTemplate5.Compiler.ErrorReporting;
+using StringTemplate5.Compiler;
 
 namespace Test_StringTemplate5;
 
@@ -19,9 +19,11 @@ public class TestCollectingErrorListener {
         listener.IOError(MakeMessage("i"));
         Assert.True(listener.HasErrors);
         Assert.Equal(
-            new[] { "no such template: c", "no such template: r", "no such template: i" },
+            ["no such template: c", "no such template: r", "no such template: i"],
             listener.Errors.Select(m => m.Message));
-        Assert.Equal(new[] { "no such template: w" }, listener.Warnings.Select(m => m.Message));
+        Assert.Equal(
+            ["no such template: w"],
+            listener.Warnings.Select(m => m.Message));
     }
 
     [Theory]

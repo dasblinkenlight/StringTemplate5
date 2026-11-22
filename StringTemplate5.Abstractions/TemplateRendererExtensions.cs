@@ -2,8 +2,7 @@ namespace StringTemplate5;
 
 public static class TemplateRendererExtensions {
 
-    // Renders the template into a string. Given no listener, it throws if the render reports an error,
-    // and the output is lost; a caller who wants the output despite errors passes a listener.
+    // Renders the template into a string.
     public static string Render(
         this ITemplateRenderer renderer,
         ITemplate template,

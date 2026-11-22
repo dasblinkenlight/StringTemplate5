@@ -24,16 +24,16 @@ internal sealed class FileSystemTemplateSource : ITemplateSource {
         }
     }
 
-    public IEnumerable<string>? ListItems(string folder) {
+    // Each list is read from the disk when it is enumerated
+    public TemplateSourceFolder? ListFolder(string folder) {
         var fullPath = ToFullPath(folder);
-        return Directory.Exists(fullPath)
-        ?   Directory.EnumerateFiles(fullPath).Select(file => SourcePath.Join(folder, Path.GetFileName(file)))
-        :   null;
+        if (!Directory.Exists(fullPath)) {
+            return null;
+        }
+        return new TemplateSourceFolder(
+            Directory.EnumerateFiles(fullPath).Select(file => SourcePath.Join(folder, Path.GetFileName(file))),
+            Directory.EnumerateDirectories(fullPath).Select(directory => SourcePath.Join(folder, Path.GetFileName(directory))));
     }
-
-    public IEnumerable<string> ListFolders(string folder) =>
-        Directory.EnumerateDirectories(ToFullPath(folder))
-            .Select(directory => SourcePath.Join(folder, Path.GetFileName(directory)));
 
     public string DescribeItem(string path) => ToFullPath(path);
 

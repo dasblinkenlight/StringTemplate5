@@ -2,7 +2,7 @@ namespace StringTemplate5;
 
 public static class TemplateLibraryBuilderExtensions {
 
-    // Adds the resources embedded in the assembly that defines TMarker, whose names start with the root
+    // Adds resources prefixed by root, embedded in TMarker's assembly.
     public static ITemplateLibraryBuilder AddEmbeddedResources<TMarker>(
         this ITemplateLibraryBuilder builder,
         string root,

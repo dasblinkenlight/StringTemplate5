@@ -27,11 +27,11 @@ internal class HierarchicalLookup : DirectTemplateLookup {
 
     protected override bool HasBeenUsed => _used;
 
-    // How the lookup opens an item of its source and lists the items of a group:
+    // How the lookup opens an item of its source and lists a folder:
     // by reading the source, until the lookup is frozen; a frozen lookup finds nothing new there
     private volatile Func<string,TextReader?> _openItem;
 
-    private volatile Func<string,string,IEnumerable<string>?> _listItems;
+    private volatile Func<string,TemplateSourceFolder?> _listFolder;
 
     private volatile bool _cacheNegativeLookups = true;
 
@@ -43,7 +43,7 @@ internal class HierarchicalLookup : DirectTemplateLookup {
         _logicalName = logicalName.Length != 0 ? $"{logicalName}/" : logicalName;
         _errorListener = new ErrorCountingListener(errorListener);
         _openItem = key => _source.OpenItem(ToPath(key));
-        _listItems = ListItems;
+        _listFolder = folder => _source.ListFolder(ToPath(folder));
         // The root group lives at the root of the source, whatever the logical name.
         // It is read on first use, once the lookup's root is final.
         _rootGroup = new Lazy<TemplateGroup?>(() => ReadGroupFromLocation(string.Empty));
@@ -64,9 +64,9 @@ internal class HierarchicalLookup : DirectTemplateLookup {
     // The keys of the caches, and the names of groups, may start with '/'; the paths of the source do not
     private static string ToPath(string key) => key.Trim('/');
 
-    // The paths of the items of a folder with the given extension, or null if there is no such folder
-    private IEnumerable<string>? ListItems(string folder, string extension) =>
-        _source.ListItems(ToPath(folder))?.Where(path => path.EndsWith($".{extension}"));
+    // The paths of the items with the given extension
+    private static IEnumerable<string> OfKind(IEnumerable<string> paths, string extension) =>
+        paths.Where(path => path.EndsWith($".{extension}"));
 
     private string DescribeItem(string key) => _source.DescribeItem(ToPath(key));
 
@@ -189,7 +189,7 @@ internal class HierarchicalLookup : DirectTemplateLookup {
                 CacheItemsOfGroup(folderName, group!);
             }
             _openItem = _ => null;
-            _listItems = (_, _) => null;
+            _listFolder = _ => null;
             _cacheNegativeLookups = false;
         } finally {
             _cacheLock.ExitWriteLock();
@@ -221,10 +221,11 @@ internal class HierarchicalLookup : DirectTemplateLookup {
 
     // The folder exists, as do the group files and subfolders listed in it, so each of them reads as a group
     private void LoadGroupsIn(string groupName, HashSet<TemplateGroup> groups) {
-        foreach (var groupFile in ListItems(groupName, GroupExtension)!) {
+        var folder = _source.ListFolder(groupName)!;
+        foreach (var groupFile in OfKind(folder.Items, GroupExtension)) {
             groups.Add(FindTemplateGroup($"{_logicalName}{groupFile}")!);
         }
-        foreach (var subgroupName in _source.ListFolders(groupName)) {
+        foreach (var subgroupName in folder.Folders) {
             groups.Add(FindTemplateGroup($"{_logicalName}{subgroupName}")!);
             LoadGroupsIn(subgroupName, groups);
         }
@@ -378,51 +379,47 @@ internal class HierarchicalLookup : DirectTemplateLookup {
         TemplateGroupReader.ReadDictionary(reader, sourceName, _errorListener);
 
     private TemplateGroup? ReadGroupFromLocation(string location) {
-        var templateList = _listItems(location, TemplateExtension);
-        var dictList = _listItems(location, DictionaryExtension);
-        if (templateList == null && dictList == null) {
+        // the items are listed once, and picked by kind twice
+        var items = _listFolder(location)?.Items.ToList();
+        if (items == null) {
             return null;
         }
         var templates = new Dictionary<string,CompiledTemplate>();
         var publicTemplates = new HashSet<string>();
-        if (templateList != null) {
-            foreach (var templatePath in templateList) {
-                using var templateReader = _openItem(templatePath);
-                if (templateReader == null) {
-                    continue;
-                }
-                var definition = ReadTemplate(templateReader, DescribeItem(templatePath));
-                if (definition == null) {
-                    continue;
-                }
-                var template = definition.Template;
-                var templateName = ItemName(templatePath, TemplateExtension);
-                if (templateName != template.Name) {
-                    continue;
-                }
-                AddTemplateWithRegions(templates, templateName, template);
-                if (definition.IsPublic) {
-                    publicTemplates.Add(templateName);
-                }
+        foreach (var templatePath in OfKind(items, TemplateExtension)) {
+            using var templateReader = _openItem(templatePath);
+            if (templateReader == null) {
+                continue;
+            }
+            var definition = ReadTemplate(templateReader, DescribeItem(templatePath));
+            if (definition == null) {
+                continue;
+            }
+            var template = definition.Template;
+            var templateName = ItemName(templatePath, TemplateExtension);
+            if (templateName != template.Name) {
+                continue;
+            }
+            AddTemplateWithRegions(templates, templateName, template);
+            if (definition.IsPublic) {
+                publicTemplates.Add(templateName);
             }
         }
         var dictionaries = new Dictionary<string,TemplateDictionary>();
         var publicDictionaries = new HashSet<string>();
-        if (dictList != null) {
-            foreach (var dictPath in dictList) {
-                using var dictReader = _openItem(dictPath);
-                if (dictReader == null) {
-                    continue;
-                }
-                var dict = ReadDictionary(dictReader, DescribeItem(dictPath));
-                if (dict == null) {
-                    continue;
-                }
-                var dictName = ItemName(dictPath, DictionaryExtension);
-                dictionaries.Add(dictName, dict.Dictionary);
-                if (dict.IsPublic) {
-                    publicDictionaries.Add(dictName);
-                }
+        foreach (var dictPath in OfKind(items, DictionaryExtension)) {
+            using var dictReader = _openItem(dictPath);
+            if (dictReader == null) {
+                continue;
+            }
+            var dict = ReadDictionary(dictReader, DescribeItem(dictPath));
+            if (dict == null) {
+                continue;
+            }
+            var dictName = ItemName(dictPath, DictionaryExtension);
+            dictionaries.Add(dictName, dict.Dictionary);
+            if (dict.IsPublic) {
+                publicDictionaries.Add(dictName);
             }
         }
         return new TemplateGroup(templates, dictionaries) {

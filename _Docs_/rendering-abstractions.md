@@ -191,9 +191,10 @@ One library, one renderer and one render call, with defaults for everything and 
 Where templates are read from, how they are obtained, and the freeze.
 
 - `ITemplateSource`, in Abstractions, extracted from the abstract members of `HierarchicalLookup`:
-  `OpenItem(path)` returns a `TextReader`, so the source decides the encoding; `ListItems(folder)`
-  lists all the items of a folder, and the lookup picks the kinds it reads; `ListFolders(folder)`;
-  `DescribeItem(path)` names an item in messages. `HierarchicalLookup` wraps any source.
+  `OpenItem(path)` returns a `TextReader`, so the source decides the encoding; `ListFolder(folder)`
+  returns a `TemplateSourceFolder` with the paths of the folder's items and subfolders, or null if
+  there is no such folder, so that each folder is listed once, and the lookup picks the kinds of items
+  it reads; `DescribeItem(path)` names an item in messages. `HierarchicalLookup` wraps any source.
 - The paths of a source are `/`-separated and relative to its root, with no leading `/`, on every
   platform; the lookup normalizes its own keys before passing them on.
 - Every source can list its items. A source that cannot (a database read by name, say) could be

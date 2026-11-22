@@ -1,6 +1,6 @@
 using System;
 
-namespace StringTemplate5.Compiler.ErrorReporting;
+namespace StringTemplate5.Compiler;
 
 internal class GenericTemplateMessage : TemplateMessage {
 

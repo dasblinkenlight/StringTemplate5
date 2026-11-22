@@ -1,5 +1,5 @@
 using StringTemplate5;
-using StringTemplate5.Compiler.ErrorReporting;
+using StringTemplate5.Compiler;
 
 namespace Test_StringTemplate5;
 
