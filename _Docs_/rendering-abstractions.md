@@ -265,12 +265,19 @@ Once stages 0 to 2 are in, make internal or remove what the builders replace:
 
 - A separate project (`StringTemplate5.Extensions.DependencyInjection`), so the core has no
   `Microsoft.Extensions.*` dependency.
-- The library and the renderer register as two independent singletons, each through a thin wrapper
-  over its builder: `services.AddTemplateLibrary(builder => ...)` and
-  `services.AddTemplateRenderer(builder => ...)`.
-- An `ITemplateErrorListener` that writes to `ILogger`, registered with `TryAdd` so it can be replaced.
-  `AddTemplateLibrary` passes it to the library's `Build`; render calls pass it themselves.
-- Renderer options through `IOptions<>`.
+- The library and the renderer register as two independent singletons, each built the first time it is
+  asked for, through a thin wrapper over its builder: `services.AddTemplateLibrary(builder => ..., freeze)`
+  and `services.AddTemplateRenderer(builder => ...)`, and `services.AddStringTemplate(library => ...,
+  renderer => ..., freeze)`, which calls both, for the usual case. The extension methods are in the
+  `Microsoft.Extensions.DependencyInjection` namespace, as is usual.
+- An `ITemplateErrorListener` that writes to `ILogger` (category "StringTemplate5", or nowhere without
+  logging), registered with `TryAdd` so it can be replaced. `AddTemplateLibrary` passes it to the
+  library's `Build`; render calls take it from the container and pass it themselves.
+- A frozen library's build reports to the listener and to a collector; any error makes asking for the
+  library throw a `TemplateException`, so a broken library fails at startup. A library that is not
+  frozen reports to the listener only.
+- Renderer options through `IOptions<TemplateRendererOptions>`, applied first; the callback can change
+  them.
 
 ## Decisions
 
@@ -305,6 +312,8 @@ Record each decision in the last column when it is made, and update the stage it
 | 0 | In which order `Render` takes its optional arguments. | The error listener before the output resolver: more calls pass a listener than a resolver, so they can pass it without naming it (2026-11-18). |
 | All | In which order the stages run. | Warm-up commits first, then the listener groundwork (A, B), so that the public path starts with per-call listeners. `Render` gets its final signature in stage 0, which absorbs the data and render-call stages (2026-11-18). |
 | 3 | Which of the duplicate pairs `ITemplateGroup` keeps. | `FindTemplate` and `FindDictionary`, as `ITemplateLookup` does; no listing of template names (2026-11-20). |
+| 4 | What happens when a library built through DI has errors. | They are logged, and asking for the library throws a `TemplateException`, so a broken library fails at startup (2026-11-22). |
+| 4 | Where the renderer's options come from in DI. | `IOptions<TemplateRendererOptions>` first, then the callback (2026-11-22). |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
 
 ## After the plan
