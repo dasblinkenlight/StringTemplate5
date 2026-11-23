@@ -711,6 +711,26 @@ public class TestCoreBasics : AbstractParserTester {
     }
 
     [Fact]
+    public void TestAndWithFalseLeftSkipsRight() {
+        // notThere would report an error if it were evaluated
+        const string template = "<if(id&&notThere)>fail<else>works<endif>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", null)));
+        const string expected = "works";
+        var result = Render(template, ["id"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestOrWithFalseLeftEvaluatesRight() {
+        const string template = "<if(id||notThere)>fail<else>works<endif>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", null)));
+        const string expected = "works";
+        var result = Render(template, ["id"], ctx, expectErrors: true);
+        Assert.Equal(expected, result);
+        Assert.Equal(["attribute notThere isn't defined"], Errors);
+    }
+
+    [Fact]
     public void TestAndNot() {
         const string template = "<if(name&&!notThere)>works<else>fail<endif>";
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));

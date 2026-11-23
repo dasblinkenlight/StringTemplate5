@@ -188,6 +188,7 @@ internal class TemplateCompiler {
     private static readonly ParameterExpression charsCurrentLineVar = Expression.Variable(typeof(int), "charsCurrentLine");
     private static readonly ParameterExpression tmpVar = Expression.Variable(typeof(int), "tmp");
     private static readonly ParameterExpression[] blockLocals = [totalCharsVar, charsCurrentLineVar, tmpVar];
+    private static readonly ParameterExpression[] branchLocals = [totalCharsVar, tmpVar];
     private static readonly MemberExpression controllerExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.Controller));
     private static readonly MemberExpression newLineExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.NewLine));
     private static readonly MemberExpression newLineLengthExpr = Expression.Property(newLineExpr, nameof(string.Length));
@@ -294,7 +295,7 @@ internal class TemplateCompiler {
     private TemplateGenResult VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) =>
         VisitTemplate(templateAndEof.template());
 
-    private TemplateGenResult VisitTemplate(TemplateParser.TemplateContext template) {
+    private TemplateGenResult VisitTemplate(TemplateParser.TemplateContext template, bool isBranch = false) {
         var blockExpressions = new List<Expression> {
             Expression.Assign(totalCharsVar, zeroExpr)
         };
@@ -302,8 +303,12 @@ internal class TemplateCompiler {
             var elementExpressions = VisitElement(elementContext);
             blockExpressions.AddRange(elementExpressions.Exprs.Select(BlockEntry));
         }
+        if (isBranch) {
+            // subtract to prevent double-counting of characters written to the current line
+            blockExpressions.Add(Expression.SubtractAssign(charsCurrentLineVar, totalCharsVar));
+        }
         blockExpressions.Add(totalCharsVar);
-        return new TemplateGenResult(Expression.Block(blockLocals, blockExpressions));
+        return new TemplateGenResult(Expression.Block(isBranch ? branchLocals : blockLocals, blockExpressions));
     }
 
     private ElementResult VisitElement(TemplateParser.ElementContext element) {
@@ -440,7 +445,7 @@ internal class TemplateCompiler {
 
     private IfStatResult VisitIfstat(TemplateParser.IfstatContext ifStat, string? indent) {
         var guarded = new List<GuardedTemplateResult> {
-            new (VisitConditional(ifStat.conditional()), VisitTemplate(ifStat.template()))
+            new (VisitConditional(ifStat.conditional()), VisitTemplate(ifStat.template(), isBranch: true))
         };
         if (ifStat.elseifstat() != null) {
             guarded.AddRange(ifStat.elseifstat().Select(VisitElseifstat));
@@ -450,10 +455,10 @@ internal class TemplateCompiler {
     }
 
     private GuardedTemplateResult VisitElseifstat(TemplateParser.ElseifstatContext elseIf) =>
-        new (VisitConditional(elseIf.conditional()), VisitTemplate(elseIf.template()));
+        new (VisitConditional(elseIf.conditional()), VisitTemplate(elseIf.template(), isBranch: true));
 
     private TemplateGenResult VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
-        VisitTemplate(elseStat.template());
+        VisitTemplate(elseStat.template(), isBranch: true);
 
     private ConditionalResult VisitConditional(TemplateParser.ConditionalContext cond) {
         if (cond.memberExpr() != null) {
