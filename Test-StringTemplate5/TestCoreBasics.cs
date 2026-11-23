@@ -622,6 +622,19 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData("<true>", "true")]
+    [InlineData("<false>", "false")]
+    [InlineData("<(true || false)>", "true")]
+    [InlineData("<[true, false]>", "truefalse")]
+    [InlineData("<true:{b | <b>!}>", "true!")]
+    [InlineData("<[\"a\", \"b\"]; separator=true>", "atrueb")]
+    public void TestBooleanValueOutsideConditional(string template, string expected) {
+        var ctx = MakeRuntimeContext();
+        var result = Render(template, [], ctx);
+        Assert.Equal(expected, result);
+    }
+
     [Fact]
     public void TestTrueCondWithElse() {
         const string template = "<if(name)>works<else>fail<endif>";

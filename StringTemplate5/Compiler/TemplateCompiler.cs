@@ -171,6 +171,8 @@ internal class TemplateCompiler {
 
     private static readonly ConstantExpression trueExpression = Expression.Constant(true);
     private static readonly ConstantExpression falseExpression = Expression.Constant(false);
+    private static readonly ConstantExpression boxedTrueExpression = Expression.Constant(true, typeof(object));
+    private static readonly ConstantExpression boxedFalseExpression = Expression.Constant(false, typeof(object));
     private static readonly ParameterExpression contextParam = Expression.Parameter(typeof(TemplateRuntimeContext), "context");
     private static readonly ParameterExpression iterationCountParam = Expression.Parameter(typeof(int), "iterationCount");
     private static readonly Expression iterationCountExpr = Expression.Convert(iterationCountParam, typeof(object));
@@ -208,9 +210,6 @@ internal class TemplateCompiler {
         Expression.Assign(charsCurrentLineVar, Expression.Negate(newLineLengthExpr)),
         newLineLengthExpr
     );
-
-    private static Expression BoxIfValueType(Expression expr) =>
-        expr.Type.IsValueType ? Expression.Convert(expr, typeof(object)) : expr;
 
     // makes a block entry from an expression X:
     // tmp = X,
@@ -458,7 +457,7 @@ internal class TemplateCompiler {
 
     private ConditionalResult VisitConditional(TemplateParser.ConditionalContext cond) {
         if (cond.memberExpr() != null) {
-            var condExpr = VisitMemberExpr(cond.memberExpr()).Expr;
+            var condExpr = VisitMemberExpr(cond.memberExpr(), isCondition: true).Expr;
             return new ConditionalResult(ExpressionCheckTrue(condExpr));
         }
         if (cond.BANG() != null) {
@@ -519,7 +518,7 @@ internal class TemplateCompiler {
     }
 
     private ExpressionResult VisitExpr(TemplateParser.ExprContext expr) {
-        var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
+        var memberExprs = expr.memberExpr().Select(e => VisitMemberExpr(e)).ToList();
         Debug.Assert(memberExprs.Count != 0);
         if (expr.COLON().Length == 0) {
             if (memberExprs.Count == 1) {
@@ -572,8 +571,9 @@ internal class TemplateCompiler {
         }
     }
 
-    private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
-        var baseExpr = VisitPrimary(memberExpr.primary()).Expr;
+    private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr, bool isCondition = false) {
+        // with members after it, the primary is an object whose property is read, so it is boxed
+        var baseExpr = VisitPrimary(memberExpr.primary(), isCondition && memberExpr.memberRef().Length == 0).Expr;
         foreach (var memberRef in memberExpr.memberRef()) {
             baseExpr = Expression.Call(contextParam, getObjectPropertyMethodInfo, baseExpr, VisitMemberRef(memberRef));
         }
@@ -596,12 +596,13 @@ internal class TemplateCompiler {
         }
     }
 
-    private ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
+    // Boolean values stay unboxed only when they are the condition itself
+    private ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary, bool isCondition = false) {
         if (primary.TRUE() != null) {
-            return new ExpressionResult(trueExpression);
+            return new ExpressionResult(isCondition ? trueExpression : boxedTrueExpression);
         }
         if (primary.FALSE() != null) {
-            return new ExpressionResult(falseExpression);
+            return new ExpressionResult(isCondition ? falseExpression : boxedFalseExpression);
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
@@ -650,7 +651,8 @@ internal class TemplateCompiler {
             return new AttributeRefResult(res);
         }
         if (primary.conditional() != null) {
-            return VisitConditional(primary.conditional());
+            var condExpr = VisitConditional(primary.conditional()).Expr;
+            return new ConditionalResult(isCondition ? condExpr : Expression.Convert(condExpr, typeof(object)));
         }
         if (primary.subtemplate() != null) {
             return VisitSubtemplate(primary.subtemplate());
@@ -698,13 +700,13 @@ internal class TemplateCompiler {
     }
 
     private ArgListResult VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
-        new (argList.mapExpr().Select(e => BoxIfValueType(VisitMapExpr(e).Expr)).ToArray());
+        new (argList.mapExpr().Select(e => VisitMapExpr(e).Expr).ToArray());
 
     private NamedArgListResult VisitNamedArgList(TemplateParser.NamedArgListContext argList) =>
         new (argList.namedArg().Select(VisitNamedArg).ToArray());
 
     private NamedArgResult VisitNamedArg(TemplateParser.NamedArgContext namedArg) =>
-        new (namedArg.ID().GetText(), BoxIfValueType(VisitMapExpr(namedArg.mapExpr()).Expr));
+        new (namedArg.ID().GetText(), VisitMapExpr(namedArg.mapExpr()).Expr);
 
     private ExpressionResult VisitListEntry(TemplateParser.ListEntryContext listEntry) =>
         listEntry.mapExpr() != null ? VisitMapExpr(listEntry.mapExpr()) : new ExpressionResult(nullStrExpr);
