@@ -228,12 +228,65 @@ internal sealed class TemplateRuntimeContext {
 
     public object? GetFrameAttribute(int index) => _topFrame[index];
 
+    // Runs a map whose text is used as a value: the text of each item, and null for an item whose values are all null
     public IList<string?> ApplyTemplate(
         object[] inputs,
         CompiledTemplateInfo[] templates,
         TemplateArguments[] extraArgs,
         bool preserveIndentation
     ) {
+        var res = new List<string?>();
+        foreach (var call in MapCalls(inputs, templates, extraArgs)) {
+            if (call == null) {
+                res.Add(null);
+                continue;
+            }
+            using var writer = new StringWriter();
+            RunMapCall(call.Value, writer, MakeNestedController(preserveIndentation));
+            res.Add(writer.ToString());
+        }
+        return res;
+    }
+
+    // Runs a map without buffering, while keeping indentation. The separator and null options work as usual.
+    public int WriteTemplateMap(
+        object[] inputs,
+        CompiledTemplateInfo[] templates,
+        TemplateArguments[] extraArgs,
+        string?[]? options
+    ) {
+        var separator = options?[(int)RenderOption.Separator];
+        var nullValue = options?[(int)RenderOption.Null];
+        var needAnchor = options?[(int)RenderOption.Anchor] != null;
+        var controller = _output.Controller;
+        if (needAnchor) {
+            controller.PushAnchorPoint();
+        }
+        var n = 0;
+        var seenAValue = false;
+        foreach (var call in MapCalls(inputs, templates, extraArgs)) {
+            if (call == null && nullValue == null) {
+                continue;
+            }
+            if (seenAValue && separator != null) {
+                n += controller.WriteSeparator(_output.Writer, separator);
+            }
+            var nw = call == null ? WriteObject(null, options) : RunMapCall(call.Value, _output.Writer, controller);
+            seenAValue |= nw > 0;
+            n += nw;
+        }
+        if (needAnchor) {
+            controller.PopAnchorPoint();
+        }
+        return n;
+    }
+
+    // Represents one call of a map: the template for an item, and the arguments it gets
+    private readonly record struct MapCall(CompiledTemplateInfo TemplateInfo, TemplateArguments Args, int IterationNumber);
+
+    // The calls of a map, one per item, in order, with null for an item whose values are all null. If the templates
+    // do not take the arguments, that is reported, and there are no calls.
+    private IEnumerable<MapCall?> MapCalls(object[] inputs, CompiledTemplateInfo[] templates, TemplateArguments[] extraArgs) {
         Debug.Assert(templates.Length != 0);
         Debug.Assert(extraArgs.Length == templates.Length);
         var enumerators = inputs.Select(Builtin.GetEnumeratorOrSingleton).ToArray();
@@ -241,7 +294,7 @@ internal sealed class TemplateRuntimeContext {
         if (numParams.Length != 1) {
             ErrorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
                 null, string.Join(", ", numParams));
-            return [];
+            yield break;
         }
         // all templates in a rotation group must match the number of explicit parameters with extra args
         foreach (var (template, args) in templates.Zip(extraArgs, (t, a) => (t.Template, a))) {
@@ -252,12 +305,11 @@ internal sealed class TemplateRuntimeContext {
                         TemplateErrorType.AnonMapArgumentCountMismatch :
                         TemplateErrorType.MapArgumentCountMismatch,
                     null, template.Parameters.Count, enumerators.Length);
-                return [];
+                yield break;
             }
         }
         // iterate until none of the iterators can produce a value
         var iterationCount = 0;
-        var res = new List<string?>();
         var arguments = new object?[enumerators.Length];
         while (true) {
             var allEmpty = true;
@@ -273,24 +325,25 @@ internal sealed class TemplateRuntimeContext {
                 }
             }
             if (allEmpty) {
-                break;
+                yield break;
             }
             if (allNull) {
-                res.Add(null);
+                yield return null;
                 continue;
             }
-            var templateInfo = templates[iterationCount % templates.Length];
-            var template = templateInfo.Template;
-            var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
-            using var writer = new StringWriter();
-            var argsObj = BuildFrameForTemplate(templateInfo, amendedArgs, takesVariables: false);
-            ExecuteTemplate(template,
-                templateInfo.DefinedIn,
-                templateInfo.ResolveFrom,
-                writer, MakeNestedController(preserveIndentation), argsObj, iterationCount++);
-            res.Add(writer.ToString());
+            // a map over several templates, as in <xs:a(),b()>, takes them in turn: a for the first item, b for
+            // the second, and again for the third; items whose values are all null do not take a turn
+            var templateIndex = iterationCount % templates.Length;
+            yield return new MapCall(templates[templateIndex], extraArgs[templateIndex].Amend(arguments), iterationCount++);
         }
-        return res;
+    }
+
+    private int RunMapCall(MapCall call, TextWriter writer, ITemplateWritingController controller) {
+        var locals = BuildFrameForTemplate(call.TemplateInfo, call.Args, takesVariables: false);
+        return ExecuteTemplate(call.TemplateInfo.Template,
+            call.TemplateInfo.DefinedIn,
+            call.TemplateInfo.ResolveFrom,
+            writer, controller, locals, call.IterationNumber);
     }
 
     public object? GetAttribute(string name, bool skipDictionaries = false) {
@@ -379,7 +432,8 @@ internal sealed class TemplateRuntimeContext {
         CompiledTemplateInfo? templateInfo,
         TemplateArguments args,
         bool preserveIndentation,
-        int iterationNumber
+        int iterationNumber,
+        string?[]? options
     ) {
         if (templateInfo == null) {
             return 0;
@@ -387,6 +441,11 @@ internal sealed class TemplateRuntimeContext {
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: false);
         var controller = _output.Controller;
+        // the anchor is pushed before indentation is ignored, so that it applies
+        var needAnchor = options?[(int)RenderOption.Anchor] != null;
+        if (needAnchor) {
+            controller.PushAnchorPoint();
+        }
         if (!preserveIndentation) {
             controller.BeginIgnoringIndentation();
         }
@@ -396,6 +455,9 @@ internal sealed class TemplateRuntimeContext {
         } finally {
             if (!preserveIndentation) {
                 controller.EndIgnoringIndentation();
+            }
+            if (needAnchor) {
+                controller.PopAnchorPoint();
             }
         }
     }

@@ -245,6 +245,52 @@ public class TestStringTemplate : AbstractParserTester {
     private static string Bracket(object value, string? format, CultureInfo culture) => $"[{value}]";
 
     [Fact]
+    public void TestRenderWritesMappedTemplatesAsTheyRun() {
+        WriteFile("t.st", "t(ms) ::= \"before<ms:inner()>after\"");
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        var data = StringTemplate.RuntimeVariables().Add("ms", new[] { new Marker() });
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // the text of a mapped template reaches the output as the template runs, too
+        Assert.Equal("before[", probe.Seen);
+        Assert.Equal("before[x]after", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("t(m) ::= <<(<inner(m); anchor>)>>", false)]
+    [InlineData("t(m) ::= <<(<m:inner(); anchor>)>>", true)]
+    public void TestRenderWritesAnchoredTemplatesAsTheyRun(string t, bool mapped) {
+        WriteFile("t.st", t);
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        object m = mapped ? new[] { new Marker() } : new Marker();
+        var data = StringTemplate.RuntimeVariables().Add("m", m);
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // an anchored call or map reaches the output as it runs, too
+        Assert.Equal("([", probe.Seen);
+        Assert.Equal("([x])", output.ToString());
+    }
+
+    [Fact]
+    public void TestStringRendererDoesNotRenderOutputOfMappedTemplate() {
+        WriteFile("t.st", "t(ss) ::= <<(<ss:inner(); separator=\",\">)>>");
+        WriteFile("inner.st", "inner(s) ::= \"<s>\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<string>(Bracket).Build();
+        var data = StringTemplate.RuntimeVariables().Add("ss", new[] { "a", "b" });
+        Assert.Equal("([a],[b])", renderer.Render(template, data));
+    }
+
+    [Fact]
     public void TestRenderWithOutputResolver() {
         WriteFile("a.st", "a(x) ::= <<[<x; output=\"o\">]>>");
         var template = BuildLibrary().FindTemplate("a");
