@@ -45,7 +45,8 @@ internal sealed class TemplateRenderer : ITemplateRenderer {
             variableLookup: data.TryGetValue,
             culture: _options.Culture,
             newLine: _options.NewLine,
-            outputResolver: outputResolver);
+            outputResolver: outputResolver,
+            maxTemplateDepth: _options.MaxTemplateDepth);
         output.Write(context.RunTopLevelTemplate(templateInfo));
         if (collector is { HasErrors: true }) {
             throw new TemplateException("rendering", collector.Errors);

@@ -14,6 +14,7 @@ public enum TemplateErrorType {
     ExpectingString,
     CantImport,
     InvalidTemplateNameSpecifier,
+    TemplateStackOverflow,
     // Compile-time syntax/semantic errors
     SyntaxError,
     InvalidCharacter,
@@ -70,6 +71,7 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.ExpectingString] = "function {0} expects a string not {1}",
         [TemplateErrorType.CantImport] = "can't find template(s) in import \"{0}\"",
         [TemplateErrorType.InvalidTemplateNameSpecifier] = "invalid template name specifier in indirect template invocation",
+        [TemplateErrorType.TemplateStackOverflow] = "Template stack overflow: {0}",
         [TemplateErrorType.SyntaxError] = "{0}",
         [TemplateErrorType.InvalidCharacter] = "invalid character '{0}'",
         [TemplateErrorType.InvalidEscapeSequence] = "invalid escape sequence '\\{0}'",

@@ -48,6 +48,7 @@ public static class StringTemplateServiceCollectionExtensions {
                 target.Culture = options.Culture;
                 target.NewLine = options.NewLine;
                 target.LineWidth = options.LineWidth;
+                target.MaxTemplateDepth = options.MaxTemplateDepth;
             });
             configure?.Invoke(builder);
             return builder.Build();

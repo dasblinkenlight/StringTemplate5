@@ -280,6 +280,25 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.Equal("[7]", plain.Render(library.GetRequiredTemplate("t"), data));
     }
 
+    [Theory]
+    [InlineData(typeof(ArgumentException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public void TestExceptionInExtensionPointIsReportedAsError(Type exceptionType) {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> { ["t.st"] = "t(n) ::= <<[<n>]>>" })
+            .Build();
+        var thrown = (Exception)Activator.CreateInstance(exceptionType, "renderer failed")!;
+        var renderer = StringTemplate.CreateRendererBuilder()
+            .AddAttributeRenderer<int>((_, _, _) => throw thrown)
+            .Build();
+        var data = StringTemplate.RuntimeVariables().Add("n", 7);
+        // an exception of user code is an error of the render, whatever its type
+        var e = Assert.Throws<TemplateException>(() => renderer.Render(library.GetRequiredTemplate("t"), data));
+        var message = Assert.Single(e.Messages);
+        Assert.Equal(TemplateErrorType.ErrorRunningTemplate, message.ErrorType);
+        Assert.Same(thrown, message.Cause);
+    }
+
     [Fact]
     public void TestRendererOptions() {
         var library = StringTemplate.CreateLibraryBuilder()
@@ -299,6 +318,43 @@ public class TestStringTemplate : AbstractParserTester {
         builder.Configure(options => options.NewLine = "\n");
         var data = StringTemplate.RuntimeVariables().Add("xs", new[] { "aa", "bb", "cc" }).Add("n", 1);
         Assert.Equal("aa,bb,|cc|1@fr-FR", renderer.Render(library.GetRequiredTemplate("t"), data));
+    }
+
+    private sealed record Node(string Value, Node? Next);
+
+    private static Node MakeList(int count) {
+        Node? head = null;
+        for (var i = count; i >= 1; i--) {
+            head = new Node($"{i}", head);
+        }
+        return head!;
+    }
+
+    [Fact]
+    public void TestMaxTemplateDepthLimitsRecursionOverData() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> {
+                ["item.st"] = "item(n) ::= \"<n.Value><if(n.Next)>,<item(n.Next)><endif>\""
+            })
+            .Build();
+        var renderer = StringTemplate.CreateRendererBuilder()
+            .Configure(options => options.MaxTemplateDepth = 3)
+            .Build();
+        // the template nests once per item, so the length of the list decides whether it fits
+        var fits = StringTemplate.RuntimeVariables().Add("n", MakeList(3));
+        Assert.Equal("1,2,3", renderer.Render(library.GetRequiredTemplate("item"), fits));
+        var tooLong = StringTemplate.RuntimeVariables().Add("n", MakeList(4));
+        var e = Assert.Throws<TemplateException>(() => renderer.Render(library.GetRequiredTemplate("item"), tooLong));
+        Assert.Equal(TemplateErrorType.TemplateStackOverflow, Assert.Single(e.Messages).ErrorType);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(TemplateRendererOptions.MaxTemplateDepthLimit + 1)]
+    public void TestMaxTemplateDepthOutOfRange(int depth) {
+        var options = new TemplateRendererOptions();
+        Assert.Throws<ArgumentOutOfRangeException>(() => options.MaxTemplateDepth = depth);
+        Assert.Equal(TemplateRendererOptions.DefaultMaxTemplateDepth, options.MaxTemplateDepth);
     }
 
     [Fact]

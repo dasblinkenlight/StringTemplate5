@@ -90,6 +90,8 @@ internal sealed class TemplateRuntimeContext {
 
     private readonly HashSet<string> _writtenOutputs = [];
 
+    private readonly int _maxTemplateDepth;
+
     public ITemplateErrorListener ErrorListener { get; }
 
     private ITemplateWritingController NoIndentController =>
@@ -104,7 +106,8 @@ internal sealed class TemplateRuntimeContext {
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
         string? newLine = null,
-        OutputResolverDelegate? outputResolver = null
+        OutputResolverDelegate? outputResolver = null,
+        int maxTemplateDepth = TemplateRendererOptions.DefaultMaxTemplateDepth
     ) {
         // nothing is written before a template runs, which brings a writer of its own
         _output = new OutputScope(TextWriter.Null, controller, null);
@@ -116,6 +119,7 @@ internal sealed class TemplateRuntimeContext {
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
         _outputResolver = outputResolver;
+        _maxTemplateDepth = maxTemplateDepth;
     }
 
     // Writes the object where the template is being written, or to the output that the output option names.
@@ -356,8 +360,15 @@ internal sealed class TemplateRuntimeContext {
     public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
         _topFrame.BindSubtemplate(subtemplate);
 
-    public string RunTopLevelTemplate(CompiledTemplateInfo templateInfo) => RunTemplate(
-        templateInfo, TemplateArguments.Empty, preserveIndentation: true, isTopLevel: true);
+    public string RunTopLevelTemplate(CompiledTemplateInfo templateInfo) {
+        try {
+            return RunTemplate(templateInfo, TemplateArguments.Empty, preserveIndentation: true, isTopLevel: true);
+        } catch (TemplateStackOverflowException e) {
+            // nesting that is too deep ends the whole render, and is reported once
+            ErrorListener.RuntimeError(TemplateErrorType.TemplateStackOverflow, null, e.TemplateStack);
+            return string.Empty;
+        }
+    }
 
     public string RunTemplate(
         CompiledTemplateInfo? templateInfo,
@@ -396,7 +407,7 @@ internal sealed class TemplateRuntimeContext {
                 binding.DefinedIn,
                 binding.ResolveFrom,
                 writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
-        } catch (InvalidOperationException) {
+        } catch (TemplateStackOverflowException) {
             throw;
         } catch (Exception e) {
             ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
@@ -567,10 +578,14 @@ internal sealed class TemplateRuntimeContext {
         object?[] locals,
         int iterationCount
     ) {
-        _topFrame = new ContextFrame(template,
+        var frame = new ContextFrame(template,
             definedIn,
             resolveFrom,
             locals, _topFrame);
+        if (frame.Depth > _maxTemplateDepth) {
+            throw new TemplateStackOverflowException(frame.GetEnclosingInstanceStackString());
+        }
+        _topFrame = frame;
         try {
             return WriteInScope(
                 () => new OutputScope(writer, controller, _output),
@@ -600,7 +615,10 @@ internal sealed class TemplateRuntimeContext {
     private sealed class ContextFrame {
 
         public ContextFrame? Parent { get; }
-        private readonly int _stackDepth;
+
+        // how many templates run inside one another here; the root frame runs none
+        public int Depth { get; }
+
         private readonly CompiledTemplate _template;
         private readonly TemplateGroup _definedIn;
         private readonly TemplateGroup _resolveFrom;
@@ -615,10 +633,7 @@ internal sealed class TemplateRuntimeContext {
             _resolveFrom = resolveFrom;
             _locals = locals;
             Parent = parent;
-            _stackDepth = (parent?._stackDepth ?? 0) + 1;
-            if (_stackDepth > 150) {
-                throw new InvalidOperationException($"Template stack overflow: {GetEnclosingInstanceStackString()}");
-            }
+            Depth = parent == null ? 0 : parent.Depth + 1;
         }
 
         public object? this[int index] => _locals[index];
@@ -685,10 +700,10 @@ internal sealed class TemplateRuntimeContext {
          *  a String of these instance names in order from topmost to lowest;
          *  here that would be "[z y x]".
          */
-        private string GetEnclosingInstanceStackString() {
-            var names = new string[_stackDepth];
+        public string GetEnclosingInstanceStackString() {
+            var names = new string[Depth + 1];
             var p = this;
-            var i = _stackDepth-1;
+            var i = Depth;
             while (p != null) {
                 names[i--] = p._template.Name;
                 p = p.Parent;

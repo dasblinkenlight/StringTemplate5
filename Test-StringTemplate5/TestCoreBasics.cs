@@ -991,9 +991,11 @@ public class TestCoreBasics : AbstractParserTester {
         var group = ParseGroup(templates);
         Assert.True(group.TryGetTemplate("foo", out var st));
         var ctx = MakeRuntimeContext();
-        var exception = Assert.Throws<InvalidOperationException>(() => Render(st, ctx));
-        var expectedMessage = $"Template stack overflow: root-frame foo {string.Join(" ", Enumerable.Repeat("bar foo", 74))} bar";
-        Assert.Equal(expectedMessage, exception.Message);
+        // 150 templates can run inside one another; the 151st ends the render, which reports it once
+        var result = Render(st, ctx, expectErrors: true);
+        Assert.Equal(string.Empty, result);
+        var expectedMessage = $"Template stack overflow: root-frame foo {string.Join(" ", Enumerable.Repeat("bar foo", 75))}";
+        Assert.Equal([expectedMessage], Errors);
     }
 
     private sealed class WithIndexer {
