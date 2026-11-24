@@ -26,7 +26,7 @@ internal sealed class TypeRegistry<T> : IDictionary<Type,T> {
     int ICollection<KeyValuePair<Type,T>>.Count => _backingStore.Count;
     bool ICollection<KeyValuePair<Type,T>>.IsReadOnly => false;
     public IEnumerator<KeyValuePair<Type,T>> GetEnumerator() => _backingStore.GetEnumerator();
-    public bool ContainsKey(Type key) => _cache.ContainsKey(key) || TryGetValue(key, out _);
+    public bool ContainsKey(Type key) => TryGetValue(key, out _);
     public void Add(KeyValuePair<Type,T> item) => Add(item.Key, item.Value);
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     public bool Contains(KeyValuePair<Type,T> item) =>

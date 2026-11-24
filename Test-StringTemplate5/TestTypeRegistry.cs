@@ -18,6 +18,16 @@ public class TestTypeRegistry {
     }
 
     [Fact]
+    public void TestContainsKeyAfterLookupThatFoundNothing() {
+        var registry = new TypeRegistry<string?>(new KeyValuePair<Type,string?>(typeof(int), null));
+        // the failed lookup is cached, which does not make the type contained
+        Assert.False(registry.TryGetValue(typeof(string), out _));
+        Assert.False(registry.ContainsKey(typeof(string)));
+        // a type registered with a null value is contained
+        Assert.True(registry.ContainsKey(typeof(int)));
+    }
+
+    [Fact]
     public void TestDictionaryOperations() {
         IDictionary<Type,int?> dict= new TypeRegistry<int?>(
             new (typeof(int), 1),
