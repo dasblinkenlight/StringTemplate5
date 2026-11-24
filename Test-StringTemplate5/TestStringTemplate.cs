@@ -177,8 +177,8 @@ public class TestStringTemplate : AbstractParserTester {
         var e = Assert.Throws<TemplateException>(() => Renderer.Render(template, StringTemplate.RuntimeVariables(), output));
         Assert.Equal("rendering resulted in 1 error", e.Message);
         Assert.Equal("attribute notThere isn't defined", Assert.Single(e.Messages).Message);
-        // the output has been written by then
-        Assert.Equal("[]", output.ToString());
+        // a render that fails writes nothing
+        Assert.Equal(string.Empty, output.ToString());
     }
 
     [Fact]
