@@ -393,6 +393,22 @@ public class TestGroupSyntax : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData("x=\"a\"", "[a1-a2-]")]
+    [InlineData("y=\"a\"", "[1a-2a-]")]
+    [InlineData("y=\"b\", x=\"a\"", "[ab1ab2]")]
+    public void TestMapWithNamedExtraArgs(string args, string expected) {
+        // named arguments go to their parameters, and the mapped value fills the first parameter left
+        var templates = $$"""
+            main(xs) ::= <<[<xs:t({{args}})>]>>
+            t(x, y, z="-") ::= "<x><y><z>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("xs", new[] { "1", "2" })));
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.Equal(expected, Render(st, ctx));
+    }
+
     [Fact]
     public void TestCompileWithDefaultErrorListener() {
         const string templates = """

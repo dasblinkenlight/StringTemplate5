@@ -542,6 +542,21 @@ internal sealed class TemplateRuntimeContext {
                     unassignedCount--;
                 }
             }
+            // the arguments after the named ones, which a map adds, fill the parameters not named, in order
+            var paramIndex = 0;
+            for (var i = args.ArgNames.Length; i < args.Arguments.Length; ++i) {
+                while (includedInNames[paramIndex]) {
+                    paramIndex++;
+                    // The number of arguments does not exceed the number of parameters, and each name takes
+                    // at most one parameter, leaving an unnamed parameter for each unnamed argument
+                    Debug.Assert(paramIndex < includedInNames.Length);
+                }
+                locals[paramIndex] = args.Arguments[i];
+                assigned[paramIndex] = true;
+                Debug.Assert(unassignedCount > 0);
+                unassignedCount--;
+                paramIndex++;
+            }
         }
         // assign pass-through values ahead of the defaults
         var missingPassThroughNames = new HashSet<string>();
