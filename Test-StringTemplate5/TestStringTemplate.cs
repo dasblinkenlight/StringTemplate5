@@ -191,6 +191,34 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.Equal("attribute notThere isn't defined", Assert.Single(listener.Errors).Message);
     }
 
+    private sealed record Marker;
+
+    // Records what the output of a render holds at the moment a marker is written
+    private sealed class OutputProbe(StringWriter output) {
+        public string? Seen { get; private set; }
+        public string Render(object value, string? format, CultureInfo culture) {
+            Seen = output.ToString();
+            return "x";
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "before")]
+    [InlineData(false, "")]
+    public void TestRenderWritesAsTemplatesRunOnlyWithListener(bool withListener, string seen) {
+        WriteFile("t.st", "t(m) ::= \"before<m>after\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        var data = StringTemplate.RuntimeVariables().Add("m", new Marker());
+        renderer.Render(template, data, output, withListener ? new CollectingErrorListener() : null);
+        // with a listener, what comes before the marker has been written by then; without one, nothing has
+        Assert.Equal(seen, probe.Seen);
+        Assert.Equal("beforexafter", output.ToString());
+    }
+
     [Fact]
     public void TestRenderWithOutputResolver() {
         WriteFile("a.st", "a(x) ::= <<[<x; output=\"o\">]>>");

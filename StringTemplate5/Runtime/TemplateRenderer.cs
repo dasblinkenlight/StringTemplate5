@@ -47,12 +47,14 @@ internal sealed class TemplateRenderer : ITemplateRenderer {
             newLine: _options.NewLine,
             outputResolver: outputResolver,
             maxTemplateDepth: _options.MaxTemplateDepth);
-        var result = context.RunTopLevelTemplate(templateInfo);
-        // without a listener, a render that fails writes nothing; with one, the output is written despite errors
+        StringWriter? buffer = null; // when we collect errors, we also buffer the output
+        context.RunTopLevelTemplate(templateInfo, collector == null ? output : (buffer = new StringWriter()));
         if (collector is { HasErrors: true }) {
             throw new TemplateException("rendering", collector.Errors);
         }
-        output.Write(result);
+        if (buffer != null) {
+            output.Write(buffer.ToString());
+        }
     }
 
 }

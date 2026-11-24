@@ -360,13 +360,16 @@ internal sealed class TemplateRuntimeContext {
     public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
         _topFrame.BindSubtemplate(subtemplate);
 
-    public string RunTopLevelTemplate(CompiledTemplateInfo templateInfo) {
+    // Runs the template of a render, which takes its parameters from the variables, and writes it to the output
+    // as it runs
+    public void RunTopLevelTemplate(CompiledTemplateInfo templateInfo, TextWriter output) {
         try {
-            return RunTemplate(templateInfo, TemplateArguments.Empty, preserveIndentation: true, isTopLevel: true);
+            var locals = BuildFrameForTemplate(templateInfo, TemplateArguments.Empty, takesVariables: true);
+            ExecuteTemplateAndReportErrors(templateInfo.Template, templateInfo,
+                output, MakeNestedController(preserveIndentation: true), locals, iterationNumber: 0);
         } catch (TemplateStackOverflowException e) {
             // nesting that is too deep ends the whole render, and is reported once
             ErrorListener.RuntimeError(TemplateErrorType.TemplateStackOverflow, null, e.TemplateStack);
-            return string.Empty;
         }
     }
 
@@ -374,7 +377,6 @@ internal sealed class TemplateRuntimeContext {
         CompiledTemplateInfo? templateInfo,
         TemplateArguments args,
         bool preserveIndentation,
-        bool isTopLevel,
         int iterationNumber = 0
     ) {
         if (templateInfo == null) {
@@ -382,7 +384,7 @@ internal sealed class TemplateRuntimeContext {
         }
         var template = templateInfo.Template;
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
-        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: isTopLevel);
+        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: false);
         return ExecuteTemplateToString(template, templateInfo, preserveIndentation, locals, iterationNumber);
     }
 
@@ -393,7 +395,6 @@ internal sealed class TemplateRuntimeContext {
         object?[] locals
     ) => ExecuteTemplateToString(template, declaringTemplate, preserveIndentation: true, locals, iterationNumber: 0);
 
-    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises
     private string ExecuteTemplateToString(
         CompiledTemplate template,
         CompiledTemplateInfo binding,
@@ -402,17 +403,30 @@ internal sealed class TemplateRuntimeContext {
         int iterationNumber
     ) {
         using var writer = new StringWriter();
+        ExecuteTemplateAndReportErrors(template, binding,
+            writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
+        return writer.ToString();
+    }
+
+    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises
+    private void ExecuteTemplateAndReportErrors(
+        CompiledTemplate template,
+        CompiledTemplateInfo binding,
+        TextWriter writer,
+        ITemplateWritingController controller,
+        object?[] locals,
+        int iterationNumber
+    ) {
         try {
             ExecuteTemplate(template,
                 binding.DefinedIn,
                 binding.ResolveFrom,
-                writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
+                writer, controller, locals, iterationNumber);
         } catch (TemplateStackOverflowException) {
             throw;
         } catch (Exception e) {
             ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
         }
-        return writer.ToString();
     }
 
     public string? ToString(object? value) {

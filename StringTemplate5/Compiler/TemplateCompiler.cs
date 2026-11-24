@@ -274,7 +274,6 @@ internal class TemplateCompiler {
             Expression.Call(contextParam, getTemplateMethodInfo, nameExpr),
             ConstructTemplateArgs(argsResult),
             BoolExpression(!_isIndirect), // preserveIndentation
-            falseExpression, // isTopLevel
             iterationCountParam);
 
     private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult, bool isRegion) {
@@ -288,7 +287,6 @@ internal class TemplateCompiler {
                 Expression.Constant(effectiveName)),
             ConstructTemplateArgs(argsResult),
             falseExpression, // preserveIndentation
-            falseExpression, // isTopLevel
             iterationCountParam);
     }
 
