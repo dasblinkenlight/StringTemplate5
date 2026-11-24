@@ -34,7 +34,7 @@ var renderer = StringTemplate.CreateRendererBuilder()
 
 var data = StringTemplate.RuntimeVariables().Add("user", user);
 
-renderer.Render(templates.GetRequiredTemplate("mail/welcome"), data, writer);
+renderer.Render(templates.GetRequiredTemplate("mail/welcome"), data, writer, errors);
 ```
 
 Consequences of the split:
@@ -151,14 +151,15 @@ One library, one renderer and one render call, with defaults for everything and 
   ```csharp
   public interface ITemplateRenderer {
       void Render(ITemplate template, IRuntimeVariables data, TextWriter output,
-                  ITemplateErrorListener? errorListener = null,
+                  ITemplateErrorListener errorListener,
                   OutputResolverDelegate? outputResolver = null);
   }
   ```
 
   `Render` returns nothing: the character count the runtime uses internally is of no use to callers.
   The listener comes before the resolver: more calls pass a listener than a resolver.
-- Extension: `Render(template, data, errorListener = null, outputResolver = null) : string`.
+- Extensions: `Render(template, data, outputResolver = null) : string`, which throws on errors, and
+  `Render(template, data, errorListener, outputResolver = null) : string`, which reports them.
 - The renderer is immutable and shared; each call creates its own `TemplateRuntimeContext`. Until
   stage 2 a render uses today's defaults: `Environment.NewLine`, the current culture, no line width.
 - A template carries the library it came from, which the render uses for full names. A template that
@@ -314,6 +315,7 @@ Record each decision in the last column when it is made, and update the stage it
 | 3 | Which of the duplicate pairs `ITemplateGroup` keeps. | `FindTemplate` and `FindDictionary`, as `ITemplateLookup` does; no listing of template names (2026-11-20). |
 | 4 | What happens when a library built through DI has errors. | They are logged, and asking for the library throws a `TemplateException`, so a broken library fails at startup (2026-11-22). |
 | 4 | Where the renderer's options come from in DI. | `IOptions<TemplateRendererOptions>` first, then the callback (2026-11-22). |
+| 0 | Whether a render into a `TextWriter` can do without a listener. | No: it writes as the templates run, so what it has written cannot be taken back, and the caller decides where errors go. A render without a listener returns a string, which is complete text by nature, and throws a `TemplateException` on errors. Outputs that the `output` option names are written as the templates run either way (2026-11-24). This replaces one `Render` that buffered and threw without a listener, and streamed with one. |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
 
 ## After the plan

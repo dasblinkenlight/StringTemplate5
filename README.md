@@ -68,7 +68,8 @@ var text = renderer.Render(library.GetRequiredTemplate("mail/welcome"), data);
 ```
 
 `Build` throws a `TemplateException` if the templates have errors, and so does `Render` if rendering
-reports any. `Render` also writes to a `TextWriter`: `renderer.Render(template, data, writer)`.
+reports any. To write to a `TextWriter` as the templates run, pass a listener for the errors too:
+`renderer.Render(template, data, writer, errors)`.
 
 ### With dependency injection
 
@@ -157,9 +158,10 @@ price(amount) ::= "<amount; format=\"C\">"
 
 ### Where errors go
 
-Given no listener, `Build` and `Render` throw a `TemplateException` whose `Messages` list the errors.
-A `CollectingErrorListener` keeps errors and warnings instead, and any other `ITemplateErrorListener`
-can send them anywhere:
+Given no listener, `Build` and the `Render` that returns a string throw a `TemplateException` whose
+`Messages` list the errors. A render that writes to a `TextWriter` always takes a listener, because what it
+has written cannot be taken back. A `CollectingErrorListener` keeps errors and warnings, and any other
+`ITemplateErrorListener` can send them anywhere:
 
 ```csharp
 var errors = new CollectingErrorListener();

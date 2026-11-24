@@ -151,7 +151,7 @@ public class TestStringTemplate : AbstractParserTester {
         var template = BuildLibrary().FindTemplate("hello");
         Assert.NotNull(template);
         var output = new StringWriter();
-        Renderer.Render(template, StringTemplate.RuntimeVariables().Add("name", "Ter"), output);
+        Renderer.Render(template, StringTemplate.RuntimeVariables().Add("name", "Ter"), output, new CollectingErrorListener());
         Assert.Equal("Hello, Ter!", output.ToString());
     }
 
@@ -173,12 +173,9 @@ public class TestStringTemplate : AbstractParserTester {
         WriteFile("a.st", "a() ::= \"[<notThere>]\"");
         var template = BuildLibrary().FindTemplate("a");
         Assert.NotNull(template);
-        var output = new StringWriter();
-        var e = Assert.Throws<TemplateException>(() => Renderer.Render(template, StringTemplate.RuntimeVariables(), output));
+        var e = Assert.Throws<TemplateException>(() => Renderer.Render(template, StringTemplate.RuntimeVariables()));
         Assert.Equal("rendering resulted in 1 error", e.Message);
         Assert.Equal("attribute notThere isn't defined", Assert.Single(e.Messages).Message);
-        // a render that fails writes nothing
-        Assert.Equal(string.Empty, output.ToString());
     }
 
     [Fact]
@@ -202,10 +199,8 @@ public class TestStringTemplate : AbstractParserTester {
         }
     }
 
-    [Theory]
-    [InlineData(true, "before")]
-    [InlineData(false, "")]
-    public void TestRenderWritesAsTemplatesRunOnlyWithListener(bool withListener, string seen) {
+    [Fact]
+    public void TestRenderWritesAsTemplatesRun() {
         WriteFile("t.st", "t(m) ::= \"before<m>after\"");
         var template = BuildLibrary().FindTemplate("t");
         Assert.NotNull(template);
@@ -213,14 +208,14 @@ public class TestStringTemplate : AbstractParserTester {
         var probe = new OutputProbe(output);
         var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
         var data = StringTemplate.RuntimeVariables().Add("m", new Marker());
-        renderer.Render(template, data, output, withListener ? new CollectingErrorListener() : null);
-        // with a listener, what comes before the marker has been written by then; without one, nothing has
-        Assert.Equal(seen, probe.Seen);
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // what comes before the marker has been written by then
+        Assert.Equal("before", probe.Seen);
         Assert.Equal("beforexafter", output.ToString());
     }
 
     [Fact]
-    public void TestRenderWithListenerWritesNestedTemplatesAsTheyRun() {
+    public void TestRenderWritesNestedTemplatesAsTheyRun() {
         WriteFile("t.st", "t(m) ::= \"before<inner(m)>after\"");
         WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
         var template = BuildLibrary().FindTemplate("t");
@@ -306,7 +301,7 @@ public class TestStringTemplate : AbstractParserTester {
     [Fact]
     public void TestRenderRefusesTemplateThatNoLibraryCreated() {
         Assert.Throws<ArgumentException>(() =>
-            Renderer.Render(new ForeignTemplate(), StringTemplate.RuntimeVariables(), TextWriter.Null));
+            Renderer.Render(new ForeignTemplate(), StringTemplate.RuntimeVariables(), TextWriter.Null, new CollectingErrorListener()));
     }
 
     private sealed record Point(int X, int Y);
