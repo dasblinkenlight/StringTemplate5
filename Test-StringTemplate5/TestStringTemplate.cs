@@ -220,6 +220,36 @@ public class TestStringTemplate : AbstractParserTester {
     }
 
     [Fact]
+    public void TestRenderWithListenerWritesNestedTemplatesAsTheyRun() {
+        WriteFile("t.st", "t(m) ::= \"before<inner(m)>after\"");
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        var data = StringTemplate.RuntimeVariables().Add("m", new Marker());
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // the text of the called template reaches the output as the template runs, too
+        Assert.Equal("before[", probe.Seen);
+        Assert.Equal("before[x]after", output.ToString());
+    }
+
+    [Fact]
+    public void TestStringRendererDoesNotRenderOutputOfCalledTemplate() {
+        WriteFile("t.st", "t(s) ::= \"<inner(s)>\"");
+        WriteFile("inner.st", "inner(s) ::= \"<s>\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<string>(Bracket).Build();
+        var data = StringTemplate.RuntimeVariables().Add("s", "a");
+        // a renderer renders values; what a called template writes is not a value, so it is not rendered again
+        Assert.Equal("[a]", renderer.Render(template, data));
+    }
+
+    private static string Bracket(object value, string? format, CultureInfo culture) => $"[{value}]";
+
+    [Fact]
     public void TestRenderWithOutputResolver() {
         WriteFile("a.st", "a(x) ::= <<[<x; output=\"o\">]>>");
         var template = BuildLibrary().FindTemplate("a");

@@ -373,6 +373,34 @@ internal sealed class TemplateRuntimeContext {
         }
     }
 
+    // Runs a template that a template writes where it is, straight into the output it is written to; the template
+    // goes on with the indentation in effect, and without the indentation it pushes itself unless it preserves it
+    public int WriteTemplateCall(
+        CompiledTemplateInfo? templateInfo,
+        TemplateArguments args,
+        bool preserveIndentation,
+        int iterationNumber
+    ) {
+        if (templateInfo == null) {
+            return 0;
+        }
+        Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
+        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: false);
+        var controller = _output.Controller;
+        if (!preserveIndentation) {
+            controller.BeginIgnoringIndentation();
+        }
+        try {
+            return ExecuteTemplateAndReportErrors(templateInfo.Template, templateInfo,
+                _output.Writer, controller, locals, iterationNumber);
+        } finally {
+            if (!preserveIndentation) {
+                controller.EndIgnoringIndentation();
+            }
+        }
+    }
+
+    // Runs a template whose text is used as a value
     public string RunTemplate(
         CompiledTemplateInfo? templateInfo,
         TemplateArguments args,
@@ -408,8 +436,9 @@ internal sealed class TemplateRuntimeContext {
         return writer.ToString();
     }
 
-    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises
-    private void ExecuteTemplateAndReportErrors(
+    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises;
+    // returns how many characters it wrote, which is 0 for a template that fails
+    private int ExecuteTemplateAndReportErrors(
         CompiledTemplate template,
         CompiledTemplateInfo binding,
         TextWriter writer,
@@ -418,7 +447,7 @@ internal sealed class TemplateRuntimeContext {
         int iterationNumber
     ) {
         try {
-            ExecuteTemplate(template,
+            return ExecuteTemplate(template,
                 binding.DefinedIn,
                 binding.ResolveFrom,
                 writer, controller, locals, iterationNumber);
@@ -426,6 +455,7 @@ internal sealed class TemplateRuntimeContext {
             throw;
         } catch (Exception e) {
             ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
+            return 0;
         }
     }
 

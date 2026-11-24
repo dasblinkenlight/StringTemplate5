@@ -347,6 +347,20 @@ public class TestGroupSyntax : AbstractParserTester {
     }
 
     [Fact]
+    public void TestMissingTemplateUsedAsValueCausesRuntimeError() {
+        // a call used as a value runs into a string; a missing template gives an empty one
+        const string templates = """
+            main() ::= "<g(f())>"
+            g(x) ::= "[<x>]"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext();
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.Equal("[]", Render(st, ctx, expectErrors: true));
+        Assert.Equal(["no such template: f"], Errors);
+    }
+
+    [Fact]
     public void TestZipRotateExtraArgs() {
         const string templates = """
             main(x, y) ::= <<

@@ -1016,6 +1016,8 @@ public class TestCoreBasics : AbstractParserTester {
         public int LineWidth { get; set; } = ITemplateWritingController.NoWrapLineWidth;
         public void PushIndentation(string indent) { }
         public void PopIndentation() { }
+        public void BeginIgnoringIndentation() { }
+        public void EndIgnoringIndentation() { }
         public void PushAnchorPoint() { }
         public void PopAnchorPoint() { }
         public int Write(TextWriter writer, string str, string? wrap = null) => throw new IOException("write failed");

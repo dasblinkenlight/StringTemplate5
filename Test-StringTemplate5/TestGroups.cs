@@ -581,6 +581,21 @@ public class TestGroups : AbstractParserTester {
     }
 
     [Fact]
+    public void TestNamedArgsOfCallUsedAsValue() {
+        const string templates = """
+            f(x,y) ::= "<x><y>"
+            g(v) ::= "[<v>]"
+            h() ::= "<g(f(x={a},y={b}))>"
+            """;
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("h", out var st));
+        const string expected = "[ab]";
+        var ctx = MakeRuntimeContext();
+        var result = Render(st, ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
     public void TestNamedArgsOutOfOrder() {
         const string templates = """
             f(x,y) ::= "<x><y>"
