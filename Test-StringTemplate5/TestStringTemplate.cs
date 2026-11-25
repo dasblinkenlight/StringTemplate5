@@ -281,6 +281,39 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.Equal("([x])", output.ToString());
     }
 
+    [Theory]
+    [InlineData("t(m) ::= <<(<inner(m); output=\"o\">)>>", false)]
+    [InlineData("t(m) ::= <<(<m:inner(); output=\"o\">)>>", true)]
+    public void TestRenderWritesTemplatesToNamedOutputAsTheyRun(string t, bool mapped) {
+        WriteFile("t.st", t);
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var named = new StringWriter();
+        var probe = new OutputProbe(named);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        object m = mapped ? new[] { new Marker() } : new Marker();
+        var data = StringTemplate.RuntimeVariables().Add("m", m);
+        var output = new StringWriter();
+        renderer.Render(template, data, output, new CollectingErrorListener(), (_, _) => named);
+        // a call or map written to a named output reaches that output as it runs
+        Assert.Equal("[", probe.Seen);
+        Assert.Equal("[x]", named.ToString());
+        Assert.Equal("()", output.ToString());
+    }
+
+    [Fact]
+    public void TestTemplateForOutputWithoutResolverDoesNotRun() {
+        WriteFile("t.st", "t() ::= <<(<inner(); output=\"o\">)>>");
+        WriteFile("inner.st", "inner() ::= \"[<notThere>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var listener = new CollectingErrorListener();
+        Assert.Equal("()", Renderer.Render(template, StringTemplate.RuntimeVariables(), listener));
+        // the output has nowhere to go, so the template is not run, and reports nothing of its own
+        Assert.Equal("no output resolver is configured to write o", Assert.Single(listener.Errors).Message);
+    }
+
     [Fact]
     public void TestStringRendererDoesNotRenderOutputOfMappedTemplate() {
         WriteFile("t.st", "t(ss) ::= <<(<ss:inner(); separator=\",\">)>>");

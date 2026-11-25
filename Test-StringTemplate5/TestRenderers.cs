@@ -89,6 +89,20 @@ public class TestRenderers : AbstractParserTester {
     }
 
     [Fact]
+    public void TestRendererWithFormatOnCall() {
+        // the format renders the text that the called template writes
+        const string template = " <t(); format=\"cap\"> ";
+        var ctx = MakeRuntimeContext(
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)));
+        UseAdditionalTemplates("""
+            t() ::= "ack"
+            """);
+        const string expecting = " Ack ";
+        var result = Render(template, [], ctx);
+        Assert.Equal(expecting, result);
+    }
+
+    [Fact]
     public void TestRendererWithFormatOnMap() {
         // the format renders the text that each mapped template writes
         const string template = "The names: <names:{n | <n>!}; format=\"upper\">";

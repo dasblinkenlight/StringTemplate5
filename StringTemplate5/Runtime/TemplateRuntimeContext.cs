@@ -90,6 +90,9 @@ internal sealed class TemplateRuntimeContext {
 
     private readonly HashSet<string> _writtenOutputs = [];
 
+    // the named outputs being written by templates on the stack
+    private readonly HashSet<string> _openOutputs = [];
+
     private readonly int _maxTemplateDepth;
 
     public ITemplateErrorListener ErrorListener { get; }
@@ -127,22 +130,38 @@ internal sealed class TemplateRuntimeContext {
     // Writes text of the template itself
     public int WriteText(string text) => _output.Controller.Write(_output.Writer, text, wrap:null);
 
-    public int WriteObjectWithOptions(object? obj, string?[]? options) {
+    public int WriteObjectWithOptions(object? obj, string?[]? options) =>
+        ResolveOutputAndWrite(options, () => WriteObjectWithAnchor(obj, options));
+
+    // Writes where the template is being written, and returns how many characters that produced.
+    // If the options specify an output, write to that output in a new scope, and return 0,
+    // because the current output stays unchanged.
+    // If there is no resolver for a name, or we try to open an output that is already open recursively,
+    // nothing is written, and an error is reported.
+    private int ResolveOutputAndWrite(string?[]? options, Func<int> write) {
         var outputName = options?[(int)RenderOption.Output];
         if (outputName == null) {
-            return WriteObjectWithAnchor(obj, options);
+            return write();
         }
         var resolver = _outputResolver;
         if (resolver == null) {
             ErrorListener.RuntimeError(TemplateErrorType.NoOutputResolver, null, outputName);
             return 0;
         }
-        WriteInScope(
-            () => new NamedOutputScope(
-                resolver(outputName, append: !_writtenOutputs.Add(outputName)),
-                new AutoIndentWritingController(NewLine, _output.Controller.LineWidth),
-                _output),
-            () => WriteObjectWithAnchor(obj, options));
+        if (!_openOutputs.Add(outputName)) {
+            ErrorListener.RuntimeError(TemplateErrorType.OutputAlreadyOpen, null, outputName);
+            return 0;
+        }
+        try {
+            WriteInScope(() =>
+                new NamedOutputScope(
+                    resolver(outputName, append: !_writtenOutputs.Add(outputName)),
+                    new AutoIndentWritingController(NewLine, _output.Controller.LineWidth),
+                    _output),
+                write);
+        } finally {
+            _openOutputs.Remove(outputName);
+        }
         return 0;
     }
 
@@ -250,6 +269,13 @@ internal sealed class TemplateRuntimeContext {
 
     // Runs a map without buffering, while keeping indentation. The separator and null options work as usual.
     public int WriteTemplateMap(
+        object[] inputs,
+        CompiledTemplateInfo[] templates,
+        TemplateArguments[] extraArgs,
+        string?[]? options
+    ) => ResolveOutputAndWrite(options, () => WriteTemplateMapInScope(inputs, templates, extraArgs, options));
+
+    private int WriteTemplateMapInScope(
         object[] inputs,
         CompiledTemplateInfo[] templates,
         TemplateArguments[] extraArgs,
@@ -444,6 +470,17 @@ internal sealed class TemplateRuntimeContext {
         if (templateInfo == null) {
             return 0;
         }
+        return ResolveOutputAndWrite(options,
+            () => WriteTemplateCallInScope(templateInfo, args, preserveIndentation, iterationNumber, options));
+    }
+
+    private int WriteTemplateCallInScope(
+        CompiledTemplateInfo templateInfo,
+        TemplateArguments args,
+        bool preserveIndentation,
+        int iterationNumber,
+        string?[]? options
+    ) {
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
         var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: false);
         var controller = _output.Controller;

@@ -374,15 +374,14 @@ internal class TemplateCompiler {
             var exprResult = VisitExpr(element.expr());
             // invalid options have been reported, and are left out
             var options = element.option().Select(VisitOption).OfType<OptionResult>().ToArray();
-            if (exprResult is TemplateCallResult call && options.All(IsCallWriteOption)) {
-                // a template written where it is runs straight into the output, with the options it applies itself
-                res = ExpressionWriteTemplateCall(call, OptionsExpression(options));
-            } else if (exprResult is TemplateMapResult map && options.All(IsMapWriteOption)) {
-                // so does a map, with the options that it applies itself
-                res = ExpressionWriteTemplateMap(map, OptionsExpression(options));
-            } else {
-                res = ExpressionWriteObject(exprResult.Expr, OptionsExpression(options));
-            }
+            var canWriteTemplates = options.All(option => option.Option != RenderOption.Format);
+            res = exprResult switch {
+                TemplateCallResult call when canWriteTemplates => ExpressionWriteTemplateCall(call,
+                    OptionsExpression(options)),
+                TemplateMapResult map when canWriteTemplates => ExpressionWriteTemplateMap(map,
+                    OptionsExpression(options)),
+                _ => ExpressionWriteObject(exprResult.Expr, OptionsExpression(options))
+            };
         }
         return new SingleElementResult(res);
     }
@@ -395,13 +394,6 @@ internal class TemplateCompiler {
     // Runs the mapped templates straight into the output they are written to
     private static MethodCallExpression ExpressionWriteTemplateMap(TemplateMapResult map, Expression options) =>
         Expression.Call(contextParam, writeTemplateMapMethodInfo, map.Inputs, map.Templates, map.ExtraArgs, options);
-
-    private static bool IsCallWriteOption(OptionResult option) =>
-        option.Option is RenderOption.Anchor or RenderOption.Wrap;
-
-    // a map streams unless an option needs the text it writes: format renders it, output writes it elsewhere
-    private static bool IsMapWriteOption(OptionResult option) =>
-        option.Option != RenderOption.Format && option.Option != RenderOption.Output;
 
     // The values of the options by RenderOption, or null for an element without options
     private static Expression OptionsExpression(OptionResult[] options) {
@@ -757,12 +749,12 @@ internal class TemplateCompiler {
         }
         var exprs = entries.Select(e => VisitListEntry(e).Expr).ToArray();
         var retVar = Expression.Variable(typeof(List<object>), "ret");
-        var blockExprs = new List<Expression> {
+        List<Expression> blockExprs = [
             retVar,
-            Expression.Assign(retVar, Expression.New(objListConstructorInfo))
-        };
-        blockExprs.AddRange(exprs.Select(e => Expression.Call(addToListMethodInfo, retVar, e)));
-        blockExprs.Add(retVar);
+            Expression.Assign(retVar, Expression.New(objListConstructorInfo)),
+            .. exprs.Select(e => Expression.Call(addToListMethodInfo, retVar, e)),
+            retVar
+        ];
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
