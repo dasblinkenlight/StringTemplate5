@@ -190,6 +190,10 @@ renderer.Render(template, data, outputResolver: StringTemplate.InMemoryOutputRes
 renderer.Render(template, data, outputResolver: (name, append) => OpenBlob(name, append));
 ```
 
+A named output is written as its template runs. Writing to an output again later in the same render
+adds to it, but writing to it from inside the text that is being written to it is an error, and that
+inner write is skipped.
+
 ### What the code outside the templates can use
 
 A group that marks templates `public` offers only those to code outside it; a library checked ahead
