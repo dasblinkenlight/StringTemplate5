@@ -55,7 +55,7 @@ internal interface ITemplateWritingController {
 
     /** Write a wrapping string.
      */
-    int WriteWrap(TextWriter writer, string wrap);
+    int WriteWrap(TextWriter writer, string? wrap);
 
     /** Write a separator string.
      */

@@ -1021,7 +1021,7 @@ public class TestCoreBasics : AbstractParserTester {
         public void PushAnchorPoint() { }
         public void PopAnchorPoint() { }
         public int Write(TextWriter writer, string str, string? wrap = null) => throw new IOException("write failed");
-        public int WriteWrap(TextWriter writer, string wrap) => throw new IOException("write failed");
+        public int WriteWrap(TextWriter writer, string? wrap) => throw new IOException("write failed");
         public int WriteSeparator(TextWriter writer, string str) => throw new IOException("write failed");
         public ITemplateWritingController Clone() => this;
     }

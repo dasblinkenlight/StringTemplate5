@@ -256,7 +256,8 @@ internal sealed class TemplateRuntimeContext {
         string?[]? options
     ) {
         var separator = options?[(int)RenderOption.Separator];
-        var nullValue = options?[(int)RenderOption.Null];
+        var nullRepresentation = options?[(int)RenderOption.Null];
+        var wrap = options?[(int)RenderOption.Wrap];
         var needAnchor = options?[(int)RenderOption.Anchor] != null;
         var controller = _output.Controller;
         if (needAnchor) {
@@ -265,13 +266,16 @@ internal sealed class TemplateRuntimeContext {
         var n = 0;
         var seenAValue = false;
         foreach (var call in MapCalls(inputs, templates, extraArgs)) {
-            if (call == null && nullValue == null) {
+            if (call == null && nullRepresentation == null) {
                 continue;
             }
             if (seenAValue && separator != null) {
                 n += controller.WriteSeparator(_output.Writer, separator);
             }
-            var nw = call == null ? WriteObject(null, options) : RunMapCall(call.Value, _output.Writer, controller);
+            // a null item is written as a value, which wraps by itself
+            var nw = call == null
+                ? WriteObject(null, options)
+                : WriteWrap(wrap) + RunMapCall(call.Value, _output.Writer, controller);
             seenAValue |= nw > 0;
             n += nw;
         }
@@ -280,6 +284,8 @@ internal sealed class TemplateRuntimeContext {
         }
         return n;
     }
+
+    private int WriteWrap(string? wrap) => _output.Controller.WriteWrap(_output.Writer, wrap);
 
     // Represents one call of a map: the template for an item, and the arguments it gets
     private readonly record struct MapCall(CompiledTemplateInfo TemplateInfo, TemplateArguments Args, int IterationNumber);
@@ -446,11 +452,12 @@ internal sealed class TemplateRuntimeContext {
         if (needAnchor) {
             controller.PushAnchorPoint();
         }
+        var n = WriteWrap(options?[(int)RenderOption.Wrap]);
         if (!preserveIndentation) {
             controller.BeginIgnoringIndentation();
         }
         try {
-            return ExecuteTemplateAndReportErrors(templateInfo.Template, templateInfo,
+            return n + ExecuteTemplateAndReportErrors(templateInfo.Template, templateInfo,
                 _output.Writer, controller, locals, iterationNumber);
         } finally {
             if (!preserveIndentation) {

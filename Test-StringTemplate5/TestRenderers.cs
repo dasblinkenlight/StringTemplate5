@@ -89,6 +89,18 @@ public class TestRenderers : AbstractParserTester {
     }
 
     [Fact]
+    public void TestRendererWithFormatOnMap() {
+        // the format renders the text that each mapped template writes
+        const string template = "The names: <names:{n | <n>!}; format=\"upper\">";
+        var ctx = MakeRuntimeContext(
+            attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
+            runtimeVars: MakeRuntimeVariables(("names", "Ter"), ("names", "tom")));
+        const string expecting = "The names: TER!TOM!";
+        var result = Render(template, ["names"], ctx);
+        Assert.Equal(expecting, result);
+    }
+
+    [Fact]
     public void TestRendererWithFormatAndListUpper() {
         const string template = "The names: <names; format=\"upper\">";
         var ctx = MakeRuntimeContext(

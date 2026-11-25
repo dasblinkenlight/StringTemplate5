@@ -263,7 +263,9 @@ public class TestStringTemplate : AbstractParserTester {
     [Theory]
     [InlineData("t(m) ::= <<(<inner(m); anchor>)>>", false)]
     [InlineData("t(m) ::= <<(<m:inner(); anchor>)>>", true)]
-    public void TestRenderWritesAnchoredTemplatesAsTheyRun(string t, bool mapped) {
+    [InlineData("t(m) ::= <<(<inner(m); wrap>)>>", false)]
+    [InlineData("t(m) ::= <<(<m:inner(); wrap>)>>", true)]
+    public void TestRenderWritesTemplatesWithOptionsAsTheyRun(string t, bool mapped) {
         WriteFile("t.st", t);
         WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
         var template = BuildLibrary().FindTemplate("t");
@@ -274,7 +276,7 @@ public class TestStringTemplate : AbstractParserTester {
         object m = mapped ? new[] { new Marker() } : new Marker();
         var data = StringTemplate.RuntimeVariables().Add("m", m);
         renderer.Render(template, data, output, new CollectingErrorListener());
-        // an anchored call or map reaches the output as it runs, too
+        // a call or map with anchor or wrap reaches the output as it runs, too
         Assert.Equal("([", probe.Seen);
         Assert.Equal("([x])", output.ToString());
     }

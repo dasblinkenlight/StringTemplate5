@@ -36,6 +36,15 @@ public class TestOutputRedirect : AbstractParserTester {
     }
 
     [Fact]
+    public void TestOutputOfMap() {
+        // all the items of the map go to the output, with their separators
+        const string templates = """t(xs) ::= <<[<xs:{x | (<x>)}; separator=",", output="o">]>>""";
+        var result = RenderWithOutputs(templates, "t", ("xs", new[] { "a", "b" }));
+        Assert.Equal("[]", result);
+        Assert.Equal("(a),(b)", _outputs["o"]);
+    }
+
+    [Fact]
     public void TestOutputWrittenTwiceIsAddedTo() {
         const string templates = """t(a, b) ::= <<[<a; output="log"><b; output="log">]>>""";
         var result = RenderWithOutputs(templates, "t", ("a", "1"), ("b", "2"));

@@ -397,10 +397,11 @@ internal class TemplateCompiler {
         Expression.Call(contextParam, writeTemplateMapMethodInfo, map.Inputs, map.Templates, map.ExtraArgs, options);
 
     private static bool IsCallWriteOption(OptionResult option) =>
-        option.Option == RenderOption.Anchor;
+        option.Option is RenderOption.Anchor or RenderOption.Wrap;
 
+    // a map streams unless an option needs the text it writes: format renders it, output writes it elsewhere
     private static bool IsMapWriteOption(OptionResult option) =>
-        option.Option is RenderOption.Separator or RenderOption.Null or RenderOption.Anchor;
+        option.Option != RenderOption.Format && option.Option != RenderOption.Output;
 
     // The values of the options by RenderOption, or null for an element without options
     private static Expression OptionsExpression(OptionResult[] options) {

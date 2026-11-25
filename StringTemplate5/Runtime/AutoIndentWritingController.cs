@@ -78,7 +78,7 @@ internal class AutoIndentWritingController : ITemplateWritingController {
     public void PopAnchorPoint() => _anchors.Pop();
 
     public int Write(TextWriter writer, string str, string? wrap) {
-        var n = wrap != null ? WriteWrap(writer, wrap) : 0;
+        var n = WriteWrap(writer, wrap);
         var valueLength = str.Length;
         var newlineLength = NewLine.Length;
         for (var i = 0; i < valueLength; i++) {
@@ -107,13 +107,16 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         return n;
     }
 
-    public int WriteWrap(TextWriter writer, string wrap) {
+    public int WriteWrap(TextWriter writer, string? wrap) {
+        // wrap is optional
+        if (wrap == null) {
+            return 0;
+        }
         // if we want to wrap, but already at the start of the line (last char was \n)
         // or we have not hit or exceeded the threshold, do not write a wrap.
         if (LineWidth == ITemplateWritingController.NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
             return 0;
         }
-
         // ok to wrap
         // Walk wrap string and look for A\nB.  Spit out A\n
         // then spit indent or anchor, whichever is larger,
