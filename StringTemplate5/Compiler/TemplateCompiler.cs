@@ -162,6 +162,10 @@ internal class TemplateCompiler {
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.BindSubtemplate))!;
     private static readonly MethodInfo runTemplateMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.RunTemplate))!;
+    private static readonly MethodInfo writeTemplateMapMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteTemplateMap))!;
+    private static readonly MethodInfo writeTemplateCallMethodInfo =
+        typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteTemplateCall))!;
     private static readonly MethodInfo checkIsStringMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.CheckIsString))!;
     private static readonly MethodInfo addToListMethodInfo =
@@ -171,6 +175,8 @@ internal class TemplateCompiler {
 
     private static readonly ConstantExpression trueExpression = Expression.Constant(true);
     private static readonly ConstantExpression falseExpression = Expression.Constant(false);
+    private static readonly ConstantExpression boxedTrueExpression = Expression.Constant(true, typeof(object));
+    private static readonly ConstantExpression boxedFalseExpression = Expression.Constant(false, typeof(object));
     private static readonly ParameterExpression contextParam = Expression.Parameter(typeof(TemplateRuntimeContext), "context");
     private static readonly ParameterExpression iterationCountParam = Expression.Parameter(typeof(int), "iterationCount");
     private static readonly Expression iterationCountExpr = Expression.Convert(iterationCountParam, typeof(object));
@@ -186,6 +192,7 @@ internal class TemplateCompiler {
     private static readonly ParameterExpression charsCurrentLineVar = Expression.Variable(typeof(int), "charsCurrentLine");
     private static readonly ParameterExpression tmpVar = Expression.Variable(typeof(int), "tmp");
     private static readonly ParameterExpression[] blockLocals = [totalCharsVar, charsCurrentLineVar, tmpVar];
+    private static readonly ParameterExpression[] branchLocals = [totalCharsVar, tmpVar];
     private static readonly MemberExpression controllerExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.Controller));
     private static readonly MemberExpression newLineExpr = Expression.Property(contextParam, nameof(TemplateRuntimeContext.NewLine));
     private static readonly MemberExpression newLineLengthExpr = Expression.Property(newLineExpr, nameof(string.Length));
@@ -208,9 +215,6 @@ internal class TemplateCompiler {
         Expression.Assign(charsCurrentLineVar, Expression.Negate(newLineLengthExpr)),
         newLineLengthExpr
     );
-
-    private static Expression BoxIfValueType(Expression expr) =>
-        expr.Type.IsValueType ? Expression.Convert(expr, typeof(object)) : expr;
 
     // makes a block entry from an expression X:
     // tmp = X,
@@ -267,35 +271,31 @@ internal class TemplateCompiler {
     private static MethodCallExpression ExpressionWriteObject(Expression objExpr, Expression options) =>
         Expression.Call(contextParam, writeObjectMethodInfo, objExpr, options);
 
-    private MethodCallExpression RunTemplateByNameExpression(Expression nameExpr, ArgsResult argsResult) =>
-        Expression.Call(
-            contextParam,
-            runTemplateMethodInfo,
-            Expression.Call(contextParam, getTemplateMethodInfo, nameExpr),
-            ConstructTemplateArgs(argsResult),
-            BoolExpression(!_isIndirect), // preserveIndentation
-            falseExpression, // isTopLevel
-            iterationCountParam);
+    // A template call can be used as a value, which is the text the template writes, or written where it is,
+    // which runs the template straight into the output
+    private static TemplateCallResult TemplateCall(Expression templateExpr, ArgsResult argsResult, bool preserveIndentation) {
+        var args = ConstructTemplateArgs(argsResult);
+        var preserve = BoolExpression(preserveIndentation);
+        return new TemplateCallResult(
+            Expression.Call(contextParam, runTemplateMethodInfo, templateExpr, args, preserve, iterationCountParam),
+            templateExpr, args, preserve);
+    }
 
-    private MethodCallExpression RunTemplateSuperByNameExpression(string name, ArgsResult argsResult, bool isRegion) {
+    private TemplateCallResult TemplateCallByName(Expression nameExpr, ArgsResult argsResult) =>
+        TemplateCall(Expression.Call(contextParam, getTemplateMethodInfo, nameExpr), argsResult, !_isIndirect);
+
+    private TemplateCallResult SuperTemplateCallByName(string name, ArgsResult argsResult, bool isRegion) {
         var effectiveName = isRegion ? TemplateGroup.MangledRegionName(_templateName, name) : name;
-        return Expression.Call(
-            contextParam,
-            runTemplateMethodInfo,
-            Expression.Call(
-                contextParam,
-                getImportedTemplateMethodInfo,
-                Expression.Constant(effectiveName)),
-            ConstructTemplateArgs(argsResult),
-            falseExpression, // preserveIndentation
-            falseExpression, // isTopLevel
-            iterationCountParam);
+        return TemplateCall(
+            Expression.Call(contextParam, getImportedTemplateMethodInfo, Expression.Constant(effectiveName)),
+            argsResult,
+            preserveIndentation: false);
     }
 
     private TemplateGenResult VisitFullTemplate(TemplateParser.FullTemplateContext templateAndEof) =>
         VisitTemplate(templateAndEof.template());
 
-    private TemplateGenResult VisitTemplate(TemplateParser.TemplateContext template) {
+    private TemplateGenResult VisitTemplate(TemplateParser.TemplateContext template, bool isBranch = false) {
         var blockExpressions = new List<Expression> {
             Expression.Assign(totalCharsVar, zeroExpr)
         };
@@ -303,8 +303,12 @@ internal class TemplateCompiler {
             var elementExpressions = VisitElement(elementContext);
             blockExpressions.AddRange(elementExpressions.Exprs.Select(BlockEntry));
         }
+        if (isBranch) {
+            // subtract to prevent double-counting of characters written to the current line
+            blockExpressions.Add(Expression.SubtractAssign(charsCurrentLineVar, totalCharsVar));
+        }
         blockExpressions.Add(totalCharsVar);
-        return new TemplateGenResult(Expression.Block(blockLocals, blockExpressions));
+        return new TemplateGenResult(Expression.Block(isBranch ? branchLocals : blockLocals, blockExpressions));
     }
 
     private ElementResult VisitElement(TemplateParser.ElementContext element) {
@@ -346,9 +350,8 @@ internal class TemplateCompiler {
             if (region.Indent != null) {
                 res.Add(ExpressionIndent(region.Indent));
             }
-            res.Add(ExpressionWriteObject(
-                RunTemplateByNameExpression(Expression.Constant(region.Name), EmptyArgs),
-                nullStrArrayExpr));
+            var regionCall = TemplateCallByName(Expression.Constant(region.Name), EmptyArgs);
+            res.Add(ExpressionWriteTemplateCall(regionCall, nullStrArrayExpr));
             if (region.Indent != null) {
                 res.Add(popIndentationExpr);
             }
@@ -368,21 +371,40 @@ internal class TemplateCompiler {
             res = ExpressionWriteNewline();
         } else {
             Debug.Assert(element.expr() != null);
-            var expression = VisitExpr(element.expr()).Expr;
-            Expression options = nullStrArrayExpr;
-            if (element.option().Length != 0) {
-                var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
-                foreach (var optExpr in element.option().Select(VisitOption)) {
-                    // invalid options have been reported, and are left out
-                    if (optExpr != null) {
-                        initializers[(int)optExpr.Option] = ExpressionToString(optExpr.Expr);
-                    }
-                }
-                options = Expression.NewArrayInit(typeof(string), initializers);
-            }
-            res = ExpressionWriteObject(expression, options);
+            var exprResult = VisitExpr(element.expr());
+            // invalid options have been reported, and are left out
+            var options = element.option().Select(VisitOption).OfType<OptionResult>().ToArray();
+            var canWriteTemplates = options.All(option => option.Option != RenderOption.Format);
+            res = exprResult switch {
+                TemplateCallResult call when canWriteTemplates => ExpressionWriteTemplateCall(call,
+                    OptionsExpression(options)),
+                TemplateMapResult map when canWriteTemplates => ExpressionWriteTemplateMap(map,
+                    OptionsExpression(options)),
+                _ => ExpressionWriteObject(exprResult.Expr, OptionsExpression(options))
+            };
         }
         return new SingleElementResult(res);
+    }
+
+    // Runs the called template straight into the output it is written to
+    private static MethodCallExpression ExpressionWriteTemplateCall(TemplateCallResult call, Expression options) =>
+        Expression.Call(contextParam, writeTemplateCallMethodInfo,
+            call.Template, call.Args, call.PreserveIndentation, iterationCountParam, options);
+
+    // Runs the mapped templates straight into the output they are written to
+    private static MethodCallExpression ExpressionWriteTemplateMap(TemplateMapResult map, Expression options) =>
+        Expression.Call(contextParam, writeTemplateMapMethodInfo, map.Inputs, map.Templates, map.ExtraArgs, options);
+
+    // The values of the options by RenderOption, or null for an element without options
+    private static Expression OptionsExpression(OptionResult[] options) {
+        if (options.Length == 0) {
+            return nullStrArrayExpr;
+        }
+        var initializers = Enum.GetNames(typeof(RenderOption)).Select(Expression (_) => nullStrExpr).ToArray();
+        foreach (var option in options) {
+            initializers[(int)option.Option] = ExpressionToString(option.Expr);
+        }
+        return Expression.NewArrayInit(typeof(string), initializers);
     }
 
     private RegionResult VisitRegionOptIndent(TemplateParser.RegionOptIndentContext indentedRegion) =>
@@ -441,7 +463,7 @@ internal class TemplateCompiler {
 
     private IfStatResult VisitIfstat(TemplateParser.IfstatContext ifStat, string? indent) {
         var guarded = new List<GuardedTemplateResult> {
-            new (VisitConditional(ifStat.conditional()), VisitTemplate(ifStat.template()))
+            new (VisitConditional(ifStat.conditional()), VisitTemplate(ifStat.template(), isBranch: true))
         };
         if (ifStat.elseifstat() != null) {
             guarded.AddRange(ifStat.elseifstat().Select(VisitElseifstat));
@@ -451,14 +473,14 @@ internal class TemplateCompiler {
     }
 
     private GuardedTemplateResult VisitElseifstat(TemplateParser.ElseifstatContext elseIf) =>
-        new (VisitConditional(elseIf.conditional()), VisitTemplate(elseIf.template()));
+        new (VisitConditional(elseIf.conditional()), VisitTemplate(elseIf.template(), isBranch: true));
 
     private TemplateGenResult VisitElsestat(TemplateParser.ElsestatContext elseStat) =>
-        VisitTemplate(elseStat.template());
+        VisitTemplate(elseStat.template(), isBranch: true);
 
     private ConditionalResult VisitConditional(TemplateParser.ConditionalContext cond) {
         if (cond.memberExpr() != null) {
-            var condExpr = VisitMemberExpr(cond.memberExpr()).Expr;
+            var condExpr = VisitMemberExpr(cond.memberExpr(), isCondition: true).Expr;
             return new ConditionalResult(ExpressionCheckTrue(condExpr));
         }
         if (cond.BANG() != null) {
@@ -519,7 +541,7 @@ internal class TemplateCompiler {
     }
 
     private ExpressionResult VisitExpr(TemplateParser.ExprContext expr) {
-        var memberExprs = expr.memberExpr().Select(VisitMemberExpr).ToList();
+        var memberExprs = expr.memberExpr().Select(e => VisitMemberExpr(e)).ToList();
         Debug.Assert(memberExprs.Count != 0);
         if (expr.COLON().Length == 0) {
             if (memberExprs.Count == 1) {
@@ -533,15 +555,18 @@ internal class TemplateCompiler {
         }
         var templateRefGroups = expr.mapTemplateRefList().Select(VisitMapTemplateRefList).ToArray();
         var argArray = Expression.NewArrayInit(typeof(object), memberExprs.Select(a => a.Expr));
-        Expression res = nullStrArrayExpr;
+        var res = new ExpressionResult(nullStrArrayExpr);
         foreach (var refGroup in templateRefGroups) {
             var templateRefs = Expression.NewArrayInit(typeof(CompiledTemplateInfo), refGroup.Refs.Select(r => r.TemplateExpr));
             var extraArgs = Expression.NewArrayInit(
                 typeof(TemplateArguments), refGroup.Refs.Select(r => ConstructTemplateArgs(r.Args)));
-            res = Expression.Call(contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs, BoolExpression(!_isIndirect));
-            argArray = Expression.NewArrayInit(typeof(object), res);
+            var applied = Expression.Call(
+                contextParam, applyTemplateMethodInfo, argArray, templateRefs, extraArgs, BoolExpression(!_isIndirect));
+            // the last map of a chain can also be written where it is
+            res = new TemplateMapResult(applied, argArray, templateRefs, extraArgs);
+            argArray = Expression.NewArrayInit(typeof(object), applied);
         }
-        return new ExpressionResult(res);
+        return res;
     }
 
     private MapTemplateRefListResult VisitMapTemplateRefList(TemplateParser.MapTemplateRefListContext templateRefList) =>
@@ -572,8 +597,14 @@ internal class TemplateCompiler {
         }
     }
 
-    private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr) {
-        var baseExpr = VisitPrimary(memberExpr.primary()).Expr;
+    private ExpressionResult VisitMemberExpr(TemplateParser.MemberExprContext memberExpr, bool isCondition = false) {
+        // with members after it, the primary is an object whose property is read, so it is boxed
+        var primaryResult = VisitPrimary(memberExpr.primary(), isCondition && memberExpr.memberRef().Length == 0);
+        if (memberExpr.memberRef().Length == 0) {
+            // the primary keeps what it is, such as a template call that can be written where it is
+            return primaryResult;
+        }
+        var baseExpr = primaryResult.Expr;
         foreach (var memberRef in memberExpr.memberRef()) {
             baseExpr = Expression.Call(contextParam, getObjectPropertyMethodInfo, baseExpr, VisitMemberRef(memberRef));
         }
@@ -596,12 +627,13 @@ internal class TemplateCompiler {
         }
     }
 
-    private ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary) {
+    // Boolean values stay unboxed only when they are the condition itself
+    private ExpressionResult VisitPrimary(TemplateParser.PrimaryContext primary, bool isCondition = false) {
         if (primary.TRUE() != null) {
-            return new ExpressionResult(trueExpression);
+            return new ExpressionResult(isCondition ? trueExpression : boxedTrueExpression);
         }
         if (primary.FALSE() != null) {
-            return new ExpressionResult(falseExpression);
+            return new ExpressionResult(isCondition ? falseExpression : boxedFalseExpression);
         }
         if (primary.STRING() != null) {
             var textInQuotes = primary.STRING().GetText();
@@ -612,21 +644,20 @@ internal class TemplateCompiler {
             var regionName = primary.includeRegion.Text;
             var mangledName = TemplateGroup.MangledRegionName(_templateName, regionName);
             _subTemplates.Add(CompiledTemplate.MakeEmpty(mangledName));
-            Expression expr = primary.SUPER() != null ?
-                RunTemplateSuperByNameExpression(regionName, EmptyArgs, isRegion: true) :
-                RunTemplateByNameExpression(Expression.Constant(mangledName), EmptyArgs);
-            return new ExpressionResult(expr);
+            return primary.SUPER() != null ?
+                SuperTemplateCallByName(regionName, EmptyArgs, isRegion: true) :
+                TemplateCallByName(Expression.Constant(mangledName), EmptyArgs);
         }
         if (primary.invoke() != null) {
             var invoke = VisitInvoke(primary.invoke());
             var nameToken = primary.invoke().ID().Symbol;
             if (primary.invokeSuper != null) {
                 AddReference(TemplateReferenceKind.SuperTemplate, invoke.Name, nameToken);
-                return new ExpressionResult(RunTemplateSuperByNameExpression(invoke.Name, invoke.Args, isRegion: false));
+                return SuperTemplateCallByName(invoke.Name, invoke.Args, isRegion: false);
             }
             if (!Builtins.TryGetValue(invoke.Name, out var builtin)) {
                 AddReference(TemplateReferenceKind.Template, invoke.Name, nameToken);
-                return new ExpressionResult(RunTemplateByNameExpression(Expression.Constant(invoke.Name), invoke.Args));
+                return TemplateCallByName(Expression.Constant(invoke.Name), invoke.Args);
             }
             if (invoke.Args is not ArgListResult argList || argList.Exprs.Length != 1) {
                 _errorListener.CompileTimeError(TemplateErrorType.FunctionArgumentCountMismatch,
@@ -650,7 +681,8 @@ internal class TemplateCompiler {
             return new AttributeRefResult(res);
         }
         if (primary.conditional() != null) {
-            return VisitConditional(primary.conditional());
+            var condExpr = VisitConditional(primary.conditional()).Expr;
+            return new ConditionalResult(isCondition ? condExpr : Expression.Convert(condExpr, typeof(object)));
         }
         if (primary.subtemplate() != null) {
             return VisitSubtemplate(primary.subtemplate());
@@ -669,7 +701,7 @@ internal class TemplateCompiler {
                 return new ExpressionResult(indirect);
             }
             AddReference(TemplateReferenceKind.IndirectTemplate, null, primary.Start);
-            return new ExpressionResult(RunTemplateByNameExpression(indirect, VisitArgs(primary.args())));
+            return TemplateCallByName(indirect, VisitArgs(primary.args()));
         }
         Debug.Assert(primary.list() != null);
         return VisitList(primary.list());
@@ -698,13 +730,13 @@ internal class TemplateCompiler {
     }
 
     private ArgListResult VisitArgExprList(TemplateParser.ArgExprListContext argList) =>
-        new (argList.mapExpr().Select(e => BoxIfValueType(VisitMapExpr(e).Expr)).ToArray());
+        new (argList.mapExpr().Select(e => VisitMapExpr(e).Expr).ToArray());
 
     private NamedArgListResult VisitNamedArgList(TemplateParser.NamedArgListContext argList) =>
         new (argList.namedArg().Select(VisitNamedArg).ToArray());
 
     private NamedArgResult VisitNamedArg(TemplateParser.NamedArgContext namedArg) =>
-        new (namedArg.ID().GetText(), BoxIfValueType(VisitMapExpr(namedArg.mapExpr()).Expr));
+        new (namedArg.ID().GetText(), VisitMapExpr(namedArg.mapExpr()).Expr);
 
     private ExpressionResult VisitListEntry(TemplateParser.ListEntryContext listEntry) =>
         listEntry.mapExpr() != null ? VisitMapExpr(listEntry.mapExpr()) : new ExpressionResult(nullStrExpr);
@@ -717,12 +749,12 @@ internal class TemplateCompiler {
         }
         var exprs = entries.Select(e => VisitListEntry(e).Expr).ToArray();
         var retVar = Expression.Variable(typeof(List<object>), "ret");
-        var blockExprs = new List<Expression> {
+        List<Expression> blockExprs = [
             retVar,
-            Expression.Assign(retVar, Expression.New(objListConstructorInfo))
-        };
-        blockExprs.AddRange(exprs.Select(e => Expression.Call(addToListMethodInfo, retVar, e)));
-        blockExprs.Add(retVar);
+            Expression.Assign(retVar, Expression.New(objListConstructorInfo)),
+            .. exprs.Select(e => Expression.Call(addToListMethodInfo, retVar, e)),
+            retVar
+        ];
         return new ListExpressionResult(Expression.Block([retVar], blockExprs));
     }
 
@@ -805,6 +837,8 @@ internal class TemplateCompiler {
     }
     private record NamedArgListResult(NamedArgResult[] NamedArgs) : CodeGenResult;
     private record NamedArgResult(string Name, Expression Expr) : CodeGenResult;
+    private record TemplateCallResult(Expression Expr, Expression Template, Expression Args, Expression PreserveIndentation) : ExpressionResult(Expr);
+    private record TemplateMapResult(Expression Expr, Expression Inputs, Expression Templates, Expression ExtraArgs) : ExpressionResult(Expr);
     private record MapTemplateRefResult(Expression TemplateExpr, ArgsResult Args) : ExpressionResult(TemplateExpr);
     private record MapTemplateRefListResult(MapTemplateRefResult[] Refs) : CodeGenResult;
 

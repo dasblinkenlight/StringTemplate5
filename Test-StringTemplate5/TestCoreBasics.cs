@@ -622,6 +622,19 @@ public class TestCoreBasics : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData("<true>", "true")]
+    [InlineData("<false>", "false")]
+    [InlineData("<(true || false)>", "true")]
+    [InlineData("<[true, false]>", "truefalse")]
+    [InlineData("<true:{b | <b>!}>", "true!")]
+    [InlineData("<[\"a\", \"b\"]; separator=true>", "atrueb")]
+    public void TestBooleanValueOutsideConditional(string template, string expected) {
+        var ctx = MakeRuntimeContext();
+        var result = Render(template, [], ctx);
+        Assert.Equal(expected, result);
+    }
+
     [Fact]
     public void TestTrueCondWithElse() {
         const string template = "<if(name)>works<else>fail<endif>";
@@ -693,6 +706,26 @@ public class TestCoreBasics : AbstractParserTester {
         var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("name", "Ter")));
         const string expected= "works";
         var result = Render(template, ["name"], ctx, expectErrors: true);
+        Assert.Equal(expected, result);
+        Assert.Equal(["attribute notThere isn't defined"], Errors);
+    }
+
+    [Fact]
+    public void TestAndWithFalseLeftSkipsRight() {
+        // notThere would report an error if it were evaluated
+        const string template = "<if(id&&notThere)>fail<else>works<endif>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", null)));
+        const string expected = "works";
+        var result = Render(template, ["id"], ctx);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestOrWithFalseLeftEvaluatesRight() {
+        const string template = "<if(id||notThere)>fail<else>works<endif>";
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("id", null)));
+        const string expected = "works";
+        var result = Render(template, ["id"], ctx, expectErrors: true);
         Assert.Equal(expected, result);
         Assert.Equal(["attribute notThere isn't defined"], Errors);
     }
@@ -958,9 +991,11 @@ public class TestCoreBasics : AbstractParserTester {
         var group = ParseGroup(templates);
         Assert.True(group.TryGetTemplate("foo", out var st));
         var ctx = MakeRuntimeContext();
-        var exception = Assert.Throws<InvalidOperationException>(() => Render(st, ctx));
-        var expectedMessage = $"Template stack overflow: root-frame foo {string.Join(" ", Enumerable.Repeat("bar foo", 74))} bar";
-        Assert.Equal(expectedMessage, exception.Message);
+        // 150 templates can run inside one another; the 151st ends the render, which reports it once
+        var result = Render(st, ctx, expectErrors: true);
+        Assert.Equal(string.Empty, result);
+        var expectedMessage = $"Template stack overflow: root-frame foo {string.Join(" ", Enumerable.Repeat("bar foo", 75))}";
+        Assert.Equal([expectedMessage], Errors);
     }
 
     private sealed class WithIndexer {
@@ -981,10 +1016,12 @@ public class TestCoreBasics : AbstractParserTester {
         public int LineWidth { get; set; } = ITemplateWritingController.NoWrapLineWidth;
         public void PushIndentation(string indent) { }
         public void PopIndentation() { }
+        public void BeginIgnoringIndentation() { }
+        public void EndIgnoringIndentation() { }
         public void PushAnchorPoint() { }
         public void PopAnchorPoint() { }
         public int Write(TextWriter writer, string str, string? wrap = null) => throw new IOException("write failed");
-        public int WriteWrap(TextWriter writer, string wrap) => throw new IOException("write failed");
+        public int WriteWrap(TextWriter writer, string? wrap) => throw new IOException("write failed");
         public int WriteSeparator(TextWriter writer, string str) => throw new IOException("write failed");
         public ITemplateWritingController Clone() => this;
     }

@@ -121,7 +121,9 @@ public class AbstractParserTester : IDisposable {
     internal string Render(ITemplate template, TemplateRuntimeContext context, bool expectErrors = false) {
         var templateInfo = template as CompiledTemplateInfo;
         Assert.NotNull(templateInfo);
-        var res = context.RunTopLevelTemplate(templateInfo);
+        var writer = new StringWriter();
+        context.RunTopLevelTemplate(templateInfo, writer);
+        var res = writer.ToString();
         _output.WriteLine("--- begin ---");
         _output.WriteLine(res);
         _output.WriteLine("--- end ---");

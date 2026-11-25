@@ -151,7 +151,7 @@ public class TestStringTemplate : AbstractParserTester {
         var template = BuildLibrary().FindTemplate("hello");
         Assert.NotNull(template);
         var output = new StringWriter();
-        Renderer.Render(template, StringTemplate.RuntimeVariables().Add("name", "Ter"), output);
+        Renderer.Render(template, StringTemplate.RuntimeVariables().Add("name", "Ter"), output, new CollectingErrorListener());
         Assert.Equal("Hello, Ter!", output.ToString());
     }
 
@@ -173,12 +173,9 @@ public class TestStringTemplate : AbstractParserTester {
         WriteFile("a.st", "a() ::= \"[<notThere>]\"");
         var template = BuildLibrary().FindTemplate("a");
         Assert.NotNull(template);
-        var output = new StringWriter();
-        var e = Assert.Throws<TemplateException>(() => Renderer.Render(template, StringTemplate.RuntimeVariables(), output));
+        var e = Assert.Throws<TemplateException>(() => Renderer.Render(template, StringTemplate.RuntimeVariables()));
         Assert.Equal("rendering resulted in 1 error", e.Message);
         Assert.Equal("attribute notThere isn't defined", Assert.Single(e.Messages).Message);
-        // the output has been written by then
-        Assert.Equal("[]", output.ToString());
     }
 
     [Fact]
@@ -189,6 +186,143 @@ public class TestStringTemplate : AbstractParserTester {
         var listener = new CollectingErrorListener();
         Assert.Equal("[]", Renderer.Render(template, StringTemplate.RuntimeVariables(), listener));
         Assert.Equal("attribute notThere isn't defined", Assert.Single(listener.Errors).Message);
+    }
+
+    private sealed record Marker;
+
+    // Records what the output of a render holds at the moment a marker is written
+    private sealed class OutputProbe(StringWriter output) {
+        public string? Seen { get; private set; }
+        public string Render(object value, string? format, CultureInfo culture) {
+            Seen = output.ToString();
+            return "x";
+        }
+    }
+
+    [Fact]
+    public void TestRenderWritesAsTemplatesRun() {
+        WriteFile("t.st", "t(m) ::= \"before<m>after\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        var data = StringTemplate.RuntimeVariables().Add("m", new Marker());
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // what comes before the marker has been written by then
+        Assert.Equal("before", probe.Seen);
+        Assert.Equal("beforexafter", output.ToString());
+    }
+
+    [Fact]
+    public void TestRenderWritesNestedTemplatesAsTheyRun() {
+        WriteFile("t.st", "t(m) ::= \"before<inner(m)>after\"");
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        var data = StringTemplate.RuntimeVariables().Add("m", new Marker());
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // the text of the called template reaches the output as the template runs, too
+        Assert.Equal("before[", probe.Seen);
+        Assert.Equal("before[x]after", output.ToString());
+    }
+
+    [Fact]
+    public void TestStringRendererDoesNotRenderOutputOfCalledTemplate() {
+        WriteFile("t.st", "t(s) ::= \"<inner(s)>\"");
+        WriteFile("inner.st", "inner(s) ::= \"<s>\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<string>(Bracket).Build();
+        var data = StringTemplate.RuntimeVariables().Add("s", "a");
+        // a renderer renders values; what a called template writes is not a value, so it is not rendered again
+        Assert.Equal("[a]", renderer.Render(template, data));
+    }
+
+    private static string Bracket(object value, string? format, CultureInfo culture) => $"[{value}]";
+
+    [Fact]
+    public void TestRenderWritesMappedTemplatesAsTheyRun() {
+        WriteFile("t.st", "t(ms) ::= \"before<ms:inner()>after\"");
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        var data = StringTemplate.RuntimeVariables().Add("ms", new[] { new Marker() });
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // the text of a mapped template reaches the output as the template runs, too
+        Assert.Equal("before[", probe.Seen);
+        Assert.Equal("before[x]after", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("t(m) ::= <<(<inner(m); anchor>)>>", false)]
+    [InlineData("t(m) ::= <<(<m:inner(); anchor>)>>", true)]
+    [InlineData("t(m) ::= <<(<inner(m); wrap>)>>", false)]
+    [InlineData("t(m) ::= <<(<m:inner(); wrap>)>>", true)]
+    public void TestRenderWritesTemplatesWithOptionsAsTheyRun(string t, bool mapped) {
+        WriteFile("t.st", t);
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var output = new StringWriter();
+        var probe = new OutputProbe(output);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        object m = mapped ? new[] { new Marker() } : new Marker();
+        var data = StringTemplate.RuntimeVariables().Add("m", m);
+        renderer.Render(template, data, output, new CollectingErrorListener());
+        // a call or map with anchor or wrap reaches the output as it runs, too
+        Assert.Equal("([", probe.Seen);
+        Assert.Equal("([x])", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("t(m) ::= <<(<inner(m); output=\"o\">)>>", false)]
+    [InlineData("t(m) ::= <<(<m:inner(); output=\"o\">)>>", true)]
+    public void TestRenderWritesTemplatesToNamedOutputAsTheyRun(string t, bool mapped) {
+        WriteFile("t.st", t);
+        WriteFile("inner.st", "inner(m) ::= \"[<m>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var named = new StringWriter();
+        var probe = new OutputProbe(named);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<Marker>(probe.Render).Build();
+        object m = mapped ? new[] { new Marker() } : new Marker();
+        var data = StringTemplate.RuntimeVariables().Add("m", m);
+        var output = new StringWriter();
+        renderer.Render(template, data, output, new CollectingErrorListener(), (_, _) => named);
+        // a call or map written to a named output reaches that output as it runs
+        Assert.Equal("[", probe.Seen);
+        Assert.Equal("[x]", named.ToString());
+        Assert.Equal("()", output.ToString());
+    }
+
+    [Fact]
+    public void TestTemplateForOutputWithoutResolverDoesNotRun() {
+        WriteFile("t.st", "t() ::= <<(<inner(); output=\"o\">)>>");
+        WriteFile("inner.st", "inner() ::= \"[<notThere>]\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var listener = new CollectingErrorListener();
+        Assert.Equal("()", Renderer.Render(template, StringTemplate.RuntimeVariables(), listener));
+        // the output has nowhere to go, so the template is not run, and reports nothing of its own
+        Assert.Equal("no output resolver is configured to write o", Assert.Single(listener.Errors).Message);
+    }
+
+    [Fact]
+    public void TestStringRendererDoesNotRenderOutputOfMappedTemplate() {
+        WriteFile("t.st", "t(ss) ::= <<(<ss:inner(); separator=\",\">)>>");
+        WriteFile("inner.st", "inner(s) ::= \"<s>\"");
+        var template = BuildLibrary().FindTemplate("t");
+        Assert.NotNull(template);
+        var renderer = StringTemplate.CreateRendererBuilder().AddAttributeRenderer<string>(Bracket).Build();
+        var data = StringTemplate.RuntimeVariables().Add("ss", new[] { "a", "b" });
+        Assert.Equal("([a],[b])", renderer.Render(template, data));
     }
 
     [Fact]
@@ -248,7 +382,7 @@ public class TestStringTemplate : AbstractParserTester {
     [Fact]
     public void TestRenderRefusesTemplateThatNoLibraryCreated() {
         Assert.Throws<ArgumentException>(() =>
-            Renderer.Render(new ForeignTemplate(), StringTemplate.RuntimeVariables(), TextWriter.Null));
+            Renderer.Render(new ForeignTemplate(), StringTemplate.RuntimeVariables(), TextWriter.Null, new CollectingErrorListener()));
     }
 
     private sealed record Point(int X, int Y);
@@ -280,6 +414,25 @@ public class TestStringTemplate : AbstractParserTester {
         Assert.Equal("[7]", plain.Render(library.GetRequiredTemplate("t"), data));
     }
 
+    [Theory]
+    [InlineData(typeof(ArgumentException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public void TestExceptionInExtensionPointIsReportedAsError(Type exceptionType) {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> { ["t.st"] = "t(n) ::= <<[<n>]>>" })
+            .Build();
+        var thrown = (Exception)Activator.CreateInstance(exceptionType, "renderer failed")!;
+        var renderer = StringTemplate.CreateRendererBuilder()
+            .AddAttributeRenderer<int>((_, _, _) => throw thrown)
+            .Build();
+        var data = StringTemplate.RuntimeVariables().Add("n", 7);
+        // an exception of user code is an error of the render, whatever its type
+        var e = Assert.Throws<TemplateException>(() => renderer.Render(library.GetRequiredTemplate("t"), data));
+        var message = Assert.Single(e.Messages);
+        Assert.Equal(TemplateErrorType.ErrorRunningTemplate, message.ErrorType);
+        Assert.Same(thrown, message.Cause);
+    }
+
     [Fact]
     public void TestRendererOptions() {
         var library = StringTemplate.CreateLibraryBuilder()
@@ -299,6 +452,43 @@ public class TestStringTemplate : AbstractParserTester {
         builder.Configure(options => options.NewLine = "\n");
         var data = StringTemplate.RuntimeVariables().Add("xs", new[] { "aa", "bb", "cc" }).Add("n", 1);
         Assert.Equal("aa,bb,|cc|1@fr-FR", renderer.Render(library.GetRequiredTemplate("t"), data));
+    }
+
+    private sealed record Node(string Value, Node? Next);
+
+    private static Node MakeList(int count) {
+        Node? head = null;
+        for (var i = count; i >= 1; i--) {
+            head = new Node($"{i}", head);
+        }
+        return head!;
+    }
+
+    [Fact]
+    public void TestMaxTemplateDepthLimitsRecursionOverData() {
+        var library = StringTemplate.CreateLibraryBuilder()
+            .AddStrings(new Dictionary<string,string> {
+                ["item.st"] = "item(n) ::= \"<n.Value><if(n.Next)>,<item(n.Next)><endif>\""
+            })
+            .Build();
+        var renderer = StringTemplate.CreateRendererBuilder()
+            .Configure(options => options.MaxTemplateDepth = 3)
+            .Build();
+        // the template nests once per item, so the length of the list decides whether it fits
+        var fits = StringTemplate.RuntimeVariables().Add("n", MakeList(3));
+        Assert.Equal("1,2,3", renderer.Render(library.GetRequiredTemplate("item"), fits));
+        var tooLong = StringTemplate.RuntimeVariables().Add("n", MakeList(4));
+        var e = Assert.Throws<TemplateException>(() => renderer.Render(library.GetRequiredTemplate("item"), tooLong));
+        Assert.Equal(TemplateErrorType.TemplateStackOverflow, Assert.Single(e.Messages).ErrorType);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(TemplateRendererOptions.MaxTemplateDepthLimit + 1)]
+    public void TestMaxTemplateDepthOutOfRange(int depth) {
+        var options = new TemplateRendererOptions();
+        Assert.Throws<ArgumentOutOfRangeException>(() => options.MaxTemplateDepth = depth);
+        Assert.Equal(TemplateRendererOptions.DefaultMaxTemplateDepth, options.MaxTemplateDepth);
     }
 
     [Fact]

@@ -34,7 +34,7 @@ var renderer = StringTemplate.CreateRendererBuilder()
 
 var data = StringTemplate.RuntimeVariables().Add("user", user);
 
-renderer.Render(templates.GetRequiredTemplate("mail/welcome"), data, writer);
+renderer.Render(templates.GetRequiredTemplate("mail/welcome"), data, writer, errors);
 ```
 
 Consequences of the split:
@@ -151,14 +151,15 @@ One library, one renderer and one render call, with defaults for everything and 
   ```csharp
   public interface ITemplateRenderer {
       void Render(ITemplate template, IRuntimeVariables data, TextWriter output,
-                  ITemplateErrorListener? errorListener = null,
+                  ITemplateErrorListener errorListener,
                   OutputResolverDelegate? outputResolver = null);
   }
   ```
 
   `Render` returns nothing: the character count the runtime uses internally is of no use to callers.
   The listener comes before the resolver: more calls pass a listener than a resolver.
-- Extension: `Render(template, data, errorListener = null, outputResolver = null) : string`.
+- Extensions: `Render(template, data, outputResolver = null) : string`, which throws on errors, and
+  `Render(template, data, errorListener, outputResolver = null) : string`, which reports them.
 - The renderer is immutable and shared; each call creates its own `TemplateRuntimeContext`. Until
   stage 2 a render uses today's defaults: `Environment.NewLine`, the current culture, no line width.
 - A template carries the library it came from, which the render uses for full names. A template that
@@ -314,6 +315,12 @@ Record each decision in the last column when it is made, and update the stage it
 | 3 | Which of the duplicate pairs `ITemplateGroup` keeps. | `FindTemplate` and `FindDictionary`, as `ITemplateLookup` does; no listing of template names (2026-11-20). |
 | 4 | What happens when a library built through DI has errors. | They are logged, and asking for the library throws a `TemplateException`, so a broken library fails at startup (2026-11-22). |
 | 4 | Where the renderer's options come from in DI. | `IOptions<TemplateRendererOptions>` first, then the callback (2026-11-22). |
+| 0 | Whether a render into a `TextWriter` can do without a listener. | No: it writes as the templates run, so what it has written cannot be taken back, and the caller decides where errors go. A render without a listener returns a string, which is complete text by nature, and throws a `TemplateException` on errors. Outputs that the `output` option names are written as the templates run either way (2026-11-24). This replaces one `Render` that buffered and threw without a listener, and streamed with one. |
+| Streaming | How a render writes its output. | As the templates run. The top-level template writes into the caller's writer, and a template called or mapped where it is written runs into the same writer and writing controller, so the indentation and anchors in effect apply to it directly. Calls and maps used as values, and those with the `format` option, still render into a string first (2026-11-24). This replaces rendering every called template into a string that its caller then wrote again, applying its own indentation. |
+| Streaming | How a template that does not preserve indentation, such as a `super.` call, runs in a shared controller. | The controller ignores what is pushed while it runs, and what was pushed before still applies; a clone made inside ignores too (2026-11-24). A template written as text in an indirect position keeps using `NoIndentWritingController`, which indents nothing. |
+| Streaming | Whether attribute renderers apply to what a template writes. | No: renderers render values, and the text a called or mapped template writes is not rendered again. The `format` option on a call or map renders that text, as `<(t()); format="cap">` does (2026-11-24). Before, the text was rendered again whenever it was written as a string. |
+| Streaming | What happens when a template writes to a named output from inside text that is being written to the same output. | It is an error, `OutputAlreadyOpen`, and the inner write is skipped (2026-11-25). Writing the output from inside itself depends on the resolver and the platform, and before streaming it gave an order that no one chose. Counting how many writes hold the output open, and writing the inner text where it is, was considered; the error leaves that option open. |
+| Streaming | Whether a call or map for a named output runs when there is no resolver. | No: `NoOutputResolver` is reported, and the template does not run, so it reports nothing of its own (2026-11-25). |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
 
 ## After the plan

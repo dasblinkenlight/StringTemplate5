@@ -27,29 +27,26 @@ internal sealed class TemplateRenderer : ITemplateRenderer {
         ITemplate template,
         IRuntimeVariables data,
         TextWriter output,
-        ITemplateErrorListener? errorListener = null,
+        ITemplateErrorListener errorListener,
         OutputResolverDelegate? outputResolver = null
     ) {
         // the runtime knows only the templates that libraries create
         if (template is not CompiledTemplateInfo templateInfo) {
             throw new ArgumentException("The template does not come from a template library.", nameof(template));
         }
-        CollectingErrorListener? collector = null;
         // a template calls others by their full names through the library it comes from
         var context = new TemplateRuntimeContext(
             new AutoIndentWritingController(_options.NewLine, _options.LineWidth),
-            errorListener ?? (collector = new CollectingErrorListener()),
+            errorListener,
             adaptorLookup: _adaptors.TryGetValue,
             rendererLookup: _renderers.TryGetValue,
             templateLookup: templateInfo.ResolveFrom.RootLookup,
             variableLookup: data.TryGetValue,
             culture: _options.Culture,
             newLine: _options.NewLine,
-            outputResolver: outputResolver);
-        output.Write(context.RunTopLevelTemplate(templateInfo));
-        if (collector is { HasErrors: true }) {
-            throw new TemplateException("rendering", collector.Errors);
-        }
+            outputResolver: outputResolver,
+            maxTemplateDepth: _options.MaxTemplateDepth);
+        context.RunTopLevelTemplate(templateInfo, output);
     }
 
 }

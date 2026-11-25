@@ -347,6 +347,20 @@ public class TestGroupSyntax : AbstractParserTester {
     }
 
     [Fact]
+    public void TestMissingTemplateUsedAsValueCausesRuntimeError() {
+        // a call used as a value runs into a string; a missing template gives an empty one
+        const string templates = """
+            main() ::= "<g(f())>"
+            g(x) ::= "[<x>]"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext();
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.Equal("[]", Render(st, ctx, expectErrors: true));
+        Assert.Equal(["no such template: f"], Errors);
+    }
+
+    [Fact]
     public void TestZipRotateExtraArgs() {
         const string templates = """
             main(x, y) ::= <<
@@ -377,6 +391,22 @@ public class TestGroupSyntax : AbstractParserTester {
         Assert.True(group.TryGetTemplate("main", out var st));
         var result = Render(st, ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("x=\"a\"", "[a1-a2-]")]
+    [InlineData("y=\"a\"", "[1a-2a-]")]
+    [InlineData("y=\"b\", x=\"a\"", "[ab1ab2]")]
+    public void TestMapWithNamedExtraArgs(string args, string expected) {
+        // named arguments go to their parameters, and the mapped value fills the first parameter left
+        var templates = $$"""
+            main(xs) ::= <<[<xs:t({{args}})>]>>
+            t(x, y, z="-") ::= "<x><y><z>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("xs", new[] { "1", "2" })));
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.Equal(expected, Render(st, ctx));
     }
 
     [Fact]

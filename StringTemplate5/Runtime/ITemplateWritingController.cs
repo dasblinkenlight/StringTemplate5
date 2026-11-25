@@ -29,6 +29,15 @@ internal interface ITemplateWritingController {
      */
     void PopIndentation();
 
+    /** Start ignoring what is pushed from here on: indentation and anchor points pushed while this is on
+     *  add nothing, while those pushed before still apply. Calls nest, and each is ended by EndIgnoringIndentation.
+     */
+    void BeginIgnoringIndentation();
+
+    /** End what the matching BeginIgnoringIndentation started.
+     */
+    void EndIgnoringIndentation();
+
     /** Mark the current column as a temporary anchor point.
      */
     void PushAnchorPoint();
@@ -46,7 +55,7 @@ internal interface ITemplateWritingController {
 
     /** Write a wrapping string.
      */
-    int WriteWrap(TextWriter writer, string wrap);
+    int WriteWrap(TextWriter writer, string? wrap);
 
     /** Write a separator string.
      */

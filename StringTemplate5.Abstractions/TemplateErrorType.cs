@@ -14,6 +14,7 @@ public enum TemplateErrorType {
     ExpectingString,
     CantImport,
     InvalidTemplateNameSpecifier,
+    TemplateStackOverflow,
     // Compile-time syntax/semantic errors
     SyntaxError,
     InvalidCharacter,
@@ -49,6 +50,7 @@ public enum TemplateErrorType {
     DictionaryNotPublic,
     UnreachableTemplate,
     NoOutputResolver,
+    OutputAlreadyOpen,
     // Run-time errors
     WriteIoError
 }
@@ -70,6 +72,7 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.ExpectingString] = "function {0} expects a string not {1}",
         [TemplateErrorType.CantImport] = "can't find template(s) in import \"{0}\"",
         [TemplateErrorType.InvalidTemplateNameSpecifier] = "invalid template name specifier in indirect template invocation",
+        [TemplateErrorType.TemplateStackOverflow] = "Template stack overflow: {0}",
         [TemplateErrorType.SyntaxError] = "{0}",
         [TemplateErrorType.InvalidCharacter] = "invalid character '{0}'",
         [TemplateErrorType.InvalidEscapeSequence] = "invalid escape sequence '\\{0}'",
@@ -104,6 +107,7 @@ public static class TemplateErrorTypeExtensions {
         [TemplateErrorType.DictionaryNotPublic] = "dictionary {0} is not public",
         [TemplateErrorType.UnreachableTemplate] = "template {0} is not public and is never used",
         [TemplateErrorType.NoOutputResolver] = "no output resolver is configured to write {0}",
+        [TemplateErrorType.OutputAlreadyOpen] = "output {0} is already being written, and cannot be written from inside itself",
         [TemplateErrorType.WriteIoError] = "error writing output caused by"
     };
 

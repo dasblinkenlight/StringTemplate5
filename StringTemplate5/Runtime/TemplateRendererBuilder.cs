@@ -57,7 +57,8 @@ internal sealed class TemplateRendererBuilder : ITemplateRendererBuilder {
         new TemplateRendererOptions {
             Culture = _options.Culture,
             NewLine = _options.NewLine,
-            LineWidth = _options.LineWidth
+            LineWidth = _options.LineWidth,
+            MaxTemplateDepth = _options.MaxTemplateDepth
         });
 
     private static TypeRegistry<T> Copy<T>(TypeRegistry<T> registry) => new(registry.ToArray());

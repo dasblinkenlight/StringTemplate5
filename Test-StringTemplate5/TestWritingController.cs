@@ -34,4 +34,58 @@ public class TestWritingController {
         Assert.Equal("x\ny", cloneWriter.ToString());
     }
 
+    [Fact]
+    public void TestIndentationPushedWhileIgnoringAddsNothing() {
+        var controller = new AutoIndentWritingController("\n");
+        using var writer = new StringWriter();
+        controller.PushIndentation("  ");
+        controller.BeginIgnoringIndentation();
+        controller.BeginIgnoringIndentation();
+        controller.EndIgnoringIndentation();
+        // still ignoring: the calls nest
+        controller.PushIndentation("    ");
+        controller.Write(writer, "a\nb", null);
+        controller.PopIndentation();
+        controller.EndIgnoringIndentation();
+        // what was pushed before ignoring applies throughout, and what is pushed afterward applies again
+        controller.PushIndentation("    ");
+        controller.Write(writer, "\nc", null);
+        Assert.Equal("  a\n  b\n      c", writer.ToString());
+    }
+
+    [Fact]
+    public void TestAnchorPointPushedWhileIgnoringRepeatsTheOneInEffect() {
+        var controller = new AutoIndentWritingController("\n");
+        using var writer = new StringWriter();
+        controller.Write(writer, "ab", null);
+        controller.PushAnchorPoint();
+        controller.Write(writer, "cd", null);
+        controller.BeginIgnoringIndentation();
+        controller.PushAnchorPoint();
+        controller.Write(writer, "\ne", null);
+        Assert.Equal("abcd\n  e", writer.ToString());
+    }
+
+    [Fact]
+    public void TestAnchorPointPushedWhileIgnoringWithoutOneInEffect() {
+        var controller = new AutoIndentWritingController("\n");
+        using var writer = new StringWriter();
+        controller.Write(writer, "ab", null);
+        controller.BeginIgnoringIndentation();
+        controller.PushAnchorPoint();
+        controller.Write(writer, "\nc", null);
+        Assert.Equal("ab\nc", writer.ToString());
+    }
+
+    [Fact]
+    public void TestCloneOfIgnoringControllerIgnoresIndentation() {
+        var controller = new AutoIndentWritingController("\n");
+        controller.BeginIgnoringIndentation();
+        var clone = controller.Clone();
+        using var writer = new StringWriter();
+        clone.PushIndentation("  ");
+        clone.Write(writer, "a\nb", null);
+        Assert.Equal("a\nb", writer.ToString());
+    }
+
 }

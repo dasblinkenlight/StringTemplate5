@@ -36,6 +36,15 @@ public class TestOutputRedirect : AbstractParserTester {
     }
 
     [Fact]
+    public void TestOutputOfMap() {
+        // all the items of the map go to the output, with their separators
+        const string templates = """t(xs) ::= <<[<xs:{x | (<x>)}; separator=",", output="o">]>>""";
+        var result = RenderWithOutputs(templates, "t", ("xs", new[] { "a", "b" }));
+        Assert.Equal("[]", result);
+        Assert.Equal("(a),(b)", _outputs["o"]);
+    }
+
+    [Fact]
     public void TestOutputWrittenTwiceIsAddedTo() {
         const string templates = """t(a, b) ::= <<[<a; output="log"><b; output="log">]>>""";
         var result = RenderWithOutputs(templates, "t", ("a", "1"), ("b", "2"));
@@ -83,15 +92,18 @@ public class TestOutputRedirect : AbstractParserTester {
 
     [Fact]
     public void TestOutputInsideItself() {
-        // outer(x) runs before its text is written to o, so the inner writing of o comes first,
-        // and the outer one adds to it, as it would to a file
+        // outer(x) is written to o as it runs, so writing o from inside it is an error, and is skipped
         const string templates = """
             t(x) ::= <<(<outer(x); output="o">)>>
             outer(x) ::= <<[<x; output="o">]>>
             """;
-        var result = RenderWithOutputs(templates, "t", ("x", "v"));
-        Assert.Equal("()", result);
-        Assert.Equal("v[]", _outputs["o"]);
+        var group = ParseGroup(templates);
+        Assert.True(group.TryGetTemplate("t", out var st));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "v")),
+            outputResolver: new InMemoryOutputResolver(_outputs).Open);
+        Assert.Equal("()", Render(st, ctx, expectErrors: true));
+        Assert.Equal("[]", _outputs["o"]);
+        Assert.Equal(["output o is already being written, and cannot be written from inside itself"], Errors);
     }
 
     [Fact]

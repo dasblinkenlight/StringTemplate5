@@ -20,6 +20,11 @@ internal class AutoIndentWritingController : ITemplateWritingController {
 
     private int _column;
 
+    // how many BeginIgnoringIndentation calls have not been ended yet
+    private int _ignoringIndentation;
+
+    private bool IsIgnoringIndentation => _ignoringIndentation != 0;
+
     private bool AtStartOfLine => _column == 0;
 
     public AutoIndentWritingController(string? newline, int? lineWidth = null) {
@@ -35,6 +40,8 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         LineWidth = other.LineWidth;
         // Don't copy anchors, because outer controller deals with them.
         _column = other._column;
+        // what the clone pushes is ignored too, because it is written inside what the original ignores
+        _ignoringIndentation = other._ignoringIndentation;
     }
 
     public virtual ITemplateWritingController Clone() => new AutoIndentWritingController(this);
@@ -48,7 +55,9 @@ internal class AutoIndentWritingController : ITemplateWritingController {
 
     public void PushIndentation(string indent) {
         _indentPositions.Push(_currentIndent.Length);
-        _currentIndent.Append(indent);
+        if (!IsIgnoringIndentation) {
+            _currentIndent.Append(indent);
+        }
     }
 
     public void PopIndentation() {
@@ -56,12 +65,20 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         _currentIndent.Remove(posToRemove, _currentIndent.Length - posToRemove);
     }
 
-    public void PushAnchorPoint() => _anchors.Push(_column);
+    public void BeginIgnoringIndentation() => _ignoringIndentation++;
+
+    public void EndIgnoringIndentation() => _ignoringIndentation--;
+
+    // an anchor point pushed while ignoring repeats the one in effect, so it changes nothing
+    public void PushAnchorPoint() => _anchors.Push(IsIgnoringIndentation ? CurrentAnchor : _column);
+
+    // the anchor point in effect; with none, 0 pads no line
+    private int CurrentAnchor => _anchors.TryPeek(out var anchor) ? anchor : 0;
 
     public void PopAnchorPoint() => _anchors.Pop();
 
     public int Write(TextWriter writer, string str, string? wrap) {
-        var n = wrap != null ? WriteWrap(writer, wrap) : 0;
+        var n = WriteWrap(writer, wrap);
         var valueLength = str.Length;
         var newlineLength = NewLine.Length;
         for (var i = 0; i < valueLength; i++) {
@@ -90,13 +107,16 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         return n;
     }
 
-    public int WriteWrap(TextWriter writer, string wrap) {
+    public int WriteWrap(TextWriter writer, string? wrap) {
+        // wrap is optional
+        if (wrap == null) {
+            return 0;
+        }
         // if we want to wrap, but already at the start of the line (last char was \n)
         // or we have not hit or exceeded the threshold, do not write a wrap.
         if (LineWidth == ITemplateWritingController.NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
             return 0;
         }
-
         // ok to wrap
         // Walk wrap string and look for A\nB.  Spit out A\n
         // then spit indent or anchor, whichever is larger,

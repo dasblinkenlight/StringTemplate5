@@ -90,6 +90,11 @@ internal sealed class TemplateRuntimeContext {
 
     private readonly HashSet<string> _writtenOutputs = [];
 
+    // the named outputs being written by templates on the stack
+    private readonly HashSet<string> _openOutputs = [];
+
+    private readonly int _maxTemplateDepth;
+
     public ITemplateErrorListener ErrorListener { get; }
 
     private ITemplateWritingController NoIndentController =>
@@ -104,7 +109,8 @@ internal sealed class TemplateRuntimeContext {
         RuntimeVariableLookupDelegate? variableLookup = null,
         CultureInfo? culture = null,
         string? newLine = null,
-        OutputResolverDelegate? outputResolver = null
+        OutputResolverDelegate? outputResolver = null,
+        int maxTemplateDepth = TemplateRendererOptions.DefaultMaxTemplateDepth
     ) {
         // nothing is written before a template runs, which brings a writer of its own
         _output = new OutputScope(TextWriter.Null, controller, null);
@@ -116,6 +122,7 @@ internal sealed class TemplateRuntimeContext {
         _culture = culture ?? CultureInfo.CurrentCulture;
         NewLine = newLine ?? Environment.NewLine;
         _outputResolver = outputResolver;
+        _maxTemplateDepth = maxTemplateDepth;
     }
 
     // Writes the object where the template is being written, or to the output that the output option names.
@@ -123,22 +130,38 @@ internal sealed class TemplateRuntimeContext {
     // Writes text of the template itself
     public int WriteText(string text) => _output.Controller.Write(_output.Writer, text, wrap:null);
 
-    public int WriteObjectWithOptions(object? obj, string?[]? options) {
+    public int WriteObjectWithOptions(object? obj, string?[]? options) =>
+        ResolveOutputAndWrite(options, () => WriteObjectWithAnchor(obj, options));
+
+    // Writes where the template is being written, and returns how many characters that produced.
+    // If the options specify an output, write to that output in a new scope, and return 0,
+    // because the current output stays unchanged.
+    // If there is no resolver for a name, or we try to open an output that is already open recursively,
+    // nothing is written, and an error is reported.
+    private int ResolveOutputAndWrite(string?[]? options, Func<int> write) {
         var outputName = options?[(int)RenderOption.Output];
         if (outputName == null) {
-            return WriteObjectWithAnchor(obj, options);
+            return write();
         }
         var resolver = _outputResolver;
         if (resolver == null) {
             ErrorListener.RuntimeError(TemplateErrorType.NoOutputResolver, null, outputName);
             return 0;
         }
-        WriteInScope(
-            () => new NamedOutputScope(
-                resolver(outputName, append: !_writtenOutputs.Add(outputName)),
-                new AutoIndentWritingController(NewLine, _output.Controller.LineWidth),
-                _output),
-            () => WriteObjectWithAnchor(obj, options));
+        if (!_openOutputs.Add(outputName)) {
+            ErrorListener.RuntimeError(TemplateErrorType.OutputAlreadyOpen, null, outputName);
+            return 0;
+        }
+        try {
+            WriteInScope(() =>
+                new NamedOutputScope(
+                    resolver(outputName, append: !_writtenOutputs.Add(outputName)),
+                    new AutoIndentWritingController(NewLine, _output.Controller.LineWidth),
+                    _output),
+                write);
+        } finally {
+            _openOutputs.Remove(outputName);
+        }
         return 0;
     }
 
@@ -224,12 +247,78 @@ internal sealed class TemplateRuntimeContext {
 
     public object? GetFrameAttribute(int index) => _topFrame[index];
 
+    // Runs a map whose text is used as a value: the text of each item, and null for an item whose values are all null
     public IList<string?> ApplyTemplate(
         object[] inputs,
         CompiledTemplateInfo[] templates,
         TemplateArguments[] extraArgs,
         bool preserveIndentation
     ) {
+        var res = new List<string?>();
+        foreach (var call in MapCalls(inputs, templates, extraArgs)) {
+            if (call == null) {
+                res.Add(null);
+                continue;
+            }
+            using var writer = new StringWriter();
+            RunMapCall(call.Value, writer, MakeNestedController(preserveIndentation));
+            res.Add(writer.ToString());
+        }
+        return res;
+    }
+
+    // Runs a map without buffering, while keeping indentation. The separator and null options work as usual.
+    public int WriteTemplateMap(
+        object[] inputs,
+        CompiledTemplateInfo[] templates,
+        TemplateArguments[] extraArgs,
+        string?[]? options
+    ) => ResolveOutputAndWrite(options, () => WriteTemplateMapInScope(inputs, templates, extraArgs, options));
+
+    private int WriteTemplateMapInScope(
+        object[] inputs,
+        CompiledTemplateInfo[] templates,
+        TemplateArguments[] extraArgs,
+        string?[]? options
+    ) {
+        var separator = options?[(int)RenderOption.Separator];
+        var nullRepresentation = options?[(int)RenderOption.Null];
+        var wrap = options?[(int)RenderOption.Wrap];
+        var needAnchor = options?[(int)RenderOption.Anchor] != null;
+        var controller = _output.Controller;
+        if (needAnchor) {
+            controller.PushAnchorPoint();
+        }
+        var n = 0;
+        var seenAValue = false;
+        foreach (var call in MapCalls(inputs, templates, extraArgs)) {
+            if (call == null && nullRepresentation == null) {
+                continue;
+            }
+            if (seenAValue && separator != null) {
+                n += controller.WriteSeparator(_output.Writer, separator);
+            }
+            // a null item is written as a value, which wraps by itself
+            var nw = call == null
+                ? WriteObject(null, options)
+                : WriteWrap(wrap) + RunMapCall(call.Value, _output.Writer, controller);
+            seenAValue |= nw > 0;
+            n += nw;
+        }
+        if (needAnchor) {
+            controller.PopAnchorPoint();
+        }
+        return n;
+    }
+
+    private int WriteWrap(string? wrap) => _output.Controller.WriteWrap(_output.Writer, wrap);
+
+    // Represents one call of a map: the template for an item, and the arguments it gets
+    private readonly record struct MapCall(CompiledTemplateInfo TemplateInfo, TemplateArguments Args, int IterationNumber);
+
+    // The calls of a map, one per item, in order, with null for an item whose values are all null. If the templates
+    // do not take the arguments, that is reported, and there are no calls.
+    private IEnumerable<MapCall?> MapCalls(object[] inputs, CompiledTemplateInfo[] templates, TemplateArguments[] extraArgs) {
         Debug.Assert(templates.Length != 0);
         Debug.Assert(extraArgs.Length == templates.Length);
         var enumerators = inputs.Select(Builtin.GetEnumeratorOrSingleton).ToArray();
@@ -237,7 +326,7 @@ internal sealed class TemplateRuntimeContext {
         if (numParams.Length != 1) {
             ErrorListener.RuntimeError(TemplateErrorType.InconsistentFormalParameters,
                 null, string.Join(", ", numParams));
-            return [];
+            yield break;
         }
         // all templates in a rotation group must match the number of explicit parameters with extra args
         foreach (var (template, args) in templates.Zip(extraArgs, (t, a) => (t.Template, a))) {
@@ -248,12 +337,11 @@ internal sealed class TemplateRuntimeContext {
                         TemplateErrorType.AnonMapArgumentCountMismatch :
                         TemplateErrorType.MapArgumentCountMismatch,
                     null, template.Parameters.Count, enumerators.Length);
-                return [];
+                yield break;
             }
         }
         // iterate until none of the iterators can produce a value
         var iterationCount = 0;
-        var res = new List<string?>();
         var arguments = new object?[enumerators.Length];
         while (true) {
             var allEmpty = true;
@@ -269,24 +357,25 @@ internal sealed class TemplateRuntimeContext {
                 }
             }
             if (allEmpty) {
-                break;
+                yield break;
             }
             if (allNull) {
-                res.Add(null);
+                yield return null;
                 continue;
             }
-            var templateInfo = templates[iterationCount % templates.Length];
-            var template = templateInfo.Template;
-            var amendedArgs = extraArgs[iterationCount % templates.Length].Amend(arguments);
-            using var writer = new StringWriter();
-            var argsObj = BuildFrameForTemplate(templateInfo, amendedArgs, takesVariables: false);
-            ExecuteTemplate(template,
-                templateInfo.DefinedIn,
-                templateInfo.ResolveFrom,
-                writer, MakeNestedController(preserveIndentation), argsObj, iterationCount++);
-            res.Add(writer.ToString());
+            // a map over several templates, as in <xs:a(),b()>, takes them in turn: a for the first item, b for
+            // the second, and again for the third; items whose values are all null do not take a turn
+            var templateIndex = iterationCount % templates.Length;
+            yield return new MapCall(templates[templateIndex], extraArgs[templateIndex].Amend(arguments), iterationCount++);
         }
-        return res;
+    }
+
+    private int RunMapCall(MapCall call, TextWriter writer, ITemplateWritingController controller) {
+        var locals = BuildFrameForTemplate(call.TemplateInfo, call.Args, takesVariables: false);
+        return ExecuteTemplate(call.TemplateInfo.Template,
+            call.TemplateInfo.DefinedIn,
+            call.TemplateInfo.ResolveFrom,
+            writer, controller, locals, call.IterationNumber);
     }
 
     public object? GetAttribute(string name, bool skipDictionaries = false) {
@@ -356,14 +445,72 @@ internal sealed class TemplateRuntimeContext {
     public CompiledTemplateInfo BindSubtemplate(CompiledTemplate subtemplate) =>
         _topFrame.BindSubtemplate(subtemplate);
 
-    public string RunTopLevelTemplate(CompiledTemplateInfo templateInfo) => RunTemplate(
-        templateInfo, TemplateArguments.Empty, preserveIndentation: true, isTopLevel: true);
+    // Runs the template of a render, which takes its parameters from the variables, and writes it to the output
+    // as it runs
+    public void RunTopLevelTemplate(CompiledTemplateInfo templateInfo, TextWriter output) {
+        try {
+            var locals = BuildFrameForTemplate(templateInfo, TemplateArguments.Empty, takesVariables: true);
+            ExecuteTemplateAndReportErrors(templateInfo.Template, templateInfo,
+                output, MakeNestedController(preserveIndentation: true), locals, iterationNumber: 0);
+        } catch (TemplateStackOverflowException e) {
+            // nesting that is too deep ends the whole render, and is reported once
+            ErrorListener.RuntimeError(TemplateErrorType.TemplateStackOverflow, null, e.TemplateStack);
+        }
+    }
 
+    // Runs a template that a template writes where it is, straight into the output it is written to; the template
+    // goes on with the indentation in effect, and without the indentation it pushes itself unless it preserves it
+    public int WriteTemplateCall(
+        CompiledTemplateInfo? templateInfo,
+        TemplateArguments args,
+        bool preserveIndentation,
+        int iterationNumber,
+        string?[]? options
+    ) {
+        if (templateInfo == null) {
+            return 0;
+        }
+        return ResolveOutputAndWrite(options,
+            () => WriteTemplateCallInScope(templateInfo, args, preserveIndentation, iterationNumber, options));
+    }
+
+    private int WriteTemplateCallInScope(
+        CompiledTemplateInfo templateInfo,
+        TemplateArguments args,
+        bool preserveIndentation,
+        int iterationNumber,
+        string?[]? options
+    ) {
+        Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
+        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: false);
+        var controller = _output.Controller;
+        // the anchor is pushed before indentation is ignored, so that it applies
+        var needAnchor = options?[(int)RenderOption.Anchor] != null;
+        if (needAnchor) {
+            controller.PushAnchorPoint();
+        }
+        var n = WriteWrap(options?[(int)RenderOption.Wrap]);
+        if (!preserveIndentation) {
+            controller.BeginIgnoringIndentation();
+        }
+        try {
+            return n + ExecuteTemplateAndReportErrors(templateInfo.Template, templateInfo,
+                _output.Writer, controller, locals, iterationNumber);
+        } finally {
+            if (!preserveIndentation) {
+                controller.EndIgnoringIndentation();
+            }
+            if (needAnchor) {
+                controller.PopAnchorPoint();
+            }
+        }
+    }
+
+    // Runs a template whose text is used as a value
     public string RunTemplate(
         CompiledTemplateInfo? templateInfo,
         TemplateArguments args,
         bool preserveIndentation,
-        bool isTopLevel,
         int iterationNumber = 0
     ) {
         if (templateInfo == null) {
@@ -371,7 +518,7 @@ internal sealed class TemplateRuntimeContext {
         }
         var template = templateInfo.Template;
         Debug.Assert(args.ArgNames == null || args.ArgNames.Length == args.Arguments.Length);
-        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: isTopLevel);
+        var locals = BuildFrameForTemplate(templateInfo, args, takesVariables: false);
         return ExecuteTemplateToString(template, templateInfo, preserveIndentation, locals, iterationNumber);
     }
 
@@ -382,7 +529,6 @@ internal sealed class TemplateRuntimeContext {
         object?[] locals
     ) => ExecuteTemplateToString(template, declaringTemplate, preserveIndentation: true, locals, iterationNumber: 0);
 
-    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises
     private string ExecuteTemplateToString(
         CompiledTemplate template,
         CompiledTemplateInfo binding,
@@ -391,17 +537,32 @@ internal sealed class TemplateRuntimeContext {
         int iterationNumber
     ) {
         using var writer = new StringWriter();
+        ExecuteTemplateAndReportErrors(template, binding,
+            writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
+        return writer.ToString();
+    }
+
+    // Runs a template in the defined-in and resolve-from groups of the given template instance, reporting errors it raises;
+    // returns how many characters it wrote, which is 0 for a template that fails
+    private int ExecuteTemplateAndReportErrors(
+        CompiledTemplate template,
+        CompiledTemplateInfo binding,
+        TextWriter writer,
+        ITemplateWritingController controller,
+        object?[] locals,
+        int iterationNumber
+    ) {
         try {
-            ExecuteTemplate(template,
+            return ExecuteTemplate(template,
                 binding.DefinedIn,
                 binding.ResolveFrom,
-                writer, MakeNestedController(preserveIndentation), locals, iterationNumber);
-        } catch (InvalidOperationException) {
+                writer, controller, locals, iterationNumber);
+        } catch (TemplateStackOverflowException) {
             throw;
         } catch (Exception e) {
             ErrorListener.RuntimeError(TemplateErrorType.ErrorRunningTemplate, e, template.Name, e.Message);
+            return 0;
         }
-        return writer.ToString();
     }
 
     public string? ToString(object? value) {
@@ -487,6 +648,21 @@ internal sealed class TemplateRuntimeContext {
                     unassignedCount--;
                 }
             }
+            // the arguments after the named ones, which a map adds, fill the parameters not named, in order
+            var paramIndex = 0;
+            for (var i = args.ArgNames.Length; i < args.Arguments.Length; ++i) {
+                while (includedInNames[paramIndex]) {
+                    paramIndex++;
+                    // The number of arguments does not exceed the number of parameters, and each name takes
+                    // at most one parameter, leaving an unnamed parameter for each unnamed argument
+                    Debug.Assert(paramIndex < includedInNames.Length);
+                }
+                locals[paramIndex] = args.Arguments[i];
+                assigned[paramIndex] = true;
+                Debug.Assert(unassignedCount > 0);
+                unassignedCount--;
+                paramIndex++;
+            }
         }
         // assign pass-through values ahead of the defaults
         var missingPassThroughNames = new HashSet<string>();
@@ -567,10 +743,14 @@ internal sealed class TemplateRuntimeContext {
         object?[] locals,
         int iterationCount
     ) {
-        _topFrame = new ContextFrame(template,
+        var frame = new ContextFrame(template,
             definedIn,
             resolveFrom,
             locals, _topFrame);
+        if (frame.Depth > _maxTemplateDepth) {
+            throw new TemplateStackOverflowException(frame.GetEnclosingInstanceStackString());
+        }
+        _topFrame = frame;
         try {
             return WriteInScope(
                 () => new OutputScope(writer, controller, _output),
@@ -600,7 +780,10 @@ internal sealed class TemplateRuntimeContext {
     private sealed class ContextFrame {
 
         public ContextFrame? Parent { get; }
-        private readonly int _stackDepth;
+
+        // how many templates run inside one another here; the root frame runs none
+        public int Depth { get; }
+
         private readonly CompiledTemplate _template;
         private readonly TemplateGroup _definedIn;
         private readonly TemplateGroup _resolveFrom;
@@ -615,10 +798,7 @@ internal sealed class TemplateRuntimeContext {
             _resolveFrom = resolveFrom;
             _locals = locals;
             Parent = parent;
-            _stackDepth = (parent?._stackDepth ?? 0) + 1;
-            if (_stackDepth > 150) {
-                throw new InvalidOperationException($"Template stack overflow: {GetEnclosingInstanceStackString()}");
-            }
+            Depth = parent == null ? 0 : parent.Depth + 1;
         }
 
         public object? this[int index] => _locals[index];
@@ -685,10 +865,10 @@ internal sealed class TemplateRuntimeContext {
          *  a String of these instance names in order from topmost to lowest;
          *  here that would be "[z y x]".
          */
-        private string GetEnclosingInstanceStackString() {
-            var names = new string[_stackDepth];
+        public string GetEnclosingInstanceStackString() {
+            var names = new string[Depth + 1];
             var p = this;
-            var i = _stackDepth-1;
+            var i = Depth;
             while (p != null) {
                 names[i--] = p._template.Name;
                 p = p.Parent;

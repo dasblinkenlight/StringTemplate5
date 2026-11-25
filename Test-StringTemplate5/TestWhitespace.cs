@@ -640,4 +640,36 @@ public class TestWhitespace : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
+    [Fact]
+    public void TestNewlineInIfCountsTextBeforeIf() {
+        // the line has text before the if, so the newline inside the branch is written
+        const string template = "Hello <if(x)><y>\n<endif>!";
+        var ctx = MakeRuntimeContext(newLine: "\n", runtimeVars: MakeRuntimeVariables(("x", true)));
+        const string expecting = "Hello \n!";
+        var result = Render(template, ["x", "y"], ctx);
+        Assert.Equal(expecting, result);
+    }
+
+    [Theory]
+    [InlineData("Hello <if(x)>a<else><y>\n<endif>!")]
+    [InlineData("Hello <if(x)>a<elseif(z)><y>\n<endif>!")]
+    [InlineData("Hello <if(z)><if(z)><y>\n<endif><endif>!")]
+    public void TestNewlineInOtherBranchesCountsTextBeforeIf(string template) {
+        // else, elseif and nested branches count the current line like the if branch
+        var ctx = MakeRuntimeContext(newLine: "\n", runtimeVars: MakeRuntimeVariables(("z", true)));
+        const string expecting = "Hello \n!";
+        var result = Render(template, ["x", "y", "z"], ctx);
+        Assert.Equal(expecting, result);
+    }
+
+    [Fact]
+    public void TestNewlineInIfEndsLineBeforeEmptyExpression() {
+        // the branch ends the line, so the line with only an empty expression after it gives no output
+        const string template = "<if(x)>a\n<endif><y>\nend";
+        var ctx = MakeRuntimeContext(newLine: "\n", runtimeVars: MakeRuntimeVariables(("x", true)));
+        const string expecting = "a\nend";
+        var result = Render(template, ["x", "y"], ctx);
+        Assert.Equal(expecting, result);
+    }
+
 }
