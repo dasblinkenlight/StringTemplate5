@@ -321,6 +321,7 @@ Record each decision in the last column when it is made, and update the stage it
 | Streaming | Whether attribute renderers apply to what a template writes. | No: renderers render values, and the text a called or mapped template writes is not rendered again. The `format` option on a call or map renders that text, as `<(t()); format="cap">` does (2026-11-24). Before, the text was rendered again whenever it was written as a string. |
 | Streaming | What happens when a template writes to a named output from inside text that is being written to the same output. | It is an error, `OutputAlreadyOpen`, and the inner write is skipped (2026-11-25). Writing the output from inside itself depends on the resolver and the platform, and before streaming it gave an order that no one chose. Counting how many writes hold the output open, and writing the inner text where it is, was considered; the error leaves that option open. |
 | Streaming | Whether a call or map for a named output runs when there is no resolver. | No: `NoOutputResolver` is reported, and the template does not run, so it reports nothing of its own (2026-11-25). |
+| Sources | Which of a folder and a group file of the same name (`p/` and `p.stg`) is used. | The folder, and the group file is reported once with the warning `GroupFileHiddenByFolder` (2026-11-25). Only the name next to a folder needs checking, and only when that group file exists: everything under the folder stays visible, so nothing deeper is affected. This reverses ST4, which lets the group file win, as the ported test `TestCantSeeGroupDirIfGroupFileOfSameName` showed; the test is now `TestCantSeeGroupFileIfGroupDirOfSameName`. It replaces a partial precedence: the group file hid the folder's templates, but not its dictionary files, which were attributed to the group file's group, or its subfolders. |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
 
 ## After the plan
@@ -330,8 +331,6 @@ Record each decision in the last column when it is made, and update the stage it
 
 ## Known rough edges, outside this plan
 
-- A folder next to a group file of the same name (`p/` and `p.stg`): the folder's files cannot be
-  reached, and a dictionary file in it is attributed to the group file's group.
 - Before a freeze, a template file found by its path is compiled twice, so its compile errors are
   reported twice.
 - A frozen lookup still takes its lock on reads.
