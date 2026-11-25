@@ -204,14 +204,15 @@ public class TestAggregateLookup : AbstractParserTester {
 
     [Fact]
     public void TestLoadAllGroupsWithGroupFileNamedAsFolder() {
-        // the group file takes the name, so the folder is not a group of its own
+        // the folder takes the name, so the group file is not a group of its own
         WriteFile("p.stg", "x() ::= \"x\"");
         WriteFile(Path.Combine("p", "y.st"), "y() ::= \"y\"");
         var lookup = MakeFilesystemLookup();
         var groups = lookup.LoadAllGroups();
         Assert.Equal(2, groups.Count);
         Assert.Contains(lookup.FindTemplateGroup("p"), groups);
-        Assert.DoesNotContain(groups, g => g.TryGetTemplate("y", out _));
+        Assert.DoesNotContain(groups, g => g.TryGetTemplate("x", out _));
+        Assert.Contains("p.stg", Assert.Single(Warnings));
     }
 
     [Fact]
@@ -334,6 +335,41 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.True(group.TryGetTemplate("a", out var st));
         var ctx = MakeRuntimeContext();
         Assert.Equal("[group value]", Render(st, ctx));
+    }
+
+    // A folder next to a group file of the same name wins: the group file is hidden, with a warning
+    private void WriteFolderNextToGroupFile() {
+        WriteFile("p.stg", "x() ::= \"group x\"\ng() ::= \"group g\"");
+        WriteFile(Path.Combine("p", "x.st"), "public x() ::= \"folder x\"");
+        WriteFile(Path.Combine("p", "d.std"), "public d ::= [\"k\":\"folder d\"]");
+    }
+
+    [Fact]
+    public void TestFolderHidesGroupFileOfTheSameName() {
+        WriteFolderNextToGroupFile();
+        var lookup = MakeFilesystemLookup();
+        var x = lookup.FindTemplate("p/x");
+        Assert.NotNull(x);
+        Assert.Equal("folder x", Render(x, MakeRuntimeContext()));
+        Assert.Null(lookup.FindTemplate("p/g"));
+        // a dictionary file of the folder belongs to the folder's group
+        var d = lookup.FindDictionaryInfo("p/d");
+        Assert.NotNull(d);
+        Assert.Same(lookup.FindTemplateGroup("p"), d.Group.Value);
+        // the group file is reported once, however many lookups find it hidden
+        Assert.Contains("p.stg", Assert.Single(Warnings));
+    }
+
+    [Fact]
+    public void TestFolderHidesGroupFileOfTheSameNameInFrozenLookup() {
+        WriteFolderNextToGroupFile();
+        var lookup = MakeFilesystemLookup();
+        Assert.True(lookup.Freeze(ErrorListener));
+        var x = lookup.FindTemplate("p/x");
+        Assert.NotNull(x);
+        Assert.Equal("folder x", Render(x, MakeRuntimeContext()));
+        Assert.Null(lookup.FindTemplate("p/g"));
+        Assert.Contains("p.stg", Assert.Single(Warnings));
     }
 
     [Fact]

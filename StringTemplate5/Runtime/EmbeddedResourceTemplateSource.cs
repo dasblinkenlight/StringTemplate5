@@ -27,20 +27,21 @@ internal sealed class EmbeddedResourceTemplateSource : ITemplateSource {
     public TextReader? OpenItem(string path) =>
         _assembly.GetManifestResourceStream(DescribeItem(path)) is { } stream ? new StreamReader(stream) : null;
 
+    // A name with no dot left is the extension of an item next to the folder, such as "p.stg" next to "p",
+    // so it is neither an item nor a subfolder; a folder with neither does not exist
     public TemplateSourceFolder? ListFolder(string folder) {
         var names = NamesUnder(folder).ToList();
-        if (names.Count == 0) {
-            return null;
-        }
-        return new TemplateSourceFolder(
-            names
-                .Where(name => name.IndexOf('.') == name.LastIndexOf('.'))
-                .Select(name => SourcePath.Join(folder, name)),
-            names
-                .Select(name => name.Split('.'))
-                .Where(parts => parts.Length > 2)
-                .Select(parts => SourcePath.Join(folder, parts[0]))
-                .Distinct());
+        var items = names
+            .Where(name => name.Contains('.') && name.IndexOf('.') == name.LastIndexOf('.'))
+            .Select(name => SourcePath.Join(folder, name))
+            .ToList();
+        var folders = names
+            .Select(name => name.Split('.'))
+            .Where(parts => parts.Length > 2)
+            .Select(parts => SourcePath.Join(folder, parts[0]))
+            .Distinct()
+            .ToList();
+        return items.Count == 0 && folders.Count == 0 ? null : new TemplateSourceFolder(items, folders);
     }
 
     public string DescribeItem(string path) => Regex.Replace($"{_prefix}{path}", "[/.]+", ".");

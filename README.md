@@ -42,7 +42,9 @@ those of the templates it calls, which get theirs from the call's arguments or t
 
 Templates live in files, one template per `.st` file or several in a `.stg` group file. A template's
 full name is its path under the folder the library is built from: `Templates/mail/welcome.st` holds
-the template `mail/welcome`.
+the template `mail/welcome`, and so would a group file `Templates/mail.stg` that defines `welcome`.
+A folder and a group file of the same name cannot both be used: the folder wins, and the group file is
+reported with a warning.
 
 ```
 welcome(user) ::= "Hello, <user.Name>! You have <user.Messages> new messages."

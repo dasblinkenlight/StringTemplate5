@@ -61,6 +61,9 @@ internal class HierarchicalLookup : DirectTemplateLookup {
 
     private readonly Dictionary<string,TemplateDictionaryInfo?> _cacheDict = new ();
 
+    // the group files found hidden by a folder of the same name, each of which has been reported once
+    private readonly HashSet<string> _hiddenGroupFiles = new ();
+
     // The keys of the caches, and the names of groups, may start with '/'; the paths of the source do not
     private static string ToPath(string key) => key.Trim('/');
 
@@ -69,6 +72,23 @@ internal class HierarchicalLookup : DirectTemplateLookup {
         paths.Where(path => path.EndsWith($".{extension}"));
 
     private string DescribeItem(string key) => _source.DescribeItem(ToPath(key));
+
+    // A folder wins over a group file of the same name next to it, which is reported the first time it is found
+    private bool IsHiddenByFolder(string groupKey) {
+        var folderKey = groupKey[..^(GroupExtension.Length + 1)];
+        if (_listFolder(folderKey) == null) {
+            return false;
+        }
+        bool isNew;
+        lock (_hiddenGroupFiles) {
+            isNew = _hiddenGroupFiles.Add(groupKey);
+        }
+        if (isNew) {
+            _errorListener.RuntimeWarning(TemplateErrorType.GroupFileHiddenByFolder,
+                DescribeItem(groupKey), DescribeItem(folderKey));
+        }
+        return true;
+    }
 
     // The name of an item without its folder and extension
     private static string ItemName(string path, string extension) =>
@@ -114,7 +134,7 @@ internal class HierarchicalLookup : DirectTemplateLookup {
         if (groupTemplateName != null) {
             if (group == null && lookupGroupKey != null) {
                 using var groupReader = _openItem(lookupGroupKey);
-                if (groupReader != null) {
+                if (groupReader != null && !IsHiddenByFolder(lookupGroupKey)) {
                     readGroup = ReadGroup(groupReader, DescribeItem(lookupGroupKey));
                     group = readGroup;
                 }
@@ -212,18 +232,21 @@ internal class HierarchicalLookup : DirectTemplateLookup {
     }
 
     // Reads the root group, the group of each folder, and each group file.
-    // A folder with a group file of the same name is not a group: the group file takes its name.
+    // A group file with a folder of the same name is not a group: the folder takes its name.
     internal override IReadOnlyCollection<TemplateGroup> LoadAllGroups() {
         var groups = new HashSet<TemplateGroup> { _rootGroup.Value! };
         LoadGroupsIn(string.Empty, groups);
         return groups;
     }
 
-    // The folder exists, as do the group files and subfolders listed in it, so each of them reads as a group
+    // The folder exists, as do the group files and subfolders listed in it, so each of them reads as a group,
+    // except a group file hidden by a subfolder of the same name
     private void LoadGroupsIn(string groupName, HashSet<TemplateGroup> groups) {
         var folder = _source.ListFolder(groupName)!;
         foreach (var groupFile in OfKind(folder.Items, GroupExtension)) {
-            groups.Add(FindTemplateGroup($"{_logicalName}{groupFile}")!);
+            if (FindTemplateGroup($"{_logicalName}{groupFile}") is { } group) {
+                groups.Add(group);
+            }
         }
         foreach (var subgroupName in folder.Folders) {
             groups.Add(FindTemplateGroup($"{_logicalName}{subgroupName}")!);
@@ -307,7 +330,7 @@ internal class HierarchicalLookup : DirectTemplateLookup {
             _cacheLock.ExitReadLock();
         }
         using var groupReader = _openItem(lookupGroupKey);
-        if (groupReader != null) {
+        if (groupReader != null && !IsHiddenByFolder(lookupGroupKey)) {
             return AddOrGetCached(_cacheGroupFile, lookupGroupKey, ReadGroup(groupReader, DescribeItem(lookupGroupKey)));
         }
         var folder = ReadGroupFromLocation(name[_logicalName.Length..]);

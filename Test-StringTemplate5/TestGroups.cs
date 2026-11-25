@@ -648,18 +648,19 @@ public class TestGroups : AbstractParserTester {
     }
 
     [Fact]
-    public void TestCantSeeGroupDirIfGroupFileOfSameName() {
+    public void TestCantSeeGroupFileIfGroupDirOfSameName() {
+        // ST4 lets the group file win; here the folder wins, and the group file is reported
         const string a = "a() ::= <<dir1 a>>\n";
-        WriteFile("group/a.st", a); // can't see this file
+        WriteFile("group/a.st", a);
         const string templates = "b() ::= \"group file b\"\n";
-        WriteFile("group.stg", templates);
+        WriteFile("group.stg", templates); // can't see this file
         var lookup = MakeFilesystemLookup();
         var ctx = MakeRuntimeContext();
-        var missing = lookup.FindTemplate("group/a"); // can't see
-        Assert.Null(missing);
-        var b = lookup.FindTemplate("group/b");
-        Assert.NotNull(b);
-        Assert.Equal("group file b", Render(b, ctx));
+        var a1 = lookup.FindTemplate("group/a");
+        Assert.NotNull(a1);
+        Assert.Equal("dir1 a", Render(a1, ctx));
+        Assert.Null(lookup.FindTemplate("group/b")); // can't see
+        Assert.Contains("group.stg", Assert.Single(Warnings));
     }
 
     [Fact]
