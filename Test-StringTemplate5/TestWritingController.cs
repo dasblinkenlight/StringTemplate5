@@ -56,6 +56,30 @@ public class TestWritingController {
         Assert.Equal("    a\n    b\n    c", writer.ToString());
     }
 
+    [Theory]
+    [InlineData(3, "ab,\ncd")]
+    [InlineData(10, "ab, cd")]
+    public void TestSeparatorEndBeforeWrap(int lineWidth, string expected) {
+        // the space at the end of the separator is dropped if the next item wraps, and written if it does not
+        var controller = new AutoIndentWritingController("\n", lineWidth);
+        using var writer = new StringWriter();
+        controller.Write(writer, "ab");
+        controller.WriteSeparator(writer, ", ", "\n");
+        controller.Write(writer, "cd", "\n");
+        Assert.Equal(expected, writer.ToString());
+    }
+
+    [Fact]
+    public void TestSeparatorEndBeforeItemThatWritesNothing() {
+        // an item that writes nothing does not wrap, so the end of the separator is written after it
+        var controller = new AutoIndentWritingController("\n", lineWidth: 3);
+        using var writer = new StringWriter();
+        controller.Write(writer, "ab");
+        controller.WriteSeparator(writer, ", ", "\n");
+        Assert.Equal(1, controller.WritePendingSeparatorEnd(writer));
+        Assert.Equal("ab, ", writer.ToString());
+    }
+
     [Fact]
     public void TestCloneDoesNotApplyAnchors() {
         // the clone's output is written through the original controller, which applies the anchors;

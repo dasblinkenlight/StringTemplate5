@@ -31,6 +31,10 @@ internal class AutoIndentWritingController {
 
     private bool AtStartOfLine => _column == 0;
 
+    // The spaces at the end of a separator written before an item that may wrap: they are written with the
+    // item, or dropped if the item wraps, so that a wrapped line does not end in them
+    private string _pendingSeparatorEnd = string.Empty;
+
     public AutoIndentWritingController(string? newline, int? lineWidth = null) {
         NewLine = newline ?? Environment.NewLine;
         LineWidth = lineWidth ?? NoWrapLineWidth;
@@ -121,18 +125,18 @@ internal class AutoIndentWritingController {
         return n;
     }
 
-    // Writes the wrap string, if there is one and the line is full. It is written as any other text: the
-    // indentation after its newline is written with the next character, so a wrap that nothing follows on
-    // its line leaves no indentation behind.
+    // Writes the wrap string, if there is one and the line is full, in place of the spaces at the end of a separator
+    // that are waiting; otherwise writes those spaces. They count toward the line, as they would if written.
+    // The wrap is written as any other text: the indentation after its newline is written with the next character,
+    // so a wrap that nothing follows on its line leaves no indentation behind.
     public int WriteWrap(TextWriter writer, string? wrap) {
-        // wrap is optional
-        if (wrap == null) {
-            return 0;
-        }
-        // if we want to wrap, but already at the start of the line (last char was \n)
-        // or we have not hit or exceeded the threshold, do not write a wrap.
-        if (LineWidth == NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
-            return 0;
+        var separatorEnd = _pendingSeparatorEnd;
+        _pendingSeparatorEnd = string.Empty;
+        // if no wrap is wanted, or we are already at the start of the line (last char was \n),
+        // or we have not hit or exceeded the threshold, write the end of the separator instead of a wrap
+        if (wrap == null || LineWidth == NoWrapLineWidth || AtStartOfLine
+            || _column + separatorEnd.Length < LineWidth) {
+            return WriteText(writer, separatorEnd);
         }
         return WriteText(writer, wrap);
     }
@@ -143,7 +147,20 @@ internal class AutoIndentWritingController {
         WriteWrap(writer, wrap) + WriteText(writer, str);
 
     // Writes a separator
-    public int WriteSeparator(TextWriter writer, string str) => Write(writer, str);
+    // Writes a separator; before items that wrap, the spaces at its end wait for the next item
+    public int WriteSeparator(TextWriter writer, string str, string? wrap) {
+        if (wrap == null) {
+            return Write(writer, str);
+        }
+        var trimmed = str.TrimEnd(' ', '\t');
+        var n = Write(writer, trimmed);
+        // set after writing, since every write starts by writing what is waiting
+        _pendingSeparatorEnd = str[trimmed.Length..];
+        return n;
+    }
+
+    // Writes the end of a separator that is still waiting, after an item that wrote nothing
+    public int WritePendingSeparatorEnd(TextWriter writer) => WriteWrap(writer, null);
 
     protected virtual int Indent(TextWriter writer) {
         var n = _currentIndent.Length;
