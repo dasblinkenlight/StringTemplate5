@@ -28,13 +28,18 @@ public class AbstractParserTester : IDisposable {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
     }
 
+    // A name given more than once gets the list of its values, with the items of lists among them,
+    // as the ported tests expect from the repeated Add of ST4
     internal static RuntimeVariables MakeRuntimeVariables(params (string Attr, object? Val)[] attr) {
         var res = new RuntimeVariables();
-        foreach (var (name, val) in attr) {
-            res.Add(name, val);
+        foreach (var group in attr.GroupBy(a => a.Attr)) {
+            res.Add(group.Key, group.Count() == 1 ? group.Single().Val : group.SelectMany(ItemsOf).ToList());
         }
         return res;
     }
+
+    private static IEnumerable<object?> ItemsOf((string Attr, object? Val) attr) =>
+        attr.Val is System.Collections.IList list ? list.Cast<object?>() : [attr.Val];
 
     internal TemplateRuntimeContext MakeRuntimeContext(
         string? newLine = null,

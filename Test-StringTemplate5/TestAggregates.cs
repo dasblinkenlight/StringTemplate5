@@ -1,6 +1,8 @@
-// ReSharper disable UnusedAutoPropertyAccessor.Local
+// ReSharper disable NotAccessedPositionalProperty.Local
 namespace Test_StringTemplate5;
 
+// The properties of the items a template gets: records and anonymous types for data known in the code,
+// dictionaries for data whose shape is known only at run time
 public class TestAggregates : AbstractParserTester {
 
     public TestAggregates(ITestOutputHelper output) : base(output) {
@@ -9,10 +11,10 @@ public class TestAggregates : AbstractParserTester {
     [Fact]
     public void TestApplyAnonymousTemplateToAggregateAttribute() {
         const string template = "<items:{it|<it.id>: <it.lastName>, <it.firstName>\n}>";
-        // also testing wacky spaces in aggregate spec
-        var vars = MakeRuntimeVariables();
-        vars.AddMany("items.{ firstName ,lastName, id }", "Ter", "Parr", 99);
-        vars.AddMany("items.{firstName, lastName ,id}", "Tom", "Burns", 34);
+        var vars = MakeRuntimeVariables(("items", new[] {
+            new { firstName = "Ter", lastName = "Parr", id = 99 },
+            new { firstName = "Tom", lastName = "Burns", id = 34 }
+        }));
         var ctx = MakeRuntimeContext(runtimeVars: vars);
         var expecting =
             "99: Parr, Ter" + Environment.NewLine +
@@ -20,21 +22,30 @@ public class TestAggregates : AbstractParserTester {
         Assert.Equal(expecting, Render(template, ["items"], ctx));
     }
 
-    private class Decl {
-        public Decl(string name, string type) {
-            Name = name;
-            Type = type;
-        }
-        public string Name { get; }
-        public string Type { get; }
+    [Fact]
+    public void TestApplyAnonymousTemplateToDictionaries() {
+        // the columns of a file whose header is read at run time
+        const string template = "<rows:{r|<r.id>: <r.(\"last name\")>\n}>";
+        string[] header = ["id", "last name"];
+        string[][] rows = [["99", "Parr"], ["34", "Burns"]];
+        var vars = MakeRuntimeVariables(("rows",
+            rows.Select(row => header.Zip(row).ToDictionary(c => c.First, c => c.Second)).ToList()));
+        var ctx = MakeRuntimeContext(runtimeVars: vars);
+        var expecting =
+            "99: Parr" + Environment.NewLine +
+            "34: Burns" + Environment.NewLine;
+        Assert.Equal(expecting, Render(template, ["rows"], ctx));
     }
+
+    private sealed record Decl(string Name, string Type);
 
     [Fact]
     public void TestComplicatedIndirectTemplateApplication() {
         const string template = "<variables:{ v | <v.decl:(v.format)()>}; separator=\"\\n\">";
-        var vars = MakeRuntimeVariables();
-        vars.AddMany("variables.{ decl,format }", new Decl("i", "int"), "intdecl");
-        vars.AddMany("variables.{decl ,  format}", new Decl("a", "int-array"), "intarray");
+        var vars = MakeRuntimeVariables(("variables", new[] {
+            new { decl = new Decl("i", "int"), format = "intdecl" },
+            new { decl = new Decl("a", "int-array"), format = "intarray" }
+        }));
         var ctx = MakeRuntimeContext(runtimeVars: vars);
         UseAdditionalTemplates("""
             intdecl(decl) ::= "int <decl.name> = 0;"
@@ -46,18 +57,6 @@ public class TestAggregates : AbstractParserTester {
             """;
         var result = Render(template, ["variables"], ctx);
         Assert.Equal(expecting, result);
-    }
-
-    [Fact]
-    public void TestAddManyErrors() {
-        var vars = MakeRuntimeVariables();
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{y,z}")); // no values
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x{y,z}", 1, 2)); // no dot
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x.y,z}", 1, 2)); // no opening brace
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{y,z", 1, 2)); // no closing brace
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{ }", 1, 2)); // empty prop list
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{,}", 1, 2)); // empty props
-        Assert.Throws<ArgumentException>(() => vars.AddMany("x.{y}", 1, 2)); // number of attributes and values mismatch
     }
 
 }
