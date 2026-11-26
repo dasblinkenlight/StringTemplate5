@@ -20,11 +20,11 @@ internal sealed class TemplateRuntimeContext {
 
         public TextWriter Writer { get; }
 
-        public ITemplateWritingController Controller { get; }
+        public AutoIndentWritingController Controller { get; }
 
         public OutputScope? Parent { get; }
 
-        public OutputScope(TextWriter writer, ITemplateWritingController controller, OutputScope? parent) {
+        public OutputScope(TextWriter writer, AutoIndentWritingController controller, OutputScope? parent) {
             Writer = writer;
             Controller = controller;
             Parent = parent;
@@ -39,7 +39,7 @@ internal sealed class TemplateRuntimeContext {
     // The scope of an output that a template names; its writer was opened for the scope, and is closed with it
     private sealed class NamedOutputScope : OutputScope {
 
-        public NamedOutputScope(TextWriter writer, ITemplateWritingController controller, OutputScope? parent) :
+        public NamedOutputScope(TextWriter writer, AutoIndentWritingController controller, OutputScope? parent) :
             base(writer, controller, parent) {
         }
 
@@ -49,7 +49,7 @@ internal sealed class TemplateRuntimeContext {
 
     private OutputScope _output;
 
-    public ITemplateWritingController Controller => _output.Controller;
+    public AutoIndentWritingController Controller => _output.Controller;
 
     // Writes into a scope of its own, which is opened first and closed afterward. This is the one place where
     // a failure to open, write or close an output is handled: it is reported, and ends what is written to the scope.
@@ -97,11 +97,11 @@ internal sealed class TemplateRuntimeContext {
 
     public ITemplateErrorListener ErrorListener { get; }
 
-    private ITemplateWritingController NoIndentController =>
+    private AutoIndentWritingController NoIndentController =>
         new NoIndentWritingController(_output.Controller);
 
     public TemplateRuntimeContext(
-        ITemplateWritingController controller,
+        AutoIndentWritingController controller,
         ITemplateErrorListener errorListener,
         ModelAdaptorLookupDelegate? adaptorLookup = null,
         ICompiledTemplateLookup? templateLookup = null,
@@ -370,7 +370,7 @@ internal sealed class TemplateRuntimeContext {
         }
     }
 
-    private int RunMapCall(MapCall call, TextWriter writer, ITemplateWritingController controller) {
+    private int RunMapCall(MapCall call, TextWriter writer, AutoIndentWritingController controller) {
         var locals = BuildFrameForTemplate(call.TemplateInfo, call.Args, takesVariables: false);
         return ExecuteTemplate(call.TemplateInfo.Template,
             call.TemplateInfo.DefinedIn,
@@ -548,7 +548,7 @@ internal sealed class TemplateRuntimeContext {
         CompiledTemplate template,
         CompiledTemplateInfo binding,
         TextWriter writer,
-        ITemplateWritingController controller,
+        AutoIndentWritingController controller,
         object?[] locals,
         int iterationNumber
     ) {
@@ -587,7 +587,7 @@ internal sealed class TemplateRuntimeContext {
         }
     }
 
-    private ITemplateWritingController MakeNestedController(bool preserveIndentation) =>
+    private AutoIndentWritingController MakeNestedController(bool preserveIndentation) =>
         preserveIndentation ? _output.Controller.Clone() : NoIndentController;
 
     private object?[] BuildFrameForTemplate(CompiledTemplateInfo templateInfo, TemplateArguments args, bool takesVariables) {
@@ -739,7 +739,7 @@ internal sealed class TemplateRuntimeContext {
         TemplateGroup definedIn,
         TemplateGroup resolveFrom,
         TextWriter writer,
-        ITemplateWritingController controller,
+        AutoIndentWritingController controller,
         object?[] locals,
         int iterationCount
     ) {
@@ -768,13 +768,13 @@ internal sealed class TemplateRuntimeContext {
     private static ModelAdaptorLookupDelegate DefaultAdaptorLookup => BuiltinModelAdaptors.DefaultAdaptors.TryGetValue;
 
     public sealed class NoIndentWritingController : AutoIndentWritingController {
-        public NoIndentWritingController(ITemplateWritingController? parent = null) :
-            base(parent as AutoIndentWritingController) {
+        public NoIndentWritingController(AutoIndentWritingController? parent = null) :
+            base(parent) {
         }
         protected override int Indent(TextWriter _) {
             return 0;
         }
-        public override ITemplateWritingController Clone() => new NoIndentWritingController(this);
+        public override AutoIndentWritingController Clone() => new NoIndentWritingController(this);
     }
 
     private sealed class ContextFrame {

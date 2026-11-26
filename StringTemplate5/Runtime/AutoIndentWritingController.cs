@@ -5,7 +5,11 @@ using System.Text;
 
 namespace StringTemplate5.Runtime;
 
-internal class AutoIndentWritingController : ITemplateWritingController {
+// Lays out what a template writes: indentation, anchors and wrapping
+internal class AutoIndentWritingController {
+
+    // A line width that puts no limit on the length of the lines a template writes
+    public const int NoWrapLineWidth = -1;
 
     private readonly StringBuilder _currentIndent = new ();
     /// <summary>
@@ -29,7 +33,7 @@ internal class AutoIndentWritingController : ITemplateWritingController {
 
     public AutoIndentWritingController(string? newline, int? lineWidth = null) {
         NewLine = newline ?? Environment.NewLine;
-        LineWidth = lineWidth ?? ITemplateWritingController.NoWrapLineWidth;
+        LineWidth = lineWidth ?? NoWrapLineWidth;
     }
 
     protected AutoIndentWritingController(AutoIndentWritingController? other) {
@@ -44,15 +48,18 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         _ignoringIndentation = other._ignoringIndentation;
     }
 
-    public virtual ITemplateWritingController Clone() => new AutoIndentWritingController(this);
+    public virtual AutoIndentWritingController Clone() => new AutoIndentWritingController(this);
 
+    // The index in the output of the next character to write; 0 before anything is written
     public int CurrentIndex { get; private set; }
 
+    // The maximum width of the lines, for wrapping
     public int LineWidth { get; set; }
 
-    /// The newline character used for this controller
+    // The newline this controller writes
     public string NewLine { get; }
 
+    // Sets the next level of indentation
     public void PushIndentation(string indent) {
         _indentPositions.Push(_currentIndent.Length);
         if (!IsIgnoringIndentation) {
@@ -60,24 +67,32 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         }
     }
 
+    // Drops to the previous level of indentation
     public void PopIndentation() {
         var posToRemove = _indentPositions.Pop();
         _currentIndent.Remove(posToRemove, _currentIndent.Length - posToRemove);
     }
 
+    // Starts ignoring what is pushed from here on: indentation and anchor points pushed while this is on add
+    // nothing, while those pushed before still apply. Calls nest, and each is ended by EndIgnoringIndentation.
     public void BeginIgnoringIndentation() => _ignoringIndentation++;
 
+    // Ends what the matching BeginIgnoringIndentation started
     public void EndIgnoringIndentation() => _ignoringIndentation--;
 
-    // an anchor point pushed while ignoring repeats the one in effect, so it changes nothing
+    // Marks the current column as a temporary anchor point; one pushed while ignoring repeats the one in effect,
+    // so it changes nothing
     public void PushAnchorPoint() => _anchors.Push(IsIgnoringIndentation ? CurrentAnchor : _column);
 
     // the anchor point in effect; with none, 0 pads no line
     private int CurrentAnchor => _anchors.TryPeek(out var anchor) ? anchor : 0;
 
+    // Unmarks the anchor point marked last
     public void PopAnchorPoint() => _anchors.Pop();
 
-    public int Write(TextWriter writer, string str, string? wrap) {
+    // Writes the string, after the wrap string if one is given and the line is full, and returns how many
+    // characters were written, which indentation and wrapping can make more than the length of the string
+    public int Write(TextWriter writer, string str, string? wrap = null) {
         var n = WriteWrap(writer, wrap);
         var valueLength = str.Length;
         var newlineLength = NewLine.Length;
@@ -107,6 +122,7 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         return n;
     }
 
+    // Writes the wrap string, if there is one and the line is full
     public int WriteWrap(TextWriter writer, string? wrap) {
         // wrap is optional
         if (wrap == null) {
@@ -114,7 +130,7 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         }
         // if we want to wrap, but already at the start of the line (last char was \n)
         // or we have not hit or exceeded the threshold, do not write a wrap.
-        if (LineWidth == ITemplateWritingController.NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
+        if (LineWidth == NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
             return 0;
         }
         // ok to wrap
@@ -146,6 +162,7 @@ internal class AutoIndentWritingController : ITemplateWritingController {
         return n;
     }
 
+    // Writes a separator
     public int WriteSeparator(TextWriter writer, string str) => Write(writer, str, null);
 
     protected virtual int Indent(TextWriter writer) {

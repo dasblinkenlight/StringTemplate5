@@ -238,8 +238,8 @@ How values of different types are rendered, and how the output is laid out.
   threads.
 - An options class, `TemplateRendererOptions`: culture (null for the thread's), newline, line width.
   `Configure(options => ...)` on the renderer builder; `Build()` copies the options.
-- The writing controller is created per render from the options. `ITemplateWritingController` is
-  internal: the options are the only way to configure the layout.
+- The writing controller is created per render from the options, and is internal: the options are
+  the only way to configure the layout.
 - The renderer has no error listener and no data of its own (no globals): it only says how values are
   written.
 
@@ -301,7 +301,7 @@ Record each decision in the last column when it is made, and update the stage it
 | 1 | How the caller of `Build(freeze: true)` learns that the freeze found errors. | Given no listener, `Build` throws a `TemplateException`; given one, the caller reads it, for example a `CollectingErrorListener`. No `TryBuild` (2026-11-17). |
 | 2 | Whether the date, number and string renderers apply by default or are added with `AddDefaultRenderers()`. | Added explicitly; none applies by default (2026-11-17). |
 | 2 | How users add the built-in date, number and string renderers. | One builder method each: `AddDateRenderer()`, `AddNumberRenderer()`, `AddStringRenderer()`, each registering its renderer for the types it handles (2026-11-20). |
-| 2 | Whether `ITemplateWritingController` stays public as an extension point or becomes internal. | It becomes internal (2026-11-17). |
+| 2 | Whether `ITemplateWritingController` stays public as an extension point or becomes internal. | It becomes internal (2026-11-17), and is later removed (2026-11-26): `AutoIndentWritingController` and its no-indent subclass were its only implementations, and the test that needed another one uses a writer that fails instead. |
 | 0 | Which members of `RuntimeVariables` the interface has. Rendering needs only the lookup of a value by name, which alone would be a one-method interface, against the convention; `Add`, `Remove` and `AddMany` build the data. | The extracted `IRuntimeVariables` has the lookup and the methods that build the data (2026-11-17). |
 | 0 | Whether `Add` keeps turning a repeated name into a list (ST4 behaviour), and whether `AddMany` stays: records and anonymous types now cover aggregates. | Both stay for now. After the plan, a sample written with `AddMany` and with a record or an anonymous type is compared, and the decision is made then (2026-11-17). |
 | 0 | Whether the variables bind only the top-level template's parameters. Today they also fill unassigned parameters of nested templates, ahead of their defaults. | Only the templates handed over by the user (the rendered template, and templates passed in the variables and written as values) take parameters from the variables, ahead of their defaults; templates called from templates get only explicit arguments or defaults (2026-11-18). This replaces "the variables keep filling unassigned parameters of nested templates" (2026-11-17), which let a variable override a called template's default unnoticed. |
@@ -332,7 +332,11 @@ Record each decision in the last column when it is made, and update the stage it
 ## Known rough edges, outside this plan
 
 - Before a freeze, a template file found by its path is compiled twice, so its compile errors are
-  reported twice.
-- A frozen lookup still takes its lock on reads.
+  reported twice: once on its own, and once with the other files of its folder. Taking it from the
+  folder's group instead was tried (2026-11-25) and dropped: a library that is not frozen would then
+  read each folder once, and no longer find a file added to a folder it had already read.
+- A frozen lookup still takes its lock on reads. Optional, after profiling: it matters only with many
+  renders running in parallel on one library, which is not the expected use. The fix has two parts: the
+  freeze also caches the templates of group files, which the first lookup after the freeze still caches
+  under the write lock, and the lookups then read snapshots without the lock.
 - The dead-code warning has no position: compiled templates do not record where they were defined.
-- `NoIndentWritingController` copies settings only from an `AutoIndentWritingController` parent.

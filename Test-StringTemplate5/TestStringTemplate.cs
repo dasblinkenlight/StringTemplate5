@@ -1,5 +1,6 @@
 using System.Globalization;
 using StringTemplate5;
+// ReSharper disable NotAccessedPositionalProperty.Local
 
 namespace Test_StringTemplate5;
 
@@ -195,7 +196,7 @@ public class TestStringTemplate : AbstractParserTester {
         public string? Seen { get; private set; }
         public string Render(object value, string? format, CultureInfo culture) {
             Seen = output.ToString();
-            return "x";
+            return "-";
         }
     }
 
@@ -211,7 +212,7 @@ public class TestStringTemplate : AbstractParserTester {
         renderer.Render(template, data, output, new CollectingErrorListener());
         // what comes before the marker has been written by then
         Assert.Equal("before", probe.Seen);
-        Assert.Equal("beforexafter", output.ToString());
+        Assert.Equal("before-after", output.ToString());
     }
 
     [Fact]
@@ -227,7 +228,7 @@ public class TestStringTemplate : AbstractParserTester {
         renderer.Render(template, data, output, new CollectingErrorListener());
         // the text of the called template reaches the output as the template runs, too
         Assert.Equal("before[", probe.Seen);
-        Assert.Equal("before[x]after", output.ToString());
+        Assert.Equal("before[-]after", output.ToString());
     }
 
     [Fact]
@@ -257,7 +258,7 @@ public class TestStringTemplate : AbstractParserTester {
         renderer.Render(template, data, output, new CollectingErrorListener());
         // the text of a mapped template reaches the output as the template runs, too
         Assert.Equal("before[", probe.Seen);
-        Assert.Equal("before[x]after", output.ToString());
+        Assert.Equal("before[-]after", output.ToString());
     }
 
     [Theory]
@@ -278,7 +279,7 @@ public class TestStringTemplate : AbstractParserTester {
         renderer.Render(template, data, output, new CollectingErrorListener());
         // a call or map with anchor or wrap reaches the output as it runs, too
         Assert.Equal("([", probe.Seen);
-        Assert.Equal("([x])", output.ToString());
+        Assert.Equal("([-])", output.ToString());
     }
 
     [Theory]
@@ -298,7 +299,7 @@ public class TestStringTemplate : AbstractParserTester {
         renderer.Render(template, data, output, new CollectingErrorListener(), (_, _) => named);
         // a call or map written to a named output reaches that output as it runs
         Assert.Equal("[", probe.Seen);
-        Assert.Equal("[x]", named.ToString());
+        Assert.Equal("[-]", named.ToString());
         Assert.Equal("()", output.ToString());
     }
 
@@ -426,7 +427,7 @@ public class TestStringTemplate : AbstractParserTester {
             .AddAttributeRenderer<int>((_, _, _) => throw thrown)
             .Build();
         var data = StringTemplate.RuntimeVariables().Add("n", 7);
-        // an exception of user code is an error of the render, whatever its type
+        // an exception in user code is an error of the render, whatever its type
         var e = Assert.Throws<TemplateException>(() => renderer.Render(library.GetRequiredTemplate("t"), data));
         var message = Assert.Single(e.Messages);
         Assert.Equal(TemplateErrorType.ErrorRunningTemplate, message.ErrorType);
