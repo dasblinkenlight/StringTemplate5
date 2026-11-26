@@ -20,8 +20,7 @@ internal static class BuiltinModelAdaptors {
     public static TypeRegistry<ModelAdaptorDelegate> DefaultAdaptors => new() {
         { typeof(object), ObjectModelAdaptorDelegate },
         { typeof(IDictionary), DictionaryModelAdaptorDelegate },
-        { typeof(ITemplateDictionary), TemplateDictionaryModelAdaptorDelegate },
-        { typeof(RuntimeVariables.Aggregate), AggregateModelAdaptorDelegate }
+        { typeof(ITemplateDictionary), TemplateDictionaryModelAdaptorDelegate }
     };
 
     private static object ObjectModelAdaptorDelegate(object obj, object? property, string propertyName) {
@@ -170,8 +169,5 @@ internal static class BuiltinModelAdaptors {
 
     private static object? TemplateDictionaryModelAdaptorDelegate(object obj, object? property, string propertyName) =>
         ((ITemplateDictionary)obj).GetValueOrDefault(property, propertyName);
-
-    private static object? AggregateModelAdaptorDelegate(object obj, object? property, string propertyName) =>
-        DictionaryModelAdaptorDelegate(((RuntimeVariables.Aggregate)obj).Properties, property, propertyName);
 
 }

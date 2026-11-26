@@ -6,12 +6,10 @@ public interface IRuntimeVariables {
 
     bool TryGetValue(string name, out object? value);
 
-    // Adds a value; a name added again holds a list of all the values added under it
+    // Adds a value under a name that has none yet, or throws ArgumentException; several values go in a collection,
+    // and the properties of an item in a record, an anonymous type, or a dictionary for data known only at run time
     IRuntimeVariables Add(string name, object? value);
 
     IRuntimeVariables Remove(string name);
-
-    // Adds an aggregate whose properties are listed in the spec, as in AddMany("user.{name,age}", "Ter", 42)
-    IRuntimeVariables AddMany(string aggregateSpec, params object[] values);
 
 }

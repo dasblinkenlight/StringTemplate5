@@ -453,7 +453,7 @@ public class TestFunctions : AbstractParserTester {
         var result = Render(template, ["maps"], ctx);
         Assert.Equal(expected1, result);
         List<IDictionary<string,string>> list = [m1, m2];
-        vars.Add("maps", list);
+        vars.Remove("maps").Add("maps", list);
         const string expected2 = "x5707";
         result = Render(template, ["maps"], ctx);
         Assert.Equal(expected2, result);
@@ -472,7 +472,7 @@ public class TestFunctions : AbstractParserTester {
         var result = Render(template, ["maps"], ctx);
         Assert.Equal(expected, result);
         List<IDictionary<string,string>> list = [m1, m2];
-        vars.Add("maps", list);
+        vars.Remove("maps").Add("maps", list);
         result = Render(template, ["maps"], ctx);
         Assert.Equal(expected, result);
     }

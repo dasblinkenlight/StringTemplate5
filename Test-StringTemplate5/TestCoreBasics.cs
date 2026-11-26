@@ -50,29 +50,34 @@ public class TestCoreBasics : AbstractParserTester {
     public void TestAttrIsList() {
         const string template = "hi <name>!";
         var vars = MakeRuntimeVariables();
-        var names = new List<string> { "Ter", "Tom" };
-        vars.Add("name", names);
-        vars.Add("name", "Sumana"); // shouldn't alter my version of names list!
+        vars.Add("name", new List<string> { "Ter", "Tom" });
         var ctx = MakeRuntimeContext(runtimeVars: vars);
-        const string expected =
-            "hi TerTomSumana!";  // Template sees 3 names
+        const string expected = "hi TerTom!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
-        Assert.Equal(2, names.Count); // my names list is still just 2
     }
 
     [Fact]
     public void TestAttrIsArray() {
         const string template = "hi <name>!";
         var vars = MakeRuntimeVariables();
-        var names = new[] { "Ter", "Tom" };
-        vars.Add("name", names);
-        vars.Add("name", "Sumana"); // shouldn't alter my version of names list!
+        vars.Add("name", new[] { "Ter", "Tom" });
         var ctx = MakeRuntimeContext(runtimeVars: vars);
-        const string expected =
-            "hi TerTomSumana!";  // Template sees 3 names
+        const string expected = "hi TerTom!";
         var result = Render(template, ["name"], ctx);
         Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void TestAddingNameAgainThrows() {
+        // several values go in a collection; a name added again is an error, as in a dictionary
+        var vars = MakeRuntimeVariables();
+        vars.Add("name", "Ter");
+        Assert.Throws<ArgumentException>(() => vars.Add("name", "Tom"));
+        // removing the name first replaces its value
+        vars.Remove("name").Add("name", "Tom");
+        Assert.True(vars.TryGetValue("name", out var name));
+        Assert.Equal("Tom", name);
     }
 
     [Fact]

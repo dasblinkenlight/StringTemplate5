@@ -63,7 +63,8 @@ var library = StringTemplate.CreateLibraryBuilder()
 // a renderer is built once and shared, too
 var renderer = StringTemplate.CreateRendererBuilder().Build();
 
-// the data of one render
+// the data of one render: a record or an anonymous type, or a dictionary for data
+// whose shape is known only at run time; several values go in a collection
 var data = StringTemplate.RuntimeVariables().Add("user", new { Name = "Ter", Messages = 3 });
 
 var text = renderer.Render(library.GetRequiredTemplate("mail/welcome"), data);

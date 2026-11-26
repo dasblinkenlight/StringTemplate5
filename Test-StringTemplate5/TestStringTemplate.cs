@@ -518,9 +518,12 @@ public class TestStringTemplate : AbstractParserTester {
 
     [Fact]
     public void TestRuntimeVariables() {
-        var variables = StringTemplate.RuntimeVariables().Add("x", 1).Add("x", 2);
+        // several values go in a collection, which is passed as it is; a name added again is an error
+        int[] values = [1, 2];
+        var variables = StringTemplate.RuntimeVariables().Add("x", values);
         Assert.True(variables.TryGetValue("x", out var value));
-        Assert.Equal([1, 2], Assert.IsAssignableFrom<IEnumerable<object>>(value));
+        Assert.Same(values, value);
+        Assert.Throws<ArgumentException>(() => variables.Add("x", 3));
     }
 
 }

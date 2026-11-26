@@ -141,11 +141,11 @@ One library, one renderer and one render call, with defaults for everything and 
   `Build(ITemplateErrorListener? errorListener = null)`, which freezes the library. The argument that
   skips the freeze comes in stage 1.
 - Extract `IRuntimeVariables` from `RuntimeVariables`, in Abstractions: the lookup of a value by name
-  (`TryGetValue`) and the methods that build the data (`Add`, `Remove`, `AddMany`), which return the
+  (`TryGetValue`) and the methods that build the data (`Add`, `Remove`), which return the
   interface. The class stays in the main project as its implementation; users get one from
   `StringTemplate.RuntimeVariables()`. The interface replaces `RuntimeVariableLookupDelegate` at the
-  render call. `Add` keeps turning a repeated name into a list,
-  and `AddMany` stays, for now (see "After the plan").
+  render call. `Add` throws for a name that has a value already, and there is no `AddMany` (both
+  decided after the plan).
 - A renderer builder with no settings yet, building an `ITemplateRenderer`:
 
   ```csharp
@@ -303,7 +303,7 @@ Record each decision in the last column when it is made, and update the stage it
 | 2 | How users add the built-in date, number and string renderers. | One builder method each: `AddDateRenderer()`, `AddNumberRenderer()`, `AddStringRenderer()`, each registering its renderer for the types it handles (2026-11-20). |
 | 2 | Whether `ITemplateWritingController` stays public as an extension point or becomes internal. | It becomes internal (2026-11-17), and is later removed (2026-11-26): `AutoIndentWritingController` and its no-indent subclass were its only implementations, and the test that needed another one uses a writer that fails instead. |
 | 0 | Which members of `RuntimeVariables` the interface has. Rendering needs only the lookup of a value by name, which alone would be a one-method interface, against the convention; `Add`, `Remove` and `AddMany` build the data. | The extracted `IRuntimeVariables` has the lookup and the methods that build the data (2026-11-17). |
-| 0 | Whether `Add` keeps turning a repeated name into a list (ST4 behaviour), and whether `AddMany` stays: records and anonymous types now cover aggregates. | Both stay for now. After the plan, a sample written with `AddMany` and with a record or an anonymous type is compared, and the decision is made then (2026-11-17). |
+| 0 | Whether `Add` keeps turning a repeated name into a list (ST4 behaviour), and whether `AddMany` stays: records and anonymous types now cover aggregates. | Neither (2026-11-26). `Add` throws `ArgumentException` for a name that has a value already, as `Dictionary.Add` does: several values go in a collection, and turning a value into a list silently hid mistakes. `AddMany` is removed with its `Aggregate` and model adaptor: a record or an anonymous type is checked by the compiler and takes a collection or a projection in one call, and a dictionary covers data whose shape is known only at run time, such as the columns of a CSV file, with any names, which the aggregate spec could not parse. This replaces "both stay for now, and are decided after comparing samples" (2026-11-17). |
 | 0 | Whether the variables bind only the top-level template's parameters. Today they also fill unassigned parameters of nested templates, ahead of their defaults. | Only the templates handed over by the user (the rendered template, and templates passed in the variables and written as values) take parameters from the variables, ahead of their defaults; templates called from templates get only explicit arguments or defaults (2026-11-18). This replaces "the variables keep filling unassigned parameters of nested templates" (2026-11-17), which let a variable override a called template's default unnoticed. |
 | 2 | Whether a renderer offers values of its own (globals) besides the data of a call. | No: a renderer carries no data of its own (2026-11-17). |
 | 0 | How users get an `IRuntimeVariables`. | `StringTemplate.RuntimeVariables()`, so that users name no concrete type of the main project (2026-11-19). |
@@ -323,11 +323,6 @@ Record each decision in the last column when it is made, and update the stage it
 | Streaming | Whether a call or map for a named output runs when there is no resolver. | No: `NoOutputResolver` is reported, and the template does not run, so it reports nothing of its own (2026-11-25). |
 | Sources | Which of a folder and a group file of the same name (`p/` and `p.stg`) is used. | The folder, and the group file is reported once with the warning `GroupFileHiddenByFolder` (2026-11-25). Only the name next to a folder needs checking, and only when that group file exists: everything under the folder stays visible, so nothing deeper is affected. This reverses ST4, which lets the group file win, as the ported test `TestCantSeeGroupDirIfGroupFileOfSameName` showed; the test is now `TestCantSeeGroupFileIfGroupDirOfSameName`. It replaces a partial precedence: the group file hid the folder's templates, but not its dictionary files, which were attributed to the group file's group, or its subfolders. |
 | 4 | Whether the first version supports keyed registrations for separate template sets. | No (2026-11-17). Keyed registrations would let one application register several libraries under different keys and inject one by key; mounting several sources in one library covers the same need. |
-
-## After the plan
-
-- Write a sample with `AddMany` and the same sample with a record or an anonymous type, compare them,
-  and decide whether `AddMany` and the list behaviour of a repeated `Add` stay.
 
 ## Known rough edges, outside this plan
 
