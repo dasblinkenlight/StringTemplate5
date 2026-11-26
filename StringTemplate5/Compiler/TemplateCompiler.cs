@@ -110,10 +110,10 @@ internal class TemplateCompiler {
 
     private static readonly MethodInfo writeTextMethodInfo =
         typeof(TemplateRuntimeContext).GetMethod(nameof(TemplateRuntimeContext.WriteText))!;
-    private static readonly MethodInfo pushIndentMethodInfo = typeof(ITemplateWritingController).
-        GetMethod(nameof(ITemplateWritingController.PushIndentation), [typeof(string)])!;
-    private static readonly MethodInfo popIndentMethodInfo = typeof(ITemplateWritingController).
-        GetMethod(nameof(ITemplateWritingController.PopIndentation))!;
+    private static readonly MethodInfo pushIndentMethodInfo = typeof(AutoIndentWritingController).
+        GetMethod(nameof(AutoIndentWritingController.PushIndentation), [typeof(string)])!;
+    private static readonly MethodInfo popIndentMethodInfo = typeof(AutoIndentWritingController).
+        GetMethod(nameof(AutoIndentWritingController.PopIndentation))!;
 
     private static readonly MethodInfo checkTrueMethodInfo = typeof(Builtin).
         GetMethod(nameof(Builtin.CheckTrue))!;

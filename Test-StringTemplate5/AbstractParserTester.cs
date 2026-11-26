@@ -47,12 +47,11 @@ public class AbstractParserTester : IDisposable {
         RuntimeVariables? runtimeVars = null,
         bool noIndent = false,
         int? lineWidth = null,
-        ITemplateWritingController? controller = null,
         OutputResolverDelegate? outputResolver = null
     ) {
-        var ctrl = controller ?? (noIndent ?
+        AutoIndentWritingController ctrl = noIndent ?
             new TemplateRuntimeContext.NoIndentWritingController() :
-            new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth));
+            new AutoIndentWritingController(newLine ?? Environment.NewLine, lineWidth);
         var res = new TemplateRuntimeContext(
             ctrl,
             errorListener ?? _errorListener,

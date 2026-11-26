@@ -1009,30 +1009,19 @@ public class TestCoreBasics : AbstractParserTester {
         public const string missing = "missing";
     }
 
-    // A controller whose output fails, as a writer to a closed file or a full disk would
-    private sealed class FailingWritingController : ITemplateWritingController {
-        public string NewLine => "\n";
-        public int CurrentIndex => 0;
-        public int LineWidth { get; set; } = ITemplateWritingController.NoWrapLineWidth;
-        public void PushIndentation(string indent) { }
-        public void PopIndentation() { }
-        public void BeginIgnoringIndentation() { }
-        public void EndIgnoringIndentation() { }
-        public void PushAnchorPoint() { }
-        public void PopAnchorPoint() { }
-        public int Write(TextWriter writer, string str, string? wrap = null) => throw new IOException("write failed");
-        public int WriteWrap(TextWriter writer, string? wrap) => throw new IOException("write failed");
-        public int WriteSeparator(TextWriter writer, string str) => throw new IOException("write failed");
-        public ITemplateWritingController Clone() => this;
+    // A writer whose output fails, as a writer to a closed file or a full disk would;
+    // every other Write of a TextWriter ends up here
+    private sealed class FailingWriter : TextWriter {
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+        public override void Write(char value) => throw new IOException("write failed");
     }
 
     [Fact]
     public void TestWriteErrorIsReported() {
         var template = CompileTemplate("<x>", "t");
-        var ctx = MakeRuntimeContext(
-            runtimeVars: MakeRuntimeVariables(("x", "v")),
-            controller: new FailingWritingController());
-        Assert.Equal("", Render(template, ctx, expectErrors: true));
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(("x", "v")));
+        var templateInfo = new CompiledTemplateInfo(template, TemplateGroup.InvariantGroup, TemplateGroup.InvariantGroup);
+        ctx.RunTopLevelTemplate(templateInfo, new FailingWriter());
         Assert.Equal(["error writing output caused by"], Errors);
     }
 
