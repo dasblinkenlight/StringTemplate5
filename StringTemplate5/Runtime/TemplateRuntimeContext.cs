@@ -128,7 +128,7 @@ internal sealed class TemplateRuntimeContext {
     // Writes the object where the template is being written, or to the output that the output option names.
     // The named output gets the text with indentation of its own, and nothing is written here.
     // Writes text of the template itself
-    public int WriteText(string text) => _output.Controller.Write(_output.Writer, text, wrap:null);
+    public int WriteText(string text) => _output.Controller.Write(_output.Writer, text);
 
     public int WriteObjectWithOptions(object? obj, string?[]? options) =>
         ResolveOutputAndWrite(options, () => WriteObjectWithAnchor(obj, options));
@@ -204,6 +204,7 @@ internal sealed class TemplateRuntimeContext {
     private int WriteEnumerator(IEnumerator it, string?[]? options) {
         var n = 0;
         var separator = options?[(int)RenderOption.Separator];
+        var wrap = options?[(int)RenderOption.Wrap];
         var seenAValue = false;
         while (it.MoveNext()) {
             var iterValue = it.Current;
@@ -212,13 +213,13 @@ internal sealed class TemplateRuntimeContext {
                 (iterValue != null // either we have a value
             ||  options?[(int)RenderOption.Null] != null); // or no value but null option
             if (needSeparator && separator != null) {
-                n += _output.Controller.WriteSeparator(_output.Writer, separator);
+                n += _output.Controller.WriteSeparator(_output.Writer, separator, wrap);
             }
             var nw = WriteObject(iterValue, options);
             if (nw > 0) {
                 seenAValue = true;
             }
-            n += nw;
+            n += nw + _output.Controller.WritePendingSeparatorEnd(_output.Writer);
         }
         return n;
     }
@@ -296,14 +297,14 @@ internal sealed class TemplateRuntimeContext {
                 continue;
             }
             if (seenAValue && separator != null) {
-                n += controller.WriteSeparator(_output.Writer, separator);
+                n += controller.WriteSeparator(_output.Writer, separator, wrap);
             }
             // a null item is written as a value, which wraps by itself
             var nw = call == null
                 ? WriteObject(null, options)
                 : WriteWrap(wrap) + RunMapCall(call.Value, _output.Writer, controller);
             seenAValue |= nw > 0;
-            n += nw;
+            n += nw + controller.WritePendingSeparatorEnd(_output.Writer);
         }
         if (needAnchor) {
             controller.PopAnchorPoint();

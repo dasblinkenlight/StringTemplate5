@@ -409,9 +409,10 @@ public class TestLineWrap : AbstractParserTester {
             ("phones", "2"),
             ("salaries", "big"),
             ("salaries", "huge")));
+        // the space at the end of the separator is dropped on wrap
         const string expecting = """
-            Ter, Tom, 
-            1, 2, big, 
+            Ter, Tom,
+            1, 2, big,
             huge
             """;
         Assert.Equal(expecting, Render(st, ctx));
