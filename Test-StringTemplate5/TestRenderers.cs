@@ -208,13 +208,16 @@ public class TestRenderers : AbstractParserTester {
         Assert.Equal(expecting, result);
     }
 
-    [Fact]
-    public void TestStringRendererWithFormatCapEmptyValue() {
+    [Theory]
+    [InlineData("", " ")]
+    [InlineData("ab", " Ab ")]
+    public void TestStringRendererWithFormatCapEmptyValue(string x, string expecting) {
+        // the leading space is the indentation of the expression, which is written only with what the expression
+        // writes: an empty value leaves only the trailing space
         const string template = " <x; format=\"cap\"> ";
         var ctx = MakeRuntimeContext(
             attributeRendererLookup: MakeRendererLookup((typeof(string), Renderer.ForString)),
-            runtimeVars: MakeRuntimeVariables(("x", "")));
-        const string expecting = " "; //FIXME: why not two spaces?
+            runtimeVars: MakeRuntimeVariables(("x", x)));
         var result = Render(template, ["x"], ctx);
         Assert.Equal(expecting, result);
     }
