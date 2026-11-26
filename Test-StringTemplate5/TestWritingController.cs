@@ -15,9 +15,45 @@ public class TestWritingController {
         // a \r in the wrap string is dropped; the controller writes its own newline
         var controller = new AutoIndentWritingController("\n", lineWidth: 3);
         using var writer = new StringWriter();
-        controller.Write(writer, "abc", null);
+        controller.Write(writer, "abc");
         controller.Write(writer, "d", "\r\n");
         Assert.Equal("abc\nd", writer.ToString());
+    }
+
+    [Fact]
+    public void TestTextAfterWrapIsIndented() {
+        var controller = new AutoIndentWritingController("\n", lineWidth: 3);
+        using var writer = new StringWriter();
+        controller.PushIndentation("  ");
+        controller.Write(writer, "abc");
+        controller.Write(writer, "d", "\n");
+        Assert.Equal("  abc\n  d", writer.ToString());
+    }
+
+    [Fact]
+    public void TestWrapThatNothingFollowsLeavesNoIndentation() {
+        // the indentation after the wrap is written with the next character; here the next one is a newline
+        var controller = new AutoIndentWritingController("\n", lineWidth: 3);
+        using var writer = new StringWriter();
+        controller.PushIndentation("  ");
+        controller.Write(writer, "abc");
+        controller.Write(writer, "", "\n");
+        controller.Write(writer, "\n");
+        Assert.Equal("  abc\n\n", writer.ToString());
+    }
+
+    [Fact]
+    public void TestIndentationWiderThanLineWidth() {
+        // a wrap cannot make a line shorter than its indentation: each item goes on a line of its own, past the
+        // width; an empty item after a wrap leaves the line empty, so the next item does not wrap again
+        var controller = new AutoIndentWritingController("\n", lineWidth: 3);
+        using var writer = new StringWriter();
+        controller.PushIndentation("    ");
+        controller.Write(writer, "a", "\n");
+        controller.Write(writer, "", "\n");
+        controller.Write(writer, "b", "\n");
+        controller.Write(writer, "c", "\n");
+        Assert.Equal("    a\n    b\n    c", writer.ToString());
     }
 
     [Fact]
@@ -26,11 +62,11 @@ public class TestWritingController {
         // the clone itself must not indent new lines to them
         var controller = new AutoIndentWritingController("\n");
         using var writer = new StringWriter();
-        controller.Write(writer, "ab", null);
+        controller.Write(writer, "ab");
         controller.PushAnchorPoint();
         var clone = controller.Clone();
         using var cloneWriter = new StringWriter();
-        clone.Write(cloneWriter, "x\ny", null);
+        clone.Write(cloneWriter, "x\ny");
         Assert.Equal("x\ny", cloneWriter.ToString());
     }
 
@@ -44,12 +80,12 @@ public class TestWritingController {
         controller.EndIgnoringIndentation();
         // still ignoring: the calls nest
         controller.PushIndentation("    ");
-        controller.Write(writer, "a\nb", null);
+        controller.Write(writer, "a\nb");
         controller.PopIndentation();
         controller.EndIgnoringIndentation();
         // what was pushed before ignoring applies throughout, and what is pushed afterward applies again
         controller.PushIndentation("    ");
-        controller.Write(writer, "\nc", null);
+        controller.Write(writer, "\nc");
         Assert.Equal("  a\n  b\n      c", writer.ToString());
     }
 
@@ -57,12 +93,12 @@ public class TestWritingController {
     public void TestAnchorPointPushedWhileIgnoringRepeatsTheOneInEffect() {
         var controller = new AutoIndentWritingController("\n");
         using var writer = new StringWriter();
-        controller.Write(writer, "ab", null);
+        controller.Write(writer, "ab");
         controller.PushAnchorPoint();
-        controller.Write(writer, "cd", null);
+        controller.Write(writer, "cd");
         controller.BeginIgnoringIndentation();
         controller.PushAnchorPoint();
-        controller.Write(writer, "\ne", null);
+        controller.Write(writer, "\ne");
         Assert.Equal("abcd\n  e", writer.ToString());
     }
 
@@ -70,10 +106,10 @@ public class TestWritingController {
     public void TestAnchorPointPushedWhileIgnoringWithoutOneInEffect() {
         var controller = new AutoIndentWritingController("\n");
         using var writer = new StringWriter();
-        controller.Write(writer, "ab", null);
+        controller.Write(writer, "ab");
         controller.BeginIgnoringIndentation();
         controller.PushAnchorPoint();
-        controller.Write(writer, "\nc", null);
+        controller.Write(writer, "\nc");
         Assert.Equal("ab\nc", writer.ToString());
     }
 
@@ -84,7 +120,7 @@ public class TestWritingController {
         var clone = controller.Clone();
         using var writer = new StringWriter();
         clone.PushIndentation("  ");
-        clone.Write(writer, "a\nb", null);
+        clone.Write(writer, "a\nb");
         Assert.Equal("a\nb", writer.ToString());
     }
 

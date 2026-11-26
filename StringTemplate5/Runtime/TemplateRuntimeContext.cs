@@ -128,7 +128,7 @@ internal sealed class TemplateRuntimeContext {
     // Writes the object where the template is being written, or to the output that the output option names.
     // The named output gets the text with indentation of its own, and nothing is written here.
     // Writes text of the template itself
-    public int WriteText(string text) => _output.Controller.Write(_output.Writer, text, wrap:null);
+    public int WriteText(string text) => _output.Controller.Write(_output.Writer, text);
 
     public int WriteObjectWithOptions(object? obj, string?[]? options) =>
         ResolveOutputAndWrite(options, () => WriteObjectWithAnchor(obj, options));

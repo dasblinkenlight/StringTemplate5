@@ -9,7 +9,7 @@ namespace StringTemplate5.Runtime;
 internal class AutoIndentWritingController {
 
     // A line width that puts no limit on the length of the lines a template writes
-    public const int NoWrapLineWidth = -1;
+    private const int NoWrapLineWidth = -1;
 
     private readonly StringBuilder _currentIndent = new ();
     /// <summary>
@@ -90,10 +90,9 @@ internal class AutoIndentWritingController {
     // Unmarks the anchor point marked last
     public void PopAnchorPoint() => _anchors.Pop();
 
-    // Writes the string, after the wrap string if one is given and the line is full, and returns how many
-    // characters were written, which indentation and wrapping can make more than the length of the string
-    public int Write(TextWriter writer, string str, string? wrap = null) {
-        var n = WriteWrap(writer, wrap);
+    // Writes the text, indenting each line as its first character is written
+    private int WriteText(TextWriter writer, string str) {
+        var n = 0;
         var valueLength = str.Length;
         var newlineLength = NewLine.Length;
         for (var i = 0; i < valueLength; i++) {
@@ -122,7 +121,9 @@ internal class AutoIndentWritingController {
         return n;
     }
 
-    // Writes the wrap string, if there is one and the line is full
+    // Writes the wrap string, if there is one and the line is full. It is written as any other text: the
+    // indentation after its newline is written with the next character, so a wrap that nothing follows on
+    // its line leaves no indentation behind.
     public int WriteWrap(TextWriter writer, string? wrap) {
         // wrap is optional
         if (wrap == null) {
@@ -133,37 +134,16 @@ internal class AutoIndentWritingController {
         if (LineWidth == NoWrapLineWidth || AtStartOfLine || _column < LineWidth) {
             return 0;
         }
-        // ok to wrap
-        // Walk wrap string and look for A\nB.  Spit out A\n
-        // then spit indent or anchor, whichever is larger,
-        // then spit out B.
-        var n = 0;
-        foreach (var c in wrap) {
-            switch (c) {
-                case '\r':
-                    continue;
-                case '\n':
-                    writer.Write(NewLine);
-                    n += NewLine.Length;
-                    _column = 0;
-                    CurrentIndex += NewLine.Length;
-                    n += Indent(writer);
-                    // continue writing any chars out
-                    break;
-                default:
-                    // Write A or B part
-                    n++;
-                    writer.Write(c);
-                    _column++;
-                    CurrentIndex++;
-                    break;
-            }
-        }
-        return n;
+        return WriteText(writer, wrap);
     }
 
+    // Writes the string, after the wrap string if one is given and the line is full, and returns how many
+    // characters were written, which indentation and wrapping can make more than the length of the string
+    public int Write(TextWriter writer, string str, string? wrap = null) =>
+        WriteWrap(writer, wrap) + WriteText(writer, str);
+
     // Writes a separator
-    public int WriteSeparator(TextWriter writer, string str) => Write(writer, str, null);
+    public int WriteSeparator(TextWriter writer, string str) => Write(writer, str);
 
     protected virtual int Indent(TextWriter writer) {
         var n = _currentIndent.Length;
