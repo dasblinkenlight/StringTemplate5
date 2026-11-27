@@ -6,6 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>StringTemplate5</RootNamespace>
+        <Description>The interfaces of StringTemplate5: template libraries, templates, renderers, runtime variables, template sources and error listeners.</Description>
     </PropertyGroup>
 
 </Project>

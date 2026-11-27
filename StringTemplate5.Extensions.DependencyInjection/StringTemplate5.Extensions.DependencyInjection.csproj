@@ -6,6 +6,9 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>StringTemplate5.Extensions.DependencyInjection</RootNamespace>
+        <Description>Registers a StringTemplate5 template library and renderer with Microsoft.Extensions.DependencyInjection, logging what they report.</Description>
+        <!-- this package has no code derived from StringTemplate 4 -->
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
     </PropertyGroup>
 
     <ItemGroup>

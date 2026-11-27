@@ -4,6 +4,7 @@
         <TargetFramework>net11.0</TargetFramework>
         <LangVersion>latestmajor</LangVersion>
         <Nullable>enable</Nullable>
+        <Description>A C# implementation of the StringTemplate 4 template language: template libraries from folders, embedded resources or strings, a renderer with model adaptors and attribute renderers, and output written as the templates run.</Description>
     </PropertyGroup>
 
     <ItemGroup>
