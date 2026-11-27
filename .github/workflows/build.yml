@@ -1,0 +1,47 @@
+# Builds and tests every pushed commit, and every pull request as merged into its target branch.
+# The coverage report is kept as an artifact of the run, and the run fails if branch coverage is below 100%.
+name: Build and test
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+
+      # the same options as a local run; the test runner (Microsoft.Testing.Platform) is set in global.json
+      - name: Test with coverage
+        run: >
+          dotnet test
+          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+          --results-directory TestResults
+
+      # the generated parser and lexer are left out, as in a local report
+      - name: Coverage report
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+          reportgenerator '-reports:TestResults/**/coverage.cobertura.xml' -targetdir:coveragereport \
+            '-reporttypes:Html;JsonSummary' '-filefilters:-*.g.cs;-*/obj/*'
+
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-report
+          path: coveragereport
+          if-no-files-found: ignore
+
+      # compares counts rather than the percentage, which is rounded
+      - name: Require full branch coverage
+        run: jq -e '.summary.coveredbranches == .summary.totalbranches' coveragereport/Summary.json
