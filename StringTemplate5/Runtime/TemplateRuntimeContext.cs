@@ -644,7 +644,6 @@ internal sealed class TemplateRuntimeContext {
             paramIndex++;
         }
         // assign pass-through values ahead of the defaults
-        var missingPassThroughNames = new HashSet<string>();
         if (args.HasPassThrough) {
             Debug.Assert(args.ArgNames != null);
             // the parameters that named or mapped arguments have filled keep their values
@@ -652,8 +651,6 @@ internal sealed class TemplateRuntimeContext {
                 if (TryGetFrameAttribute(param.Name, out var value)) {
                     locals[param.Index] = value;
                     assigned[param.Index] = true;
-                } else {
-                    missingPassThroughNames.Add(param.Name);
                 }
             }
         }
@@ -673,16 +670,13 @@ internal sealed class TemplateRuntimeContext {
             }
             if (param.DefaultValue != null) {
                 locals[index] = param.DefaultValue;
-                // the default fills a parameter that the pass-through could not, if it is one
                 assigned[index] = true;
-                missingPassThroughNames.Remove(param.Name);
                 continue;
             }
             Debug.Assert(locals[index] == null);
             if (param.TemplateDefault != null) {
                 deferred.Add(param);
                 assigned[index] = true;
-                missingPassThroughNames.Remove(param.Name);
             }
         }
         // run template defaults
@@ -690,14 +684,17 @@ internal sealed class TemplateRuntimeContext {
             Debug.Assert(param.TemplateDefault != null);
             locals[param.Index] = RunTopLevelTemplateWithTemporaryLocals(param.TemplateDefault, templateInfo, locals);
         }
-        var unassignedCount = assigned.Count(a => !a);
-        if (missingPassThroughNames.Count != 0) {
-            foreach (var missingPassThroughName in missingPassThroughNames) {
-                ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttributePassThrough, null, missingPassThroughName);
+        var unassigned = template.Parameters.Where(p => !assigned[p.Index]).ToList();
+        if (args.HasPassThrough) {
+            // only top-level templates take variables, and they get no arguments, so what is left is what
+            // the pass-through could not fill and no default filled
+            Debug.Assert(!takesVariables);
+            foreach (var param in unassigned) {
+                ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttributePassThrough, null, param.Name);
             }
-        } else if (unassignedCount != 0 && !takesVariables) {
+        } else if (unassigned.Count != 0 && !takesVariables) {
             ErrorListener.RuntimeError(TemplateErrorType.ArgumentCountMismatch, null,
-                template.Parameters.Count - unassignedCount, template.Name, template.Parameters.Count);
+                template.Parameters.Count - unassigned.Count, template.Name, template.Parameters.Count);
         }
         return locals;
     }
