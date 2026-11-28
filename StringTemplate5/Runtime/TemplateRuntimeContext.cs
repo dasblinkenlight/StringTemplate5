@@ -332,7 +332,8 @@ internal sealed class TemplateRuntimeContext {
         // all templates in a rotation group must match the number of explicit parameters with extra args
         foreach (var (template, args) in templates.Zip(extraArgs, (t, a) => (t.Template, a))) {
             var numArgs = args.Arguments.Length + enumerators.Length;
-            if (numArgs > template.Parameters.Count || numArgs < template.RequiredParameterCount) {
+            // a pass-through may fill the required parameters that the arguments leave, and reports what it cannot
+            if (numArgs > template.Parameters.Count || (!args.HasPassThrough && numArgs < template.RequiredParameterCount)) {
                 ErrorListener.RuntimeError(
                     template.IsAnonymous ?
                         TemplateErrorType.AnonMapArgumentCountMismatch :
@@ -669,13 +670,12 @@ internal sealed class TemplateRuntimeContext {
         var missingPassThroughNames = new HashSet<string>();
         if (args.HasPassThrough) {
             Debug.Assert(args.ArgNames != null);
-            foreach (var param in template.Parameters.Where(p => !includedInNames[p.Index])) {
+            // the parameters that named or mapped arguments have filled keep their values
+            foreach (var param in template.Parameters.Where(p => !assigned[p.Index])) {
                 if (TryGetFrameAttribute(param.Name, out var value)) {
                     locals[param.Index] = value;
-                    if (!assigned[param.Index]) {
-                        assigned[param.Index] = true;
-                        unassignedCount--;
-                    }
+                    assigned[param.Index] = true;
+                    unassignedCount--;
                 } else {
                     missingPassThroughNames.Add(param.Name);
                 }

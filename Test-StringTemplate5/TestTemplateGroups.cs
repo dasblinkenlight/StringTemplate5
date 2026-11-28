@@ -93,6 +93,22 @@ public class TestTemplateGroups : AbstractParserTester {
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData("x={a},...", "a1a2")]
+    [InlineData("...", "1Y2Y")]
+    public void TestPassThruInMapKeepsMappedValue(string args, string expected) {
+        // the mapped value fills the first parameter not named, so the pass-through must not replace it
+        var templates = $$"""
+            main(xs, x, y) ::= "<xs:t({{args}})>"
+            t(x, y) ::= "<x><y>"
+            """;
+        var group = ParseGroup(templates);
+        var ctx = MakeRuntimeContext(runtimeVars: MakeRuntimeVariables(
+            ("xs", new[] { "1", "2" }), ("x", "X"), ("y", "Y")));
+        Assert.True(group.TryGetTemplate("main", out var st));
+        Assert.Equal(expected, Render(st, ctx));
+    }
+
     [Fact]
     public void TestMapWithExprAsTemplateName() {
         const string templates = """
