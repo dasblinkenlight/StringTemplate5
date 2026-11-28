@@ -599,23 +599,18 @@ internal sealed class TemplateRuntimeContext {
                 args.Arguments.Length, template.Name, template.Parameters.Count);
             return new object?[template.Parameters.Count];
         }
-        // validate names and decide if we need to re-order arguments
-        var needReordering = false;
-        var argNameIndex = new int[args.ArgNames?.Length ?? 0];
+        // validate names
+        var argNames = args.ArgNames ?? [];
+        var argNameIndex = new int[argNames.Length];
         var includedInNames = new bool[template.Parameters.Count];
-        if (args.ArgNames != null) {
-            for (var i = 0; i < args.ArgNames.Length; ++i) {
-                if (template.TryGetFrameVariableIndex(args.ArgNames[i], out var idx)) {
-                    if (idx != i) {
-                        needReordering = true;
-                    }
-                    argNameIndex[i] = idx;
-                    includedInNames[idx] = true;
-                } else {
-                    ErrorListener.RuntimeError(
-                        TemplateErrorType.ArgumentNameUnknown, null, args.ArgNames[i]);
-                    return new object?[template.Parameters.Count];
-                }
+        for (var i = 0; i < argNames.Length; ++i) {
+            if (template.TryGetFrameVariableIndex(argNames[i], out var idx)) {
+                argNameIndex[i] = idx;
+                includedInNames[idx] = true;
+            } else {
+                ErrorListener.RuntimeError(
+                    TemplateErrorType.ArgumentNameUnknown, null, argNames[i]);
+                return new object?[template.Parameters.Count];
             }
         }
         var assigned = new bool[template.Parameters.Count];
@@ -628,33 +623,25 @@ internal sealed class TemplateRuntimeContext {
         }
         // prepare locals
         var locals = new object?[template.Parameters.Count];
-        // copy arguments into parameter positions
-        if (!needReordering) {
-            args.Arguments.CopyTo(locals, 0);
-            for (var i = 0; i != args.Arguments.Length; i++) {
-                assigned[i] = true;
-            }
-        } else {
-            Debug.Assert(args.ArgNames != null);
-            for (var i = 0; i < args.ArgNames.Length; ++i) {
-                // We know the lookup is going to succeed
-                var argIndex = argNameIndex[i];
-                locals[argIndex] = args.Arguments[i];
-                assigned[argIndex] = true;
-            }
-            // the arguments after the named ones, which a map adds, fill the parameters not named, in order
-            var paramIndex = 0;
-            for (var i = args.ArgNames.Length; i < args.Arguments.Length; ++i) {
-                while (includedInNames[paramIndex]) {
-                    paramIndex++;
-                    // The number of arguments does not exceed the number of parameters, and each name takes
-                    // at most one parameter, leaving an unnamed parameter for each unnamed argument
-                    Debug.Assert(paramIndex < includedInNames.Length);
-                }
-                locals[paramIndex] = args.Arguments[i];
-                assigned[paramIndex] = true;
+        // copy the named arguments into their parameters
+        for (var i = 0; i < argNames.Length; ++i) {
+            var argIndex = argNameIndex[i];
+            locals[argIndex] = args.Arguments[i];
+            assigned[argIndex] = true;
+        }
+        // the arguments after the named ones fill the parameters not named, in order: these are all the arguments
+        // of a positional call, and the values that a map adds
+        var paramIndex = 0;
+        for (var i = argNames.Length; i < args.Arguments.Length; ++i) {
+            while (includedInNames[paramIndex]) {
                 paramIndex++;
+                // The number of arguments does not exceed the number of parameters, and each name takes
+                // at most one parameter, leaving an unnamed parameter for each unnamed argument
+                Debug.Assert(paramIndex < includedInNames.Length);
             }
+            locals[paramIndex] = args.Arguments[i];
+            assigned[paramIndex] = true;
+            paramIndex++;
         }
         // assign pass-through values ahead of the defaults
         var missingPassThroughNames = new HashSet<string>();
