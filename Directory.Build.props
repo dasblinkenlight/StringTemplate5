@@ -1,0 +1,24 @@
+<Project>
+    <PropertyGroup>
+        <Version>1.0.0</Version>
+        <Authors>Sergey Kalinichenko</Authors>
+        <Copyright>Copyright (c) 2024-2026 Sergey Kalinichenko; portions Copyright (c) 2005-2011 Terence Parr, 2008-2011 Sam Harwell, 2011 The ANTLR Project, 2021 Ken Domino</Copyright>
+        <PackageTags>stringtemplate;st4;template;templating;code-generation;text-generation</PackageTags>
+        <!-- ST5's own code is MIT; the parts derived from StringTemplate 4, antlrcs and Domemtech.StringTemplate4 keep their BSD licenses -->
+        <PackageLicenseExpression>MIT AND BSD-3-Clause</PackageLicenseExpression>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <!-- the repository URL is taken from the git remote, through Source Link, which the SDK includes -->
+        <PublishRepositoryUrl>true</PublishRepositoryUrl>
+        <IncludeSymbols>true</IncludeSymbols>
+        <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+        <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(TF_BUILD)' == 'true'">
+        <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" Visible="false" />
+        <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" Visible="false" />
+        <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+    </ItemGroup>
+</Project>

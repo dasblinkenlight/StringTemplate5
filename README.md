@@ -206,3 +206,11 @@ of time refuses the others, and warns about those that nothing uses:
 public page(title, body) ::= "<header(title)><body>"
 header(title) ::= "== <title> =="
 ```
+
+## License
+
+StringTemplate5 is licensed under the MIT license (see [LICENSE](LICENSE)). It started from a fork of
+[Domemtech.StringTemplate4](https://github.com/kaby76/Domemtech.StringTemplate4) by Ken Domino, a fork of
+the C# port in [antlrcs](https://github.com/antlr/antlrcs) by Sam Harwell, of
+[StringTemplate 4](https://github.com/antlr/stringtemplate4) by Terence Parr. The parts derived from them
+remain under their BSD licenses, reproduced in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
