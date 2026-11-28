@@ -618,7 +618,6 @@ internal sealed class TemplateRuntimeContext {
                 }
             }
         }
-        var unassignedCount = template.Parameters.Count;
         var assigned = new bool[template.Parameters.Count];
         for (var i = 0; i != template.Parameters.Count; i++) {
             // implicit parameters cannot follow non-implicit parameters, so we can stop early
@@ -626,7 +625,6 @@ internal sealed class TemplateRuntimeContext {
                 break;
             }
             assigned[i] = true;
-            unassignedCount--;
         }
         // prepare locals
         var locals = new object?[template.Parameters.Count];
@@ -634,10 +632,7 @@ internal sealed class TemplateRuntimeContext {
         if (!needReordering) {
             args.Arguments.CopyTo(locals, 0);
             for (var i = 0; i != args.Arguments.Length; i++) {
-                if (!assigned[i]) {
-                    assigned[i] = true;
-                    unassignedCount--;
-                }
+                assigned[i] = true;
             }
         } else {
             Debug.Assert(args.ArgNames != null);
@@ -645,10 +640,7 @@ internal sealed class TemplateRuntimeContext {
                 // We know the lookup is going to succeed
                 var argIndex = argNameIndex[i];
                 locals[argIndex] = args.Arguments[i];
-                if (!assigned[argIndex]) {
-                    assigned[argIndex] = true;
-                    unassignedCount--;
-                }
+                assigned[argIndex] = true;
             }
             // the arguments after the named ones, which a map adds, fill the parameters not named, in order
             var paramIndex = 0;
@@ -661,8 +653,6 @@ internal sealed class TemplateRuntimeContext {
                 }
                 locals[paramIndex] = args.Arguments[i];
                 assigned[paramIndex] = true;
-                Debug.Assert(unassignedCount > 0);
-                unassignedCount--;
                 paramIndex++;
             }
         }
@@ -675,7 +665,6 @@ internal sealed class TemplateRuntimeContext {
                 if (TryGetFrameAttribute(param.Name, out var value)) {
                     locals[param.Index] = value;
                     assigned[param.Index] = true;
-                    unassignedCount--;
                 } else {
                     missingPassThroughNames.Add(param.Name);
                 }
@@ -692,29 +681,21 @@ internal sealed class TemplateRuntimeContext {
                 continue;
             }
             if (takesVariables && _variableLookup(param.Name, out locals[index])) {
-                if (!assigned[index]) {
-                    assigned[index] = true;
-                    unassignedCount--;
-                }
+                assigned[index] = true;
                 continue;
             }
             if (param.DefaultValue != null) {
                 locals[index] = param.DefaultValue;
-                if (!assigned[index]) {
-                    assigned[index] = true;
-                    unassignedCount--;
-                    missingPassThroughNames.Remove(param.Name);
-                }
+                // the default fills a parameter that the pass-through could not, if it is one
+                assigned[index] = true;
+                missingPassThroughNames.Remove(param.Name);
                 continue;
             }
             Debug.Assert(locals[index] == null);
             if (param.TemplateDefault != null) {
                 deferred.Add(param);
-                if (!assigned[index]) {
-                    assigned[index] = true;
-                    unassignedCount--;
-                    missingPassThroughNames.Remove(param.Name);
-                }
+                assigned[index] = true;
+                missingPassThroughNames.Remove(param.Name);
             }
         }
         // run template defaults
@@ -722,8 +703,7 @@ internal sealed class TemplateRuntimeContext {
             Debug.Assert(param.TemplateDefault != null);
             locals[param.Index] = RunTopLevelTemplateWithTemporaryLocals(param.TemplateDefault, templateInfo, locals);
         }
-        // sanity check: unassignedCount cannot go negative
-        Debug.Assert(unassignedCount >= 0);
+        var unassignedCount = assigned.Count(a => !a);
         if (missingPassThroughNames.Count != 0) {
             foreach (var missingPassThroughName in missingPassThroughNames) {
                 ErrorListener.RuntimeError(TemplateErrorType.NoSuchAttributePassThrough, null, missingPassThroughName);
