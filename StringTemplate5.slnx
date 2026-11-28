@@ -1,16 +1,18 @@
 ﻿<Solution>
   <Folder Name="/Documentation/">
     <File Path="_Docs_/rendering-abstractions.md" />
+    <File Path="_Docs_\behavior-decisions.md" />
   </Folder>
   <Folder Name="/Solution Items/">
+    <File Path="CLAUDE.md" />
     <File Path="Directory.Build.props" />
     <File Path="LICENSE" />
     <File Path="README.md" />
     <File Path=".gitignore" />
     <File Path="THIRD-PARTY-NOTICES.txt" />
   </Folder>
-  <Project Path="StringTemplate5.Abstractions\StringTemplate5.Abstractions.csproj" Type="C#" />
-  <Project Path="StringTemplate5\StringTemplate5.csproj" Type="C#" />
-  <Project Path="StringTemplate5.Extensions.DependencyInjection\StringTemplate5.Extensions.DependencyInjection.csproj" Type="C#" />
-  <Project Path="Test-StringTemplate5\Test-StringTemplate5.csproj" Type="C#" />
+  <Project Path="StringTemplate5.Abstractions\StringTemplate5.Abstractions.csproj" />
+  <Project Path="StringTemplate5\StringTemplate5.csproj" />
+  <Project Path="StringTemplate5.Extensions.DependencyInjection\StringTemplate5.Extensions.DependencyInjection.csproj" />
+  <Project Path="Test-StringTemplate5\Test-StringTemplate5.csproj" />
 </Solution>
