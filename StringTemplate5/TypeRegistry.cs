@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 
 namespace StringTemplate5;
 
@@ -57,62 +56,30 @@ internal sealed class TypeRegistry<T> : IDictionary<Type,T> {
         if (_backingStore.TryGetValue(key, out value!)) {
             return true;
         }
-        if (_cache.TryGetValue(key, out var redirect)) {
-            if (redirect != null && _backingStore.TryGetValue(redirect, out value!)) {
-                return true;
-            }
+        if (!_cache.TryGetValue(key, out var match)) {
+            match = FindBestMatch(key);
+            _cache[key] = match;
+        }
+        if (match == null) {
             value = default;
             return false;
         }
-        var candidates = _backingStore.Where(i => i.Key.IsAssignableFrom(key)).Cast<KeyValuePair<Type,T>?>().ToList();
-        switch (candidates.Count) {
-            case 0:
-                _cache[key] = null;
-                value = default;
-                return false;
-            case 1:
-                var first = candidates.First()!.Value;
-                _cache[key] = first.Key;
-                value = first.Value;
-                return true;
-            default: {
-                for (var i = 0 ; i != candidates.Count - 1 ; i++) {
-                    if (!candidates[i].HasValue) {
-                        continue;
-                    }
-                    var candidateI = candidates[i]!.Value;
-                    for (var j = i + 1; j < candidates.Count; j++) {
-                        if (!candidates[j].HasValue) {
-                            continue;
-                        }
-                        var candidateJ = candidates[j]!.Value;
-                        if (candidateI.Key.IsAssignableFrom(candidateJ.Key)) {
-                            candidates[i] = null;
-                            break;
-                        }
-                        if (candidateJ.Key.IsAssignableFrom(candidateI.Key)) {
-                            candidates[j] = null;
-                        }
-                    }
-                }
-                candidates.RemoveAll(i => !i.HasValue);
-                if (candidates.Count == 1) {
-                    var theCandidate = candidates[0]!.Value;
-                    _cache[key] = theCandidate.Key;
-                    value = theCandidate.Value;
-                    return true;
-                }
-                var builder = new StringBuilder();
-                builder.Append(
-                    $"The type '{key.FullName}' does not match a single item in the registry. " +
-                    $"The {candidates.Count} ambiguous matches are:");
-                foreach (var candidate in candidates) {
-                    builder.AppendLine();
-                    builder.Append($"    {candidate!.Value.Key.FullName}");
-                }
-                throw new AmbiguousMatchException(builder.ToString());
-            }
+        value = _backingStore[match];
+        return true;
+    }
+
+    // The most specific registered type that the type can be assigned to, or null when there is none
+    private Type? FindBestMatch(Type type) {
+        var candidates = _backingStore.Keys.Where(t => t.IsAssignableFrom(type)).ToList();
+        // a candidate that another candidate can be assigned to is less specific than that one
+        var best = candidates.Where(c => !candidates.Any(other => other != c && c.IsAssignableFrom(other))).ToList();
+        if (best.Count > 1) {
+            throw new AmbiguousMatchException(
+                $"The type '{type.FullName}' does not match a single item in the registry. " +
+                $"The {best.Count} ambiguous matches are:" +
+                string.Concat(best.Select(t => $"{Environment.NewLine}    {t.FullName}")));
         }
+        return best.FirstOrDefault();
     }
 
     public void Clear() {
