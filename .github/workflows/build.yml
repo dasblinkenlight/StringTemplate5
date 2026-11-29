@@ -32,7 +32,11 @@ jobs:
         run: |
           dotnet tool install --global dotnet-reportgenerator-globaltool
           reportgenerator '-reports:TestResults/**/coverage.cobertura.xml' -targetdir:coveragereport \
-            '-reporttypes:Html;JsonSummary' '-filefilters:-*.g.cs;-*/obj/*'
+            '-reporttypes:Html;JsonSummary;MarkdownSummaryGithub' '-filefilters:-*.g.cs;-*/obj/*'
+
+      # the summary table is shown on the run's page; the full report is kept as an artifact below
+      - name: Show the coverage summary
+        run: cat coveragereport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the coverage report
         if: always()
