@@ -1,0 +1,47 @@
+# Publishes the packages to nuget.org when a version tag (v1.2.3) is pushed.
+# It signs in with Trusted Publishing: the nuget.org policy names this repository and this file (publish.yml),
+# and the NUGET_USER secret holds the nuget.org profile name, so no API key is stored here.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # lets the job get the OIDC token that NuGet/login exchanges for a temporary key
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+
+      # the build workflow checks coverage; this only makes sure the tagged commit passes its tests
+      - name: Test
+        run: dotnet test
+
+      # the version comes from the tag, without its "v", and overrides the one in Directory.Build.props
+      - name: Pack
+        run: dotnet pack -c Release -o artifacts "-p:Version=${GITHUB_REF_NAME#v}"
+
+      # the temporary key lasts an hour, so it is requested just before the push
+      - name: NuGet login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # the symbol packages (.snupkg) next to the packages are pushed with them
+      - name: Push
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
