@@ -6,7 +6,8 @@
         <PackageTags>stringtemplate;st4;template;templating;code-generation;text-generation</PackageTags>
         <!-- ST5's own code is MIT; the parts derived from StringTemplate 4, antlrcs and Domemtech.StringTemplate4 keep their BSD licenses -->
         <PackageLicenseExpression>MIT AND BSD-3-Clause</PackageLicenseExpression>
-        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <!-- a shorter README for nuget.org, which renders inline code with a strong background -->
+        <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
         <!-- the repository URL is taken from the git remote, through Source Link, which the SDK includes -->
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
         <IncludeSymbols>true</IncludeSymbols>
@@ -19,6 +20,6 @@
     <ItemGroup>
         <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" Visible="false" />
         <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" Visible="false" />
-        <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+        <None Include="$(MSBuildThisFileDirectory)PACKAGE.md" Pack="true" PackagePath="\" Visible="false" />
     </ItemGroup>
 </Project>
