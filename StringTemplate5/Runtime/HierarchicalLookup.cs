@@ -64,6 +64,9 @@ internal class HierarchicalLookup : DirectTemplateLookup {
     // the group files found hidden by a folder of the same name, each of which has been reported once
     private readonly HashSet<string> _hiddenGroupFiles = new ();
 
+    // the template files found to define a template of another name, each of which has been reported once
+    private readonly HashSet<string> _mismatchedTemplateFiles = new ();
+
     // The keys of the caches, and the names of groups, may start with '/'; the paths of the source do not
     private static string ToPath(string key) => key.Trim('/');
 
@@ -88,6 +91,20 @@ internal class HierarchicalLookup : DirectTemplateLookup {
                 DescribeItem(groupKey), DescribeItem(folderKey));
         }
         return true;
+    }
+
+    // A template file must define the template its name says; a file that does not is reported the first time
+    // it is found, whether by a lookup of its name or by reading its folder
+    private void ReportMismatchedName(string key, string templateName) {
+        var path = ToPath(key);
+        bool isNew;
+        lock (_mismatchedTemplateFiles) {
+            isNew = _mismatchedTemplateFiles.Add(path);
+        }
+        if (isNew) {
+            _errorListener.CompileTimeError(
+                TemplateErrorType.MismatchedTemplateName, "", null, null, $"/{path}", templateName);
+        }
     }
 
     // The name of an item without its folder and extension
@@ -145,35 +162,22 @@ internal class HierarchicalLookup : DirectTemplateLookup {
             }
         }
         // If we didn't find a group file, look for an individual template
-        if (group == null) {
-            using var templateReader = _openItem(lookupKey);
-            if (templateReader != null) {
-                if (ReadTemplate(templateReader, DescribeItem(lookupKey))?.Template is { } template) {
-                    // The name inside the definition must match the file name
-                    if (template.Name != itemName) {
-                        _errorListener.CompileTimeError(
-                            TemplateErrorType.MismatchedTemplateName, "", null, null, lookupKey, template.Name);
-                    } else {
-                        // Standalone templates are defined in the group of their folder and resolve names from it
-                        var folderGroup = FindFolderGroup(lookupKeyBase, lastSeparatorIndex);
-                        res = new CompiledTemplateInfo(template, folderGroup, folderGroup);
-                    }
-                }
+        if (group != null) {
+            return AddOrGetCached(_cacheTemplate, lookupKeyBase, res);
+        }
+        using var templateReader = _openItem(lookupKey);
+        if (templateReader != null &&
+            ReadTemplate(templateReader, DescribeItem(lookupKey))?.Template is { } template) {
+            // The name inside the definition must match the file name
+            if (template.Name == itemName) {
+                // Standalone templates are defined in the group of their folder and resolve names from it
+                var folderGroup = FindFolderGroup(lookupKeyBase, lastSeparatorIndex);
+                res = new CompiledTemplateInfo(template, folderGroup, folderGroup);
+            } else {
+                ReportMismatchedName(lookupKey, template.Name);
             }
         }
-        if (res == null && !_cacheNegativeLookups) {
-            return res;
-        }
-        // When another thread cached the same template first, return the cached instance
-        _cacheLock.EnterWriteLock();
-        try {
-            if (!_cacheTemplate.TryAdd(lookupKeyBase, res)) {
-                res = _cacheTemplate[lookupKeyBase];
-            }
-        } finally {
-            _cacheLock.ExitWriteLock();
-        }
-        return res;
+        return AddOrGetCached(_cacheTemplate, lookupKeyBase, res);
     }
 
     // The group of the folder holding a standalone template that has just been read from it;
@@ -280,19 +284,7 @@ internal class HierarchicalLookup : DirectTemplateLookup {
             res = new TemplateDictionaryInfo(
                 read.Dictionary, new Lazy<TemplateGroup>(() => FindGroupOfDictionaryFile(lookupDictKey)));
         }
-        if (res == null && !_cacheNegativeLookups) {
-            return res;
-        }
-        _cacheLock.EnterWriteLock();
-        try {
-            // when another thread cached the same dictionary first, return the cached instance
-            if (!_cacheDict.TryAdd(lookupDictKey, res)) {
-                res = _cacheDict[lookupDictKey];
-            }
-        } finally {
-            _cacheLock.ExitWriteLock();
-        }
-        return res;
+        return AddOrGetCached(_cacheDict, lookupDictKey, res);
     }
 
     internal override TemplateGroup? FindTemplateGroup(string name) {
@@ -325,11 +317,15 @@ internal class HierarchicalLookup : DirectTemplateLookup {
             return AddOrGetCached(_cacheGroupFile, lookupGroupKey, ReadGroup(groupReader, DescribeItem(lookupGroupKey)));
         }
         var folder = ReadGroupFromLocation(name[_logicalName.Length..]);
-        return folder != null || _cacheNegativeLookups ? AddOrGetCached(_cacheFolder, lookupFolderKey, folder) : folder;
+        return AddOrGetCached(_cacheFolder, lookupFolderKey, folder);
     }
 
-    // Caches a value read by this thread; when another thread cached one first, returns that one instead
+    // Caches a value read by this thread, unless it is a miss and misses are no longer cached;
+    // when another thread cached one first, returns that one instead
     private T AddOrGetCached<T>(Dictionary<string,T> cache, string key, T value) {
+        if (value is null && !_cacheNegativeLookups) {
+            return value;
+        }
         _cacheLock.EnterWriteLock();
         try {
             return cache.TryAdd(key, value) ? value : cache[key];
@@ -412,6 +408,7 @@ internal class HierarchicalLookup : DirectTemplateLookup {
             var template = definition.Template;
             var templateName = ItemName(templatePath, TemplateExtension);
             if (templateName != template.Name) {
+                ReportMismatchedName(templatePath, template.Name);
                 continue;
             }
             AddTemplateWithRegions(templates, templateName, template);

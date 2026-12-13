@@ -177,7 +177,7 @@ public class TestAggregateLookup : AbstractParserTester {
     [Fact]
     public void TestResourceLookupSubgroupNames() {
         var source = new EmbeddedResourceTemplateSource(GetType().Assembly, $"{GetType().Namespace}.TestResources");
-        Assert.Equal(["agg", "dict", "dir1", "dir2", "nested"], source.ListFolder("")!.Folders.Order());
+        Assert.Equal(["agg", "dict", "dir1", "dir2", "invalid", "nested"], source.ListFolder("")!.Folders.Order());
         Assert.Equal(["nested/sub"], source.ListFolder("nested")!.Folders);
         Assert.Empty(source.ListFolder("nested/sub")!.Folders);
     }
@@ -283,6 +283,29 @@ public class TestAggregateLookup : AbstractParserTester {
         Assert.NotEmpty(Errors);
         Assert.NotNull(lookup.FindTemplate("a"));
         Assert.Null(lookup.FindTemplate("b"));
+    }
+
+    [Fact]
+    public void TestFreezeReportsTemplateWithMismatchedName() {
+        WriteFile("a.st", "a() ::= \"a\"");
+        WriteFile("invalid.st", "somethingOtherThanInvalid() ::= \"x\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.False(lookup.Freeze(ErrorListener));
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("must contain template with matching name; got: somethingOtherThanInvalid", error);
+        Assert.Null(lookup.FindTemplate("invalid"));
+    }
+
+    [Fact]
+    public void TestTemplateWithMismatchedNameIsReportedOnce() {
+        // the lookup by name reports the file, and reading its folder for the template next to it does not again
+        WriteFile("a.st", "a() ::= \"a\"");
+        WriteFile("invalid.st", "somethingOtherThanInvalid() ::= \"x\"");
+        var lookup = MakeFilesystemLookup();
+        Assert.Null(lookup.FindTemplate("invalid"));
+        Assert.NotNull(lookup.FindTemplate("a"));
+        var error = Assert.Single(Errors);
+        Assert.EndsWith("must contain template with matching name; got: somethingOtherThanInvalid", error);
     }
 
     [Fact]
