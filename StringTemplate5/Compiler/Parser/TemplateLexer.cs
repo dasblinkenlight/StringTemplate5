@@ -12,7 +12,9 @@ internal sealed class TemplateLexer : ITokenSource {
 
     internal const char EOF = char.MaxValue; // EOF char
 
-    private static readonly IToken SkipToken = new TemplateToken(-1, "<skip>");
+    private const int SkipTokenType = -1;
+
+    private static readonly IToken SkipToken = new TemplateToken(SkipTokenType, "<skip>");
 
     // IMPORTANT: Token Constants must follow TemplateLexer.tokens
     // that TemplateParser.g4 loads
@@ -193,65 +195,45 @@ internal sealed class TemplateLexer : ITokenSource {
         }
     }
 
+    // The token types of the characters that make a token by themselves inside an expression; whitespace
+    // there is skipped, and 0 marks the other characters
+    private static readonly int[] TrivialTokenTypes = MakeTrivialTokenTypes();
+
+    // ReSharper disable ConfusingCharAsIndex
+    private static int[] MakeTrivialTokenTypes() {
+        var types = new int[']' + 1]; // one past the largest character in the table
+        types[' '] =
+        types['\t'] =
+        types['\n'] =
+        types['\r'] = SkipTokenType;
+        types[','] = COMMA;
+        types[':'] = COLON;
+        types[';'] = SEMI;
+        types['('] = LPAREN;
+        types[')'] = RPAREN;
+        types['['] = LBRACK;
+        types[']'] = RBRACK;
+        types['='] = EQUALS;
+        types['!'] = BANG;
+        return types;
+    }
+    // ReSharper restore ConfusingCharAsIndex
+
     private IToken NextTokenInside() {
         while (true) {
             switch (c) {
-                case ' ':
-                case '\t':
-                case '\n':
-                case '\r':
-                    Consume();
-                    return SkipToken;
-
                 case '.':
                     Consume();
-                    if (InputStream.LA(1) == '.' && InputStream.LA(2) == '.') {
+                    if (c == '.' && InputStream.LA(2) == '.') {
                         Consume();
                         Match('.');
                         return NewToken(ELLIPSIS);
                     }
                     return NewToken(DOT);
 
-                case ',':
-                    Consume();
-                    return NewToken(COMMA);
-
-                case ':':
-                    Consume();
-                    return NewToken(COLON);
-
-                case ';':
-                    Consume();
-                    return NewToken(SEMI);
-
-                case '(':
-                    Consume();
-                    return NewToken(LPAREN);
-
-                case ')':
-                    Consume();
-                    return NewToken(RPAREN);
-
-                case '[':
-                    Consume();
-                    return NewToken(LBRACK);
-
-                case ']':
-                    Consume();
-                    return NewToken(RBRACK);
-
-                case '=':
-                    Consume();
-                    return NewToken(EQUALS);
-
-                case '!':
-                    Consume();
-                    return NewToken(BANG);
-
                 case '@':
                     Consume();
-                    if (c == 'e' && InputStream.LA(2) == 'n' && InputStream.LA(3) == 'd')
-                    {
+                    if (c == 'e' && InputStream.LA(2) == 'n' && InputStream.LA(3) == 'd') {
                         Consume();
                         Consume();
                         Consume();
@@ -276,6 +258,12 @@ internal sealed class TemplateLexer : ITokenSource {
                     return MatchSubTemplate();
 
                 default:
+                    var type = c < TrivialTokenTypes.Length ? TrivialTokenTypes[c] : 0;
+                    if (type != 0) {
+                        Consume();
+                        return type == SkipTokenType ? SkipToken : NewToken(type);
+                    }
+
                     if (c == _delimiterStopChar) {
                         Consume();
                         _scanningInsideExpr = false;
@@ -507,7 +495,7 @@ internal sealed class TemplateLexer : ITokenSource {
     }
 
     private void ConsumeWhitespace() {
-        while (c is ' ' or '\t' or '\n' or '\r') {
+        while (IsWS(c)) {
             Consume();
         }
         _startLine = Line;
@@ -559,9 +547,9 @@ internal sealed class TemplateLexer : ITokenSource {
         return c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' or '/';
     }
 
-    private static bool IsWS(char c) {
-        return c is ' ' or '\t' or '\n' or '\r';
-    }
+    // the characters that are skipped between the tokens of an expression
+    private static bool IsWS(char c) =>
+        c < TrivialTokenTypes.Length && TrivialTokenTypes[c] == SkipTokenType;
 
     private static bool IsUnicodeLetter(char c) {
         return c is >= 'a' and <= 'f' or >= 'A' and <= 'F' or >= '0' and <= '9';
