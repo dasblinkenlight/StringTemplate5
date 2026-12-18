@@ -15,7 +15,7 @@ internal static class BuiltinModelAdaptors {
 
     public const string DictionaryValues = "values";
 
-    private static readonly Dictionary<Type,Dictionary<string,Func<object,object>?>> _memberAccessors = new();
+    private static readonly Dictionary<(Type, string),Func<object,object>?> _memberAccessors = new();
 
     public static TypeRegistry<ModelAdaptorDelegate> DefaultAdaptors => new() {
         { typeof(object), ObjectModelAdaptorDelegate },
@@ -40,71 +40,36 @@ internal static class BuiltinModelAdaptors {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(name);
         lock (_memberAccessors) {
-            Func<object,object>? accessor = null;
-            if (_memberAccessors.TryGetValue(type, out var members)) {
-                if (members.TryGetValue(name, out accessor)) {
-                    return accessor;
-                }
-            } else {
-                members = new Dictionary<string,Func<object,object>?>();
-                _memberAccessors[type] = members;
+            if (_memberAccessors.TryGetValue((type, name), out var cached)) {
+                return cached;
             }
             // must look up using reflection
-            var methodSuffix = char.ToUpperInvariant(name[0]) + name[1..];
-            var checkOriginalName = !string.Equals(methodSuffix, name);
-            MethodInfo? method = null;
-            if (method == null) {
-                var p = type.GetProperty(methodSuffix);
-                if (p == null && checkOriginalName) {
-                    p = type.GetProperty(name);
-                }
-                if (p != null) {
-                    method = p.GetGetMethod();
-                }
-            }
-            if (method == null) {
-                method = type.GetMethod("Get" + methodSuffix, Type.EmptyTypes);
-                if (method == null && checkOriginalName) {
-                    method = type.GetMethod("Get" + name, Type.EmptyTypes);
-                }
-            }
-            if (method == null) {
-                method = type.GetMethod("get_" + methodSuffix, Type.EmptyTypes);
-                if (method == null && checkOriginalName) {
-                    method = type.GetMethod("get_" + name, Type.EmptyTypes);
-                }
-            }
-            if (method == null) {
-                method = type.GetMethod(name, Type.EmptyTypes);
-            }
+            var canonicalName = char.ToUpperInvariant(name[0]) + name[1..];
+            // a method name may come twice when the name is already capitalized, which finds the same method
+            var method = (type.GetProperty(canonicalName) ?? type.GetProperty(name))?.GetGetMethod()
+                ?? new[] { $"Get{canonicalName}", $"Get{name}", $"get_{canonicalName}", $"get_{name}", name }
+                    .Select(n => type.GetMethod(n, Type.EmptyTypes))
+                    .FirstOrDefault(m => m != null);
+            Func<object,object>? accessor = null;
             if (method != null) {
                 accessor = BuildAccessor(method);
             }
             if (accessor == null) {
                 // try getting an indexer
-                method = type.GetMethod("get_Item", [typeof(string)]);
-                if (method == null) {
-                    var property = type.GetProperties().FirstOrDefault(IsIndexer);
-                    if (property != null) {
-                        method = property.GetGetMethod();
-                    }
-                }
+                method = type.GetMethod("get_Item", [typeof(string)])
+                    ?? type.GetProperties().FirstOrDefault(IsIndexer)?.GetGetMethod();
                 if (method != null) {
                     accessor = BuildAccessor(method, name);
                 }
                 if (accessor == null) {
-                    // try for a visible field
-                    var field = type.GetField(name);
-                    // also check .NET naming convention for fields
-                    if (field == null) {
-                        field = type.GetField("_" + name);
-                    }
+                    // try for a visible field, also by the .NET naming convention for fields
+                    var field = type.GetField(name) ?? type.GetField("_" + name);
                     if (field != null) {
                         accessor = BuildAccessor(field);
                     }
                 }
             }
-            members[name] = accessor;
+            _memberAccessors[(type, name)] = accessor;
             return accessor;
         }
     }

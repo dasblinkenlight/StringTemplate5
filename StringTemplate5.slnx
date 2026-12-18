@@ -1,6 +1,5 @@
 ﻿<Solution>
   <Folder Name="/Documentation/">
-    <File Path="_Docs_/rendering-abstractions.md" />
     <File Path="_Docs_\behavior-decisions.md" />
   </Folder>
   <Folder Name="/Solution Items/">

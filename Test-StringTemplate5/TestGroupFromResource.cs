@@ -37,10 +37,11 @@ public class TestGroupFromResource : AbstractParserTester {
     [Fact]
     public void TestInvalidTemplateFromResource() {
         var lookup = MakeResourceLookup();
-        var st = lookup.FindTemplate("invalid");
+        // the file is in a folder of its own, so that reading the root folder for the other tests does not report it
+        var st = lookup.FindTemplate("invalid/invalid");
         Assert.Null(st);
         Assert.Equal(
-            [" 0:-1: file /invalid.st must contain template with matching name; got: somethingOtherThanInvalid"],
+            [" 0:-1: file /invalid/invalid.st must contain template with matching name; got: somethingOtherThanInvalid"],
             Errors);
     }
 
